@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablero público — TestimonioCo</title>
+  <link rel="stylesheet" href="./estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <div class="franja-gratis" role="note">
+    Este trámite es gratis. Nadie le puede cobrar.
+  </div>
+
+  <header class="cabecera">
+    <div class="contenedor cabecera-interior">
+      <a class="marca" href="./index.html">TestimonioCo</a>
+      <nav class="nav-principal" aria-label="Pantallas principales">
+        <a class="nav-enlace" href="./chat.html">Comerciante</a>
+        <a class="nav-enlace" href="./panel.html">Panel</a>
+        <a class="nav-enlace" href="./tablero.html" aria-current="page">Tablero</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <div class="contenedor">
+      <div class="cabecera-interior" style="margin-bottom:0.75rem">
+        <div>
+          <h1>Tablero público</h1>
+          <p style="margin-bottom:0">Datos reales y demostración van siempre separados. Sin nombres.</p>
+        </div>
+        <a class="btn btn-secundario" href="#reporte-anonimo">Reporte anónimo</a>
+      </div>
+
+      <div id="mensajes-tablero" aria-live="polite"></div>
+
+      <!-- Dos pestanas estrictamente separadas -->
+      <div class="pestanas" role="tablist" aria-label="Vistas del tablero público">
+        <button id="tab-reales" class="pestana" type="button" role="tab" aria-selected="true" aria-controls="panel-reales">
+          Datos reales
+        </button>
+        <button id="tab-demo" class="pestana" type="button" role="tab" aria-selected="false" aria-controls="panel-demo">
+          Demostración
+        </button>
+      </div>
+
+      <!-- Pestana 1: Datos reales -->
+      <section id="panel-reales" role="tabpanel" aria-labelledby="tab-reales">
+        <div class="tarjeta tarjeta-primaria">
+          <h2>Contratos públicos reales (cifra parcial)</h2>
+          <p id="reales-fuente">Fuente: cargando...</p>
+          <p id="reales-fecha" style="margin-bottom:0.4rem">Actualizado al: cargando...</p>
+          <p class="ayuda" style="margin-bottom:0">
+            La ciudad es la de la entidad que contrata. Un valor en $0 no prueba que no se pagó.
+          </p>
+        </div>
+
+        <div id="reales-resumen" class="cuadricula cuadricula-tres" style="margin-bottom:1rem"></div>
+
+        <div class="tarjeta">
+          <div class="cabecera-interior" style="margin-bottom:0.75rem">
+            <h3 style="margin-bottom:0">Tabla de contratos</h3>
+            <div class="campo" style="margin-bottom:0;min-width:200px">
+              <label for="filtro-ciudad-reales">Filtrar por ciudad</label>
+              <select id="filtro-ciudad-reales">
+                <option value="todas">Todas las ciudades</option>
+                <option value="pereira">Pereira</option>
+                <option value="cali">Cali</option>
+                <option value="manizales">Manizales</option>
+              </select>
+            </div>
+          </div>
+          <div id="tabla-reales-contenedor" class="tabla-envoltura"></div>
+        </div>
+      </section>
+
+      <!-- Pestana 2: Demostracion -->
+      <section id="panel-demo" class="oculto" role="tabpanel" aria-labelledby="tab-demo">
+        <div class="tarjeta tarjeta-aviso">
+          <h2>Demostración con datos ficticios</h2>
+          <p>Estas cifras no son reales. Muestran cómo funciona el seguimiento.</p>
+          <p id="demo-fecha" style="margin-bottom:0.4rem">Actualizado al: cargando...</p>
+          <p class="ayuda" style="margin-bottom:0">
+            Grupos de menos de 5 personas se ocultan para proteger privacidad.
+          </p>
+        </div>
+
+        <div class="cabecera-interior" style="margin-bottom:1rem">
+          <div class="campo" style="margin-bottom:0;min-width:220px">
+            <label for="filtro-ciudad-demo">Ver ciudad</label>
+            <select id="filtro-ciudad-demo">
+              <option value="todas">Todas las ciudades</option>
+            </select>
+          </div>
+          <div class="grupo-botones" style="margin-top:0">
+            <button id="btn-refrescar-demo" class="btn btn-secundario" type="button">Actualizar cifras</button>
+            <button id="btn-descargar-csv" class="btn" type="button">Descargar CSV</button>
+          </div>
+        </div>
+
+        <div id="demo-ciudades"></div>
+
+        <section class="tarjeta" aria-labelledby="titulo-tabla-demo">
+          <h3 id="titulo-tabla-demo">Tabla de totales por ciudad</h3>
+          <p class="ayuda">Destinado = retirado + aprobado sin retirar + reserva + sin asignar.</p>
+          <div id="tabla-demo-contenedor" class="tabla-envoltura"></div>
+        </section>
+      </section>
+
+      <!-- Seccion separada: Reporte ciudadano anonimo (RF11) -->
+      <section id="reporte-anonimo" class="tarjeta" style="margin-top:1.75rem" aria-labelledby="titulo-reporte">
+        <h2 id="titulo-reporte">Reporte ciudadano anónimo</h2>
+        <p>Cuéntenos si vio una irregularidad. Nada se publica sin revisión humana.</p>
+        <p class="ayuda"><strong>No escriba nombres, cédulas ni teléfonos.</strong></p>
+
+        <div id="mensajes-reporte" aria-live="polite"></div>
+
+        <div class="cuadricula cuadricula-dos">
+          <form id="form-reporte" class="tarjeta" novalidate>
+            <h3>Enviar un reporte</h3>
+            <div class="campo">
+              <label for="rep-ciudad">Ciudad</label>
+              <select id="rep-ciudad" required>
+                <option value="pereira">Pereira</option>
+                <option value="cali">Cali</option>
+                <option value="manizales">Manizales</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="rep-tipo">Tipo de situación</label>
+              <select id="rep-tipo" required>
+                <option value="cobro_indebido">Pidieron dinero por el trámite</option>
+                <option value="entrega_incompleta">Entregaron menos de lo informado</option>
+                <option value="demora">Demora sin explicación</option>
+                <option value="otro">Otra situación</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="rep-desc">Descripción corta (sin datos personales)</label>
+              <textarea id="rep-desc" maxlength="500" placeholder="Cuente qué ocurrió, el lugar y la fecha aproximada." required></textarea>
+            </div>
+            <button id="btn-enviar-reporte" class="btn btn-ancho" type="submit">Enviar reporte anónimo</button>
+            <div id="salida-reporte" style="margin-top:0.75rem"></div>
+          </form>
+
+          <form id="form-consultar-reporte" class="tarjeta" novalidate>
+            <h3>Consultar un reporte</h3>
+            <p class="ayuda">Use el código que recibió al enviar su reporte.</p>
+            <div class="campo">
+              <label for="rep-codigo">Código del reporte</label>
+              <input id="rep-codigo" type="text" autocomplete="off" placeholder="RP-XXXX-XXXX" required>
+            </div>
+            <button id="btn-consultar-reporte" class="btn btn-secundario btn-ancho" type="submit">Consultar estado</button>
+            <div id="salida-consulta-reporte" style="margin-top:0.75rem"></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="pie">
+    TestimonioCo · Este trámite es gratis. Nadie le puede cobrar.
+  </footer>
+
+  <script src="./api.js"></script>
+  <script src="./tablero.js"></script>
+</body>
+</html>
