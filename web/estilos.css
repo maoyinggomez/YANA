@@ -558,3 +558,22 @@ html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-
   #leyenda-plegable>summary{justify-content:flex-start;gap:12px}  /* «Ver» junto al título: el botón Ayuda queda a la derecha y no lo tapa */
   .ficha-flotante{top:12px;bottom:auto}
 }
+
+/* Panel de la portada: acciones primero, cifras en filas legibles, tarjetas con aire. */
+.inicio-lado{gap:18px;padding:28px 28px 96px}
+.inicio-lado h1{font-size:clamp(1.9rem,2.6vw,2.4rem)}
+.lado-tarjeta{background:#fff;border:1px solid rgba(33,30,26,.12);border-radius:18px;padding:16px 18px;box-shadow:0 4px 16px rgba(33,30,26,.06);display:grid;gap:10px}
+.lado-tarjeta h2.cejilla{margin:0;font-size:.8125rem}
+.lado-tarjeta #problema{margin:0;padding-top:10px;border-top:1px solid var(--linea)}
+.lado-tarjeta #problema:empty{display:none}
+.cifras{grid-template-columns:1fr;border:0;gap:0}
+.cifra{grid-template-columns:minmax(0,1fr);gap:2px;padding:12px 0;border-left:0;border-top:1px solid var(--linea)}
+.cifra:first-child{border-top:0;padding-top:4px}
+.cifra b{font-size:1.75rem;line-height:1.1}
+.cifra span{font-size:.95rem;color:var(--tinta);font-weight:600}
+.cifra .cifra-nota{margin-top:2px;font-size:.85rem}
+.cifras-corte{border-top:1px solid var(--linea);padding-top:10px;margin:0}
+.wa-caja{margin:0;border-radius:18px;border-color:rgba(11,107,58,.25)}
+.lado-acciones .b{justify-content:center;text-align:center}
+@media(max-width:520px){.inicio-lado{padding:22px 16px 96px}.lado-acciones{grid-template-columns:1fr 1fr}}
+.lado-tarjeta .cifras-corte{font-size:.8125rem;color:var(--suave)}
