@@ -5,7 +5,7 @@
   const API = window.API;
   const raiz = document.getElementById("panel");
   const K = "tc_sesiones";
-  const ROLES = [["gestor", "Gestor", "Aprueba solicitudes y responde casos."], ["operador", "Operador", "Entrega los apoyos en el punto."], ["tercero", "Tercero", "Decide cuando no hay acuerdo."]];
+  const ROLES = [["gestor", "Aprobar", "Aprobar solicitudes", "Para el gestor de la alcaldía. Aprueba apoyos y responde reclamos."], ["operador", "Entregar", "Entregar la ayuda", "Para quien atiende el punto de entrega."], ["tercero", "Resolver", "Resolver disputas", "Para quien decide si no hay acuerdo. No es de la alcaldía."]];
   const PALABRAS = { comidas: "Comidas", bebidas: "Bebidas", abarrotes: "Abarrotes", ropa: "Ropa", otro: "Otro negocio", puesto: "El puesto", inventario: "La mercancía", herramientas: "Las herramientas", varios: "Varias cosas", capital_semilla: "Capital semilla", insumos: "Mercancía", arriendo: "Arriendo" };
   const decir = (x) => PALABRAS[x] || x || "Sin dato";
   const PRUEBAS = { codigo: "Usaron el código de la persona", firma_testigo: "Firma con testigo", ninguna: "Ninguna" };
@@ -45,7 +45,7 @@
   /* ---------- armazón ---------- */
   function dibujar() {
     limpiar(raiz); huella = ""; elegido = null;
-    const pest = el("div", { className: "roles", role: "group", "aria-label": "Su papel" }, ROLES.map((r) => {
+    const pest = el("div", { className: "roles", role: "group", "aria-label": "¿Qué va a hacer?" }, ROLES.map((r) => {
       const b = el("button", { type: "button", "aria-pressed": String(r[0] === rol) }, r[1]);
       b.addEventListener("click", () => { rol = r[0]; seccion = "solicitudes"; ciudad = ""; history.replaceState(null, "", "#" + rol); dibujar(); });
       return b;
@@ -60,7 +60,7 @@
   function ingreso() {
     const r = ROLES.find((x) => x[0] === rol);
     const clave = el("input", { type: "password", autocomplete: "current-password" });
-    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, "Entrar como " + r[1].toLowerCase()), el("p", { className: "suave" }, r[2]), campo("clave", "Clave", clave), el("button", { type: "submit", className: "b b-si ancho" }, "Entrar")]);
+    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, r[2]), el("p", { className: "suave" }, r[3]), campo("clave", "Clave", clave), el("button", { type: "submit", className: "b b-si ancho" }, "Entrar")]);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const quien = rol;
@@ -124,7 +124,7 @@
     const tab = (k, t) => { const b = el("button", { type: "button", "aria-pressed": String(seccion === k) }, t); b.addEventListener("click", () => { seccion = k; elegido = null; pintar(true); }); return b; };
     const filtros = el("div", { className: "fichas", role: "group", "aria-label": "Ciudad", style: "margin-bottom:12px" }, [["", "Todas"], ["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]].map((c) => {
       const b = el("button", { type: "button", className: "ficha", "aria-pressed": String(ciudad === c[0]) }, c[1]); b.addEventListener("click", () => { ciudad = c[0]; elegido = null; pintar(true); }); return b; }));
-    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:#dde7e8" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Casos (" + porResponder.length + ")")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
+    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:#dde7e8" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Reclamos (" + porResponder.length + ")")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
     const aqui = (x) => !ciudad || x.ciudad === ciudad;
     if (seccion === "casos") {
       const orden = porResponder.concat(datos.casos.filter((c) => !porResponder.includes(c)));
