@@ -3,7 +3,7 @@
 Revisión, línea por línea, de los requisitos del reto (MinTIC, GovTech 2026) contra lo que hace YANA hoy.
 Estado: ✅ cumple · 🟡 cumple en parte (se explica qué falta) · ⛔ no aplica en el hackathon.
 
-Cómo se verificó: 104 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
+Cómo se verificó: 115 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
 
 ## Requerimientos funcionales
 
@@ -50,7 +50,8 @@ Cómo se verificó: 104 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | RNF-04 Ley 1712 | ✅ | Datos públicos abiertos con fuente y enlace oficial; CSV descargable. |
 | RNF-05 Gama baja | ✅ | Ver RF-02. |
 | RNF-06 Conectividad limitada | 🟡 | Las páginas abren sin señal (se pide primero la versión nueva, así no queda la vieja) y se avisa. Enviar sin señal y sincronizar después queda por definir, como dice el reto. |
-| RNF-07 Lenguaje sencillo | ✅ | Frases cortas, voz, botones grandes. |
+| RNF-07 Lenguaje sencillo | ✅ | Frases cortas, voz, botones grandes. Botón «Ayuda» en todas las páginas: letra grande, alto contraste, subrayar enlaces, texto espaciado, escuchar la página y preguntas frecuentes. |
+| Enfoque diferencial (MinTIC) | ✅ | Paso opcional en el registro (género, edad, etnia, discapacidad, zona rural), cifrado y sin efecto en la decisión; tabla por grupo en «Cuentas», solo totales de 5 o más. Ver [`APROPIACION_TIC.md`](APROPIACION_TIC.md). |
 | RNF-08 Canal familiar | 🟡 | Web liviana y chat; WhatsApp solo para guardar el código (ver RF-01). |
 | RNF-09 Interoperabilidad CSV y JSON | ✅ | Carga de CSV (`;` o `,`) y JSON con columnas distintas por ciudad. |
 | RNF-10 Calidad de datos | ✅ | Filas rechazadas, incompletos, repetidos y fechas de corte a la vista (RF-29); comparación en vivo con datos.gov.co. |

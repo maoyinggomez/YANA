@@ -20,6 +20,17 @@ from app.seguridad import (ErrorApp, cifrar, descifrar, huella, nombre_legible,
 router = APIRouter()
 
 
+class Enfoque(BaseModel):
+    """Preguntas opcionales de enfoque diferencial. No cambian la decisión: solo sirven para
+    saber, en totales, si los apoyos llegan a mujeres, jóvenes, comunidades étnicas,
+    personas con discapacidad y zonas rurales. Son datos sensibles: se guardan cifrados."""
+    genero: Literal["mujer", "hombre", "otro", "no_dice"] = "no_dice"
+    edad: Literal["joven", "adulto", "mayor", "no_dice"] = "no_dice"
+    etnia: Literal["indigena", "afro", "rrom", "ninguna", "no_dice"] = "no_dice"
+    discapacidad: Literal["si", "no", "no_dice"] = "no_dice"
+    rural: Literal["si", "no", "no_dice"] = "no_dice"
+
+
 class Nueva(BaseModel):
     autoriza: bool
     tipo_documento: Literal["CC", "CE", "PPT", "TI"] = "CC"
@@ -32,6 +43,7 @@ class Nueva(BaseModel):
     perdida: Optional[str] = Field(default=None, max_length=60)
     tipo_apoyo: str = Field(min_length=1, max_length=60)
     clave_idempotencia: str = Field(min_length=8, max_length=100)
+    enfoque: Optional[Enfoque] = None
 
     @field_validator("telefono")
     @classmethod
@@ -96,6 +108,14 @@ def _guardar_alertas(con: sqlite3.Connection, solicitud_id: int) -> List[Dict[st
     return alertas
 
 
+def _enfoque_cifrado(enfoque: Optional[Enfoque]) -> Optional[str]:
+    """Solo guarda algo si la persona respondió al menos una pregunta."""
+    if enfoque is None:
+        return None
+    respuestas = {k: v for k, v in enfoque.model_dump().items() if v != "no_dice"}
+    return cifrar(json.dumps(respuestas, sort_keys=True)) if respuestas else None
+
+
 EN_CENSO = ("EXISTS (SELECT 1 FROM persona o JOIN registro_fuente f ON f.persona_id = o.id "
             "WHERE o.documento_hmac = p.documento_hmac)")
 
@@ -121,9 +141,10 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
         codigo = nuevo_codigo_consulta()
         solicitud_id = con.execute(
             "INSERT INTO solicitud (persona_id, codigo_hash, codigo_cifrado, ciudad, barrio, tipo_negocio, "
-            "perdida, tipo_apoyo, clave_idempotencia, creada) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "perdida, tipo_apoyo, clave_idempotencia, creada, enfoque_cifrado) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (persona_id, huella("consulta", codigo), cifrar(codigo), datos.ciudad, datos.barrio,
-             datos.tipo_negocio, datos.perdida, datos.tipo_apoyo, datos.clave_idempotencia, ahora())).lastrowid
+             datos.tipo_negocio, datos.perdida, datos.tipo_apoyo, datos.clave_idempotencia, ahora(),
+             _enfoque_cifrado(datos.enfoque))).lastrowid
         alertas = _guardar_alertas(con, solicitud_id)
         en_censo = con.execute("SELECT %s FROM persona p WHERE p.id = ?" % EN_CENSO, (persona_id,)).fetchone()[0]
         # Con alerta o fuera del censo, la mira una persona. Nunca se rechaza aquí.

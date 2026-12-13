@@ -1,6 +1,7 @@
 """Rutas públicas con agregados, copia de contratos y reportes anónimos."""
 import csv
 import io
+import json
 import os
 import sqlite3
 from typing import Any, Dict, List, Optional
@@ -57,6 +58,7 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
         "apoyos": {"reportados": _privado(e[0]), "consultables": _privado(e[1] or 0),
                    "confirmados_por_quien_recibe": _privado(e[2] or 0)},
         # Indicadores complementarios que sugiere el reto (no son metas oficiales).
+        "enfoque_diferencial": enfoque_diferencial(con),
         "complementarios": {
             "duplicados_detectados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado").fetchone()[0],
             "duplicados_revisados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado WHERE revision IS NOT NULL").fetchone()[0],
@@ -64,6 +66,44 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
             "reportes_con_estado_actualizado": con.execute("SELECT COUNT(*) FROM reporte_ciudadano WHERE estado != 'recibido'").fetchone()[0],
         },
     }
+
+
+GRUPOS_ENFOQUE = (("mujeres", "Mujeres", lambda e: e.get("genero") == "mujer"),
+                  ("jovenes", "Jóvenes (18 a 28 años)", lambda e: e.get("edad") == "joven"),
+                  ("mayores", "Personas mayores (60 años o más)", lambda e: e.get("edad") == "mayor"),
+                  ("etnicas", "Comunidades étnicas", lambda e: e.get("etnia") in ("indigena", "afro", "rrom")),
+                  ("discapacidad", "Personas con discapacidad", lambda e: e.get("discapacidad") == "si"),
+                  ("rurales", "Zona rural", lambda e: e.get("rural") == "si"))
+
+
+def enfoque_diferencial(con: sqlite3.Connection) -> Dict[str, Any]:
+    """¿Llegan los apoyos a quienes más lo necesitan? Solo totales por grupo, nunca personas.
+
+    Las respuestas son opcionales y van cifradas; se descifran aquí solo para contar.
+    Cualquier cifra de 1 a 4 se muestra como «menos de 5».
+    """
+    filas = con.execute(
+        "SELECT s.enfoque_cifrado, s.estado, EXISTS (SELECT 1 FROM entrega e JOIN semaforo_entrega v "
+        "ON v.entrega_id = e.id WHERE e.solicitud_id = s.id AND v.grupo = 'confirmados') FROM solicitud s").fetchall()
+    respuestas = []
+    for cifrado, estado, confirmada in filas:
+        datos = {}  # type: Dict[str, Any]
+        if cifrado:
+            try:
+                datos = json.loads(seguridad.descifrar(cifrado))
+            except (ValueError, TypeError):
+                datos = {}
+        respuestas.append((datos, estado == "aprobada", bool(confirmada)))
+
+    def cuenta(elegidas: List[Any]) -> Dict[str, Any]:
+        return {"solicitudes": _privado(len(elegidas)), "aprobadas": _privado(sum(1 for r in elegidas if r[1])),
+                "confirmadas": _privado(sum(1 for r in elegidas if r[2]))}
+
+    return {"total": cuenta(respuestas),
+            "respondieron": _privado(sum(1 for r in respuestas if r[0])),
+            "grupos": [dict(clave=k, grupo=n, **cuenta([r for r in respuestas if regla(r[0])]))
+                       for k, n, regla in GRUPOS_ENFOQUE],
+            "nota": "Preguntas opcionales del registro. No cambian la decisión. Grupos de menos de 5 personas se ocultan."}
 
 
 ESTADOS_APOYO = {"confirmados": "Confirmó que le llegó", "pendientes": "Falta que la persona confirme",

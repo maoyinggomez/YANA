@@ -132,6 +132,7 @@
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
     if (d.metricas) vista.appendChild(metas(d.metricas));
+    if (d.metricas && d.metricas.enfoque_diferencial) vista.appendChild(enfoque(d.metricas.enfoque_diferencial));
     vista.appendChild(mapa("Mapa de entregas por revisar", "Registros de prueba. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
       const s = c.semaforo, ok = ["reportados", "pendientes", "en_disputa"].every((k) => typeof s[k] === "number") && s.reportados > 0;
       return { ciudad: c.ciudad, fuerza: ok ? (s.pendientes + s.en_disputa) / s.reportados : null,
@@ -154,7 +155,7 @@
   setInterval(() => { if (modo === "demo" && !document.hidden) demo(); }, 5000);
 
   /* Las dos métricas de éxito del reto */
-  function pct(a, b) { return typeof a === "number" && typeof b === "number" && b > 0 ? Math.round(100 * a / b) + " %" : "—"; }
+  function porcentaje(a, b) { return typeof a === "number" && typeof b === "number" && b > 0 ? Math.round(100 * a / b) + " %" : "—"; }
   function metas(m) {
     const r = m.registro_unico, a = m.apoyos;
     return el("section", { className: "caja" }, [
@@ -168,12 +169,27 @@
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir con las alcaldías. "), "Referencia del reto: en Cali hay 7.263 unidades productivas afectadas."])]),
         el("div", { className: "meta" }, [
           el("p", { className: "suave" }, "2. Apoyos que cualquiera puede consultar"),
-          el("p", { className: "grande num" }, pct(a.consultables, a.reportados)),
+          el("p", { className: "grande num" }, porcentaje(a.consultables, a.reportados)),
           el("p", { className: "chico" }, "Tienen qué, cuánto, cuándo y dónde."),
-          el("p", { className: "chico" }, [el("b", {}, pct(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."]),
+          el("p", { className: "chico" }, [el("b", {}, porcentaje(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."]),
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir. "), "No inventamos metas: se comparan cuando la entidad las publique."])])]),
       m.complementarios ? el("p", { className: "chico" }, "Otros indicadores: " + formatoCifraPublica(m.complementarios.duplicados_revisados) + " de " + formatoCifraPublica(m.complementarios.duplicados_detectados) + " posibles duplicados ya revisados · " + formatoCifraPublica(m.complementarios.reportes_con_estado_actualizado) + " de " + formatoCifraPublica(m.complementarios.reportes_recibidos) + " reportes ciudadanos con respuesta o en revisión.") : null,
       el("p", { className: "suave chico" }, "Lo observado sale de los registros de YANA, que aún son de prueba.")]);
+  }
+
+  /* Enfoque diferencial: ¿llegan los apoyos a quienes más lo necesitan? Solo totales. */
+  function enfoque(e) {
+    const fila = (nombre, g, cab) => el("tr", {}, [el("th", { scope: "row" }, cab ? el("b", {}, nombre) : nombre),
+      el("td", { className: "num" }, formatoCifraPublica(g.solicitudes)),
+      el("td", { className: "num" }, formatoCifraPublica(g.aprobadas) + (typeof g.aprobadas === "number" && typeof g.solicitudes === "number" && g.solicitudes > 0 ? " (" + porcentaje(g.aprobadas, g.solicitudes) + ")" : "")),
+      el("td", { className: "num" }, formatoCifraPublica(g.confirmadas))]);
+    return el("section", { className: "caja", id: "enfoque" }, [
+      el("h2", {}, "¿Los apoyos llegan a quienes más lo necesitan?"),
+      el("p", { className: "suave" }, "Enfoque diferencial: compara cada grupo con el total. Si un grupo tiene un porcentaje de aprobación mucho menor, vale la pena revisar por qué."),
+      el("div", { className: "tabla", tabindex: "0", role: "region", "aria-label": "Apoyos por grupo de población" }, el("table", {}, [
+        el("thead", {}, el("tr", {}, ["Grupo", "Solicitudes", "Aprobadas", "Confirmaron que les llegó"].map((t) => el("th", { scope: "col" }, t)))),
+        el("tbody", {}, [fila("Todas las solicitudes", e.total, true)].concat(e.grupos.map((g) => fila(g.grupo, g))))])),
+      el("p", { className: "suave chico" }, "Respondieron las preguntas opcionales: " + formatoCifraPublica(e.respondieron) + ". " + e.nota + " Con datos de prueba.")]);
   }
 
   /* ---------- Indicadores DANE y detalle complementario vía Croma ---------- */
@@ -355,5 +371,7 @@
   bDemo.addEventListener("click", () => cambiar("demo"));
   bReal.addEventListener("click", () => cambiar("real"));
   document.getElementById("reportar").addEventListener("click", reporte);
+  if (location.hash === "#reportar") reporte();  // desde el botón de ayuda
+  window.addEventListener("hashchange", () => { if (location.hash === "#reportar") reporte(); });
   cambiar(modo);
 })();

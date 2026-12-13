@@ -83,7 +83,8 @@ CREATE TABLE IF NOT EXISTS solicitud (
   clave_idempotencia TEXT NOT NULL UNIQUE,
   creada TEXT NOT NULL,
   decidida TEXT,
-  decidida_por TEXT
+  decidida_por TEXT,
+  enfoque_cifrado TEXT               -- respuestas opcionales de enfoque diferencial (JSON cifrado)
 );
 
 CREATE TABLE IF NOT EXISTS alerta_duplicado (
@@ -259,6 +260,9 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     for nueva in ("respuesta", "actualizado", "clave_idempotencia", "codigo_cifrado"):  # bases creadas antes de la gestión de reportes
         if nueva not in columnas:
             con.execute("ALTER TABLE reporte_ciudadano ADD COLUMN %s TEXT" % nueva)
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(solicitud)")}
+    if "enfoque_cifrado" not in columnas:  # bases creadas antes del enfoque diferencial
+        con.execute("ALTER TABLE solicitud ADD COLUMN enfoque_cifrado TEXT")
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(entrega)")}
     if "payload_hmac" not in columnas:
         con.execute("ALTER TABLE entrega ADD COLUMN payload_hmac TEXT")

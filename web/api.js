@@ -490,6 +490,89 @@
     b = el("p", { id: "sin-senal", className: "sin-senal", role: "status" }, "Sin conexión. Puede seguir leyendo. Lo que escribió no se pierde: cuando vuelva la señal, toque Enviar otra vez.");
     document.body.insertBefore(b, document.body.firstChild);
   }
+  /* ---------- Ayuda y accesibilidad: botón visible en todas las páginas ----------
+     Preferencias de visualización en el celular (no son datos personales). */
+  var CLAVE_ACC = "tc_accesible";
+  var TAMANOS = [["normal", "A", "Letra normal"], ["grande", "A+", "Letra grande"], ["muy_grande", "A++", "Letra muy grande"]];
+  var AJUSTES = [["contraste", "Alto contraste"], ["subrayar", "Subrayar enlaces"], ["espaciado", "Texto más espaciado"]];
+  function prefs() { try { return JSON.parse(localStorage.getItem(CLAVE_ACC)) || {}; } catch (_) { return {}; } }
+  function aplicar(p) {
+    var h = document.documentElement;
+    h.setAttribute("data-letra", p.letra || "normal");
+    AJUSTES.forEach(function (a) { h.classList.toggle("acc-" + a[0], Boolean(p[a[0]])); });
+  }
+  function guardarPrefs(p) { try { localStorage.setItem(CLAVE_ACC, JSON.stringify(p)); } catch (_) {} aplicar(p); }
+  aplicar(prefs());
+
+  function leerPagina(boton) {
+    var voz = window.speechSynthesis;
+    if (!voz) return;
+    if (voz.speaking) { voz.cancel(); boton.textContent = "🔊 Escuchar esta página"; return; }
+    var zona = document.querySelector("main") || document.body;
+    var texto = (zona.innerText || "").replace(/\s+/g, " ").trim().slice(0, 4000);
+    var u = new SpeechSynthesisUtterance(texto); u.lang = "es-CO"; u.rate = 0.95;
+    u.onend = function () { boton.textContent = "🔊 Escuchar esta página"; };
+    boton.textContent = "⏹ Detener lectura";
+    voz.speak(u);
+  }
+
+  function panelAyuda() {
+    var p = prefs();
+    var cerrar = el("button", { type: "button", className: "b", "aria-label": "Cerrar ayuda" }, "Cerrar");
+    var tam = el("div", { className: "acc-fila", role: "group", "aria-label": "Tamaño de la letra" }, TAMANOS.map(function (t) {
+      var b = el("button", { type: "button", className: "b acc-tam", "aria-pressed": String((p.letra || "normal") === t[0]), "aria-label": t[2] }, t[1]);
+      b.addEventListener("click", function () {
+        p.letra = t[0]; guardarPrefs(p);
+        tam.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      });
+      return b;
+    }));
+    var interruptores = AJUSTES.map(function (a) {
+      var b = el("button", { type: "button", className: "b acc-sw", "aria-pressed": String(Boolean(p[a[0]])) }, a[1]);
+      b.addEventListener("click", function () { p[a[0]] = !p[a[0]]; guardarPrefs(p); b.setAttribute("aria-pressed", String(Boolean(p[a[0]]))); });
+      return b;
+    });
+    var escuchar = window.speechSynthesis ? el("button", { type: "button", className: "b acc-sw" }, "🔊 Escuchar esta página") : null;
+    if (escuchar) escuchar.addEventListener("click", function () { leerPagina(escuchar); });
+    var restablecer = el("button", { type: "button", className: "b b-texto" }, "Volver a como estaba");
+    restablecer.addEventListener("click", function () { p = {}; guardarPrefs(p); d.close(); });
+    var ir = function (href, texto, detalle) { return el("li", {}, el("a", { href: href }, [el("b", {}, texto), el("span", { className: "suave chico" }, detalle)])); };
+    var d = el("dialog", { className: "acc-dialogo", "aria-labelledby": "acc-titulo" }, [
+      el("div", { className: "acc-cab" }, [el("h2", { id: "acc-titulo" }, "Ayuda y accesibilidad"), cerrar]),
+      el("h3", {}, "Ver y oír mejor"),
+      el("p", { className: "suave chico" }, "Tamaño de la letra"), tam,
+      el("div", { className: "acc-fila" }, interruptores.concat(escuchar ? [escuchar] : [])),
+      el("h3", {}, "¿Qué necesita hacer?"),
+      el("ul", { className: "acc-ir" }, [
+        ir("./registro.html", "Pedir un apoyo", "Formulario de 3 minutos. Es gratis."),
+        ir("./chat.html", "Ver cómo va mi apoyo", "Con el código que le dimos al registrarse."),
+        ir("./apoyos.html?vista=entregas", "Ver qué apoyos se entregaron", "Sin nombres ni documentos."),
+        ir("./tablero.html#reportar", "Reportar algo irregular", "Si alguien le cobró o no le llegó la ayuda.")]),
+      el("h3", {}, "Preguntas frecuentes"),
+      el("details", {}, [el("summary", {}, "¿Tengo que pagar algo?"), el("p", {}, "No. El trámite es gratis. Si alguien le pide plata, repórtelo.")]),
+      el("details", {}, [el("summary", {}, "¿Quién ve mis datos?"), el("p", {}, "Solo las personas que revisan su solicitud. Al público solo se muestran totales, nunca nombres, documentos ni celulares.")]),
+      el("details", {}, [el("summary", {}, "No tengo celular propio"), el("p", {}, "Puede usar el de alguien de confianza. Con su código puede consultar desde cualquier celular.")]),
+      el("p", {}, restablecer)]);
+    cerrar.addEventListener("click", function () { d.close(); });
+    d.addEventListener("click", function (ev) { if (ev.target === d) d.close(); });
+    d.addEventListener("close", function () { if (window.speechSynthesis) window.speechSynthesis.cancel(); d.remove(); var b = document.getElementById("acc-boton"); if (b) b.focus(); });
+    document.body.appendChild(d);
+    d.showModal();
+    cerrar.focus();
+  }
+  function botonAyuda() {
+    if (document.getElementById("acc-boton") || !document.body) return;
+    var icono = el("span", { "aria-hidden": "true", className: "acc-icono" });
+    icono.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4.2" r="2.2"/><path d="M3.6 7.4l8.4 1.7 8.4-1.7.5 2.1-6.1 1.6v3.3l2.6 7.4-2.1.8L12 15.4l-3.3 7.2-2.1-.8 2.6-7.4v-3.3L3.1 9.5z"/></svg>';
+    var b = el("button", { type: "button", id: "acc-boton", className: "acc-boton", "aria-haspopup": "dialog" }, [icono, "Ayuda"]);
+    b.setAttribute("aria-label", "Ayuda y accesibilidad");
+    b.addEventListener("click", panelAyuda);
+    document.body.appendChild(b);
+    var pie = document.querySelector(".pie");  // en el chat, por encima de la caja para escribir
+    if (pie && window.ResizeObserver) new ResizeObserver(function () { b.style.bottom = (pie.offsetHeight + 12) + "px"; }).observe(pie);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", botonAyuda); else botonAyuda();
+
   window.addEventListener("online", senal);
   window.addEventListener("offline", senal);
   document.addEventListener("DOMContentLoaded", senal);
