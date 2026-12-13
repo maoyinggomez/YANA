@@ -3,6 +3,7 @@
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso } = window.TC;
   const API = window.API;
+  const { cifras, smsPrueba, quitarSms, rostro } = window.INGRESO;
   const hilo = document.getElementById("hilo");
   const pie = document.getElementById("pie");
   const sub = document.getElementById("sub");
@@ -59,6 +60,7 @@
   /* ---------- inicio ---------- */
   function inicio() {
     detener();
+    quitarSms();
     limpiar(hilo);
     cambiar.classList.add("oculto");
     sub.textContent = "Asistente del apoyo";
@@ -67,13 +69,104 @@
     const b = guardado.leer(K_BORRADOR);
     const sigue = b && b.datos && Object.keys(b.datos).length > 0;
     acciones(opciones([
-      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => registro(b), "b-si"),
-      boton("Ver cómo va el mío", pedirCodigo)
-    ], true));
+      rostro.guardado("comerciante") ? boton("Entrar con la cara o la huella", conRostro, "b-si") : null,
+      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => registro(b), rostro.guardado("comerciante") ? "" : "b-si"),
+      boton("Entrar a mi cuenta", entrarCuenta)
+    ].filter(Boolean), true));
+  }
+
+  /* ---------- entrar: celular, clave y código ---------- */
+  const CEL = { etiqueta: "Su celular", ejemplo: "FIC-3000001", limpiar: (v) => v.trim().toUpperCase(),
+    revisar: (v) => (/^FIC-\d{7}$/.test(v) ? "" : "Debe ser como FIC-3000001.") };
+  const volver = () => boton("Volver", inicio, "b-texto");
+  async function conRostro() {
+    try { abrirApoyo((await rostro.entrar("comerciante")).token); } catch (e) { bot(e.mensaje); }
+  }
+  function entrarCuenta() {
+    cambiar.classList.remove("oculto");
+    sub.textContent = "Entrar · Paso 1 de 2";
+    yo("Entrar a mi cuenta");
+    bot("¿Con qué celular se registró?");
+    acciones(entrada(Object.assign({ listo: (v) => { yo(v); pedirClave(v); } }, CEL)),
+      el("div", { className: "fila" }, [boton("No tengo celular, tengo un código", pedirCodigo, "b-texto"), volver()]));
+  }
+  function pedirClave(tel) {
+    bot("Escriba su clave de 4 números.");
+    const c = cifras({ n: 4, secreto: true, etiqueta: "Clave de 4 números", listo: async (v) => {
+      let r;
+      try { r = await API.ingresar(tel, v); } catch (e) { fallo(e.mensaje); c.vaciar(); return; }
+      yo("••••");
+      pedirSms(r, async (reto, cod) => entro((await API.verificarIngreso(reto, cod)).token));
+    } });
+    acciones(c, el("div", { className: "fila" }, [boton("Olvidé mi clave", () => olvido(tel), "b-texto"), boton("Cambiar el celular", entrarCuenta, "b-texto"), volver()]));
+  }
+  /* Paso 2: el mismo para entrar, registrarse y cambiar la clave */
+  function pedirSms(r, verificar) {
+    sub.textContent = "Confirme que es usted";
+    bot("Le enviamos un código de 6 números a su celular. Escríbalo aquí.");
+    let reto = r.reto;
+    const c = cifras({ n: 6, etiqueta: "Código de 6 números", listo: async (v) => {
+      try { await verificar(reto, v); quitarSms(); } catch (e) {
+        fallo(e.mensaje); c.vaciar();
+        if (e.codigo === "cuenta_existe") acciones(opciones([boton("Entrar a mi cuenta", entrarCuenta, "b-si")], true));
+        else if (e.estado === 410 || e.estado === 429) acciones(opciones([boton("Volver al inicio", inicio)], true));
+      }
+    } });
+    const otro = boton("Pedir otro código", async () => {
+      try { r = await API.reenviarCodigo(reto); reto = r.reto; smsPrueba(r.sms_prueba, c.llenar); c.vaciar(); esperar(); } catch (e) { fallo(e.mensaje); }
+    }, "b-texto");
+    function esperar() {
+      let s = 30;
+      const pinta = () => { otro.disabled = s > 0; otro.textContent = s > 0 ? "Pedir otro código en " + s + " s" : "Pedir otro código"; };
+      setTimeout(pinta); // después de que el botón termine su propio toque
+      const t = setInterval(() => { s -= 1; pinta(); if (s <= 0 || !otro.isConnected) clearInterval(t); }, 1000);
+    }
+    acciones(c, el("div", { className: "fila" }, [otro, volver()]));
+    esperar();
+    smsPrueba(r.sms_prueba, c.llenar);
+  }
+  function crearClave(listo) {
+    bot("Cree una clave de 4 números. Con ella entra la próxima vez.");
+    const una = cifras({ n: 4, secreto: true, nueva: true, etiqueta: "Clave nueva", listo: (v) => {
+      const d = new Set([1, 2, 3].map((i) => v[i] - v[i - 1]));
+      if (d.size === 1 && [0, 1, -1].includes([...d][0])) { fallo("Esa clave es fácil de adivinar. Elija otra."); una.vaciar(); return; }
+      yo("••••");
+      bot("Escríbala otra vez.");
+      const dos = cifras({ n: 4, secreto: true, nueva: true, etiqueta: "Repita la clave", listo: (w) => {
+        if (w !== v) { fallo("Las claves no son iguales. Empecemos de nuevo."); crearClave(listo); return null; }
+        yo("••••");
+        return listo(v);
+      } });
+      acciones(dos, volver());
+    } });
+    acciones(una, volver());
+  }
+  function olvido(tel) {
+    yo("Olvidé mi clave");
+    bot("No se preocupe. Escriba el documento con el que se registró.");
+    acciones(entrada({ etiqueta: "Documento", ejemplo: "FIC-000123", limpiar: (v) => v.trim().toUpperCase(),
+      revisar: (v) => (/^FIC-\d{6}$/.test(v) ? "" : "Debe ser como FIC-000123."),
+      listo: (v) => { yo(v); crearClave(async (clave) => {
+        try { pedirSms(await API.olvideClave(tel, v), async (reto, cod) => entro((await API.claveNueva(reto, cod, clave)).token)); } catch (e) { fallo(e.mensaje); olvido(tel); }
+      }); } }), volver());
+  }
+  async function entro(token) {
+    if (!(await rostro.ofrecer("comerciante"))) { abrirApoyo(token); return; }
+    limpiar(hilo);
+    sub.textContent = "Su cuenta";
+    bot("¡Listo! Ya entró.");
+    bot("¿Quiere entrar la próxima vez con la cara o la huella?");
+    tarjeta([el("p", {}, [el("b", {}, "Su cara no sale de este equipo."), " YANA no la recibe ni la guarda."])]);
+    acciones(opciones([
+      boton("Sí, activar", async () => {
+        try { await rostro.activar("comerciante", token); aviso("Activado. La próxima vez entra con la cara o la huella."); } catch (e) { aviso(e.mensaje, true); }
+        abrirApoyo(token);
+      }, "b-si"),
+      boton("Ahora no", () => { rostro.ahoraNo("comerciante"); abrirApoyo(token); })], true));
   }
 
   function pedirCodigo() {
-    yo("Ver cómo va el mío");
+    yo("Tengo un código");
     bot("Escriba el código que le dimos. Empieza por TC.");
     acciones(
       entrada({ etiqueta: "Código de consulta", ejemplo: "TC-XXXX-XXXX", limpiar: (v) => v.trim().toUpperCase(),
@@ -152,24 +245,20 @@
       bot("Listo, " + b.datos.nombre + ". Revise que todo esté bien:");
       tarjeta([el("dl", { className: "datos" }, PASOS.slice(1).map((x) =>
         el("div", {}, [el("dt", {}, { ciudad: "Ciudad", tipo_negocio: "Vende", perdida: "Perdió", tipo_apoyo: "Necesita", nombre: "Nombre", barrio: "Barrio", documento: "Documento", telefono: "Teléfono" }[x.k]), el("dd", {}, textoDe(x, b.datos[x.k]))])))]);
-      acciones(opciones([boton("Enviar mi solicitud", enviar, "b-si")], true), atras);
+      acciones(opciones([boton("Todo está bien", asegurar, "b-si")], true), atras);
     }
-    async function enviar() {
-      try {
-        const r = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave }));
-        guardado.quitar(K_BORRADOR);
-        guardado.poner(K_CODIGO, r.codigo);
-        limpiar(hilo);
-        sub.textContent = "Solicitud enviada";
-        bot("¡Listo! Recibimos su solicitud.");
-        tarjeta([el("h2", {}, "Guarde este código"), el("p", { className: "codigo codigo-consulta", id: "codigo-consulta" }, r.codigo),
-          el("p", {}, "Con él consulta su apoyo desde cualquier celular.")], "tar-bien");
-        acciones(opciones([boton("Ver cómo va", () => abrirApoyo(r.codigo), "b-si"), boton("Copiar código", () => copiar(r.codigo))]));
-      } catch (e) { bot(e.mensaje); }
+    function asegurar() {
+      yo("Todo está bien");
+      sub.textContent = "Proteja su cuenta";
+      crearClave(async (clave) => {
+        try { pedirSms(await API.codigoRegistro(b.datos.telefono), (reto, cod) => enviar(clave, reto, cod)); } catch (e) { fallo(e.mensaje); }
+      });
     }
-  }
-  async function copiar(t) {
-    try { await navigator.clipboard.writeText(t); aviso("Código copiado."); } catch (_) { aviso("No se pudo copiar. Anótelo, por favor.", true); }
+    async function enviar(clave, reto, cod) {
+      const r = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave, clave, reto, codigo_sms: cod }));
+      guardado.quitar(K_BORRADOR);
+      if (r.token) await entro(r.token); else { inicio(); bot(r.mensaje + " Entre con su celular y su clave."); }
+    }
   }
 
   /* ---------- mi apoyo: se actualiza solo ---------- */
@@ -188,13 +277,13 @@
     let d;
     try { d = await API.consultarMiApoyo(pedido); } catch (e) {
       if (pedido !== codigo) return;
-      if (e.estado === 404) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
+      if (e.estado === 404 || e.estado === 401) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
       sub.textContent = "Sin conexión. Reintentando…";
       if (!huella) { limpiar(hilo); bot(e.mensaje); }
       return;
     }
     if (pedido !== codigo) return;
-    sub.textContent = "Código " + codigo;
+    sub.textContent = codigo.includes(".") ? "Su cuenta" : "Código " + codigo;
     const nueva = JSON.stringify(d);
     if (nueva === huella) return;
     if (contando && d.preguntar_llegada) return; // no interrumpir a quien está respondiendo

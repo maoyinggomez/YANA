@@ -3,6 +3,7 @@
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso, millones } = window.TC;
   const API = window.API;
+  const { cifras, smsPrueba, quitarSms, rostro } = window.INGRESO;
   const raiz = document.getElementById("panel");
   const K = "tc_sesiones";
   const ROLES = [["gestor", "Aprobar", "Aprobar solicitudes", "Para el gestor de la alcaldía. Aprueba apoyos y responde reclamos."], ["operador", "Entregar", "Entregar la ayuda", "Para quien atiende el punto de entrega."], ["tercero", "Resolver", "Resolver disputas", "Para quien decide si no hay acuerdo. No es de la alcaldía."]];
@@ -57,17 +58,70 @@
     raiz.appendChild(el("div", { className: "mesa", id: "zona" }, el("p", { className: "vacio" }, "Cargando…")));
     refrescar();
   }
+  /* Paso 1: clave. Paso 2: SMS de prueba o app autenticadora. O la cara, en un solo toque. */
+  const marco = (hijos) => { const v = raiz.querySelector(".ingreso"); if (v) v.remove(); raiz.appendChild(el("div", { className: "ingreso" }, hijos)); };
+  async function entrar(quien, s) {
+    quitarSms();
+    sesiones[quien] = s; guardar();
+    if (quien === rol) dibujar();
+    if (await rostro.ofrecer(quien)) dialogo("¿Entrar con la cara o la huella?", (cerrar) => [
+      el("p", {}, "La próxima vez entra con un toque, sin clave ni código."),
+      el("p", { className: "nota nota-bien" }, "Su cara no sale de este equipo. YANA no la recibe ni la guarda."),
+      el("div", { className: "fila" }, [boton("Sí, activar", async () => {
+        try { await rostro.activar(quien, s.token); aviso("Activado."); cerrar(); } catch (e) { aviso(e.mensaje, true); }
+      }, "b-si"), boton("Ahora no", () => { rostro.ahoraNo(quien); cerrar(); })])]);
+  }
   function ingreso() {
-    const r = ROLES.find((x) => x[0] === rol);
+    quitarSms();
+    const r = ROLES.find((x) => x[0] === rol), quien = rol;
     const clave = el("input", { type: "password", autocomplete: "current-password" });
-    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, r[2]), el("p", { className: "suave" }, r[3]), campo("clave", "Clave", clave), el("button", { type: "submit", className: "b b-si ancho" }, "Entrar")]);
+    const conCara = rostro.guardado(quien) ? boton("Entrar con la cara o la huella", async () => {
+      try { const s = await rostro.entrar(quien); await entrar(quien, s); } catch (e) { aviso(e.mensaje, true); }
+    }, "b-si ancho") : null;
+    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, r[2]), el("p", { className: "suave" }, r[3]), conCara,
+      campo("clave", conCara ? "O use su clave" : "Clave", clave), el("button", { type: "submit", className: "b ancho" + (conCara ? "" : " b-si") }, "Continuar")]);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const quien = rol;
-      try { sesiones[quien] = await API.iniciarSesion(quien, clave.value); guardar(); dibujar(); } catch (e) { aviso(e.mensaje, true); clave.select(); }
+      try { const p = await API.iniciarSesion(quien, clave.value); if (quien === rol) segundoPaso(quien, p); } catch (e) { aviso(e.mensaje, true); clave.select(); }
     });
-    raiz.appendChild(el("div", { className: "ingreso" }, f));
-    clave.focus();
+    marco(f);
+    if (!conCara) clave.focus();
+  }
+  const cabezaPaso2 = (t) => [el("span", { className: "et sello" }, "Paso 2 de 2"), el("h1", { style: "font-size:1.6rem" }, t)];
+  const atras = () => boton("Volver", ingreso, "b-texto");
+  function casillas(quien, reto) {
+    const c = cifras({ n: 6, etiqueta: "Código de 6 números", listo: async (v) => {
+      try { await entrar(quien, await API.sesionVerificar(reto, v)); } catch (e) { aviso(e.mensaje, true); c.vaciar(); if (e.estado === 410) ingreso(); }
+    } });
+    return c;
+  }
+  function segundoPaso(quien, p) {
+    if (p.app_conectada) {
+      marco(el("div", { className: "hoja" }, cabezaPaso2("Confirme que es usted").concat([el("p", {}, "Abra su app autenticadora. Escriba el código de YANA."), casillas(quien, p.reto), atras()])));
+      raiz.querySelector(".digitos").focus();
+      return;
+    }
+    const opcion = (t, d, f) => { const b = boton("", f, "metodo"); b.append(el("b", {}, t), el("span", { className: "suave" }, d)); return b; };
+    marco(el("div", { className: "hoja" }, cabezaPaso2("¿Cómo quiere confirmar que es usted?").concat([
+      p.metodos.includes("sms") ? opcion("Mensaje de texto", "Simulado: en esta prueba el código sale en pantalla.", () => porSms(quien, p.reto)) : null,
+      opcion("App autenticadora", "Real. Google Authenticator, Microsoft Authenticator o Contraseñas de Apple.", () => porApp(quien, p.reto)), atras()])));
+  }
+  async function porSms(quien, reto) {
+    let r;
+    try { r = await API.sesionSms(reto); } catch (e) { aviso(e.mensaje, true); if (e.estado === 410) ingreso(); return; }
+    const c = casillas(quien, reto);
+    marco(el("div", { className: "hoja" }, cabezaPaso2("Escriba el código").concat([el("p", {}, "Le enviamos 6 números. Sirven por 5 minutos."), c, el("div", { className: "fila" }, [boton("Pedir otro código", () => porSms(quien, reto), "b-texto"), atras()])])));
+    c.enfocar();
+    smsPrueba(r.sms_prueba, c.llenar);
+  }
+  async function porApp(quien, reto) {
+    let r;
+    try { r = await API.sesionApp(reto); } catch (e) { aviso(e.mensaje, true); if (e.estado === 410) ingreso(); return; }
+    marco(el("div", { className: "hoja" }, cabezaPaso2("Conecte su app").concat([
+      el("p", {}, "1. Escanee este cuadro con su app autenticadora."), window.INGRESO.qr(r.uri),
+      el("details", {}, [el("summary", {}, "No puedo escanearlo"), el("p", {}, "Escriba esta llave en su app:"), el("p", { className: "llave" }, r.secreto.match(/.{4}/g).join(" ")), el("a", { href: r.uri }, "Abrir la app en este equipo")]),
+      el("p", {}, "2. Escriba los 6 números que le muestra."), casillas(quien, reto),
+      el("p", { className: "suave" }, "Desde hoy, este papel solo entrará con esta app."), atras()])));
   }
   async function traer() {
     if (rol === "gestor") {

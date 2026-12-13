@@ -10,12 +10,9 @@ import time
 from typing import Any, Callable, Dict, Optional
 
 from cryptography.fernet import Fernet
-from fastapi import APIRouter, Depends, Header
-from pydantic import BaseModel
+from fastapi import Depends, Header
 
 from app.base import RAIZ, obtener_conexion
-
-router = APIRouter()
 
 ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0/O ni 1/I/L
 DURACION_SESION = 12 * 3600
@@ -91,8 +88,9 @@ def _firma(cuerpo: str) -> str:
     return hmac.new(_clave("HMAC_KEY"), b"sesion:" + cuerpo.encode(), hashlib.sha256).hexdigest()
 
 
-def crear_token(usuario: str) -> str:
-    datos = {"u": usuario, "x": int(time.time()) + DURACION_SESION}
+def crear_token(usuario: str, solicitud_id: Optional[int] = None) -> str:
+    """Solo se llama después del segundo paso. `p` deja sin valor las sesiones de un solo paso."""
+    datos = {"u": usuario, "s": solicitud_id, "p": 2, "x": int(time.time()) + DURACION_SESION}
     cuerpo = base64.urlsafe_b64encode(json.dumps(datos).encode()).decode()
     return cuerpo + "." + _firma(cuerpo)
 
@@ -102,7 +100,11 @@ def leer_token(token: str) -> Optional[Dict[str, Any]]:
     if not hmac.compare_digest(_firma(cuerpo).encode(), firma.encode()):
         return None
     datos = json.loads(base64.urlsafe_b64decode(cuerpo))
-    if datos["x"] < time.time() or datos["u"] not in USUARIOS:
+    if datos.get("p") != 2 or datos["x"] < time.time():
+        return None
+    if datos["u"] == "comerciante":
+        return {"usuario": "comerciante", "rol": "comerciante", "nombre": "Comerciante", "solicitud": datos["s"]}
+    if datos["u"] not in USUARIOS:
         return None
     rol, nombre, _ = USUARIOS[datos["u"]]
     return {"usuario": datos["u"], "rol": rol, "nombre": nombre}
@@ -125,28 +127,25 @@ def requiere_rol(rol: str) -> Callable[..., Dict[str, Any]]:
 
 def solicitud_actual(
     x_codigo: str = Header(default=""),
+    authorization: str = Header(default=""),
     con: sqlite3.Connection = Depends(obtener_conexion),
 ) -> sqlite3.Row:
-    """Dependencia: la solicitud dueña del encabezado X-Codigo."""
+    """Dependencia: la solicitud de quien entró con celular y clave.
+
+    X-Codigo queda para quien se registró sin celular. Si hay cuenta, el código solo no abre.
+    """
+    if authorization:
+        usuario = requiere_rol("comerciante")(authorization)
+        fila = con.execute("SELECT * FROM solicitud WHERE id = ?", (usuario["solicitud"],)).fetchone()
+        if fila is None:
+            raise ErrorApp("sin_sesion", "Entre de nuevo, por favor.", 401)
+        return fila
     fila = None
     if x_codigo:
         fila = con.execute("SELECT * FROM solicitud WHERE codigo_hash = ?",
                            (huella("consulta", x_codigo),)).fetchone()
     if fila is None:
         raise ErrorApp("codigo_no_encontrado", "No encontramos ese código. Revíselo.", 404)
+    if con.execute("SELECT 1 FROM cuenta WHERE solicitud_id = ?", (fila["id"],)).fetchone():
+        raise ErrorApp("pide_ingreso", "Esta solicitud está protegida. Entre con su celular y su clave.", 401)
     return fila
-
-
-class Ingreso(BaseModel):
-    usuario: str
-    clave: str
-
-
-@router.post("/sesion")
-def abrir_sesion(ingreso: Ingreso) -> Dict[str, str]:
-    datos = USUARIOS.get(ingreso.usuario)
-    esperada = os.environ.get(datos[2], "") if datos else ""
-    correcta = hmac.compare_digest(esperada.encode(), ingreso.clave.encode())
-    if not datos or not esperada or not correcta:
-        raise ErrorApp("ingreso_invalido", "Usuario o clave incorrectos.", 401)
-    return {"token": crear_token(ingreso.usuario), "rol": datos[0], "nombre": datos[1]}

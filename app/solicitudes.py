@@ -12,7 +12,8 @@ from app import duplicados
 from app.base import ZONA, ahora, anotar, obtener_conexion, transaccion
 from app.casos import caso_del_comerciante, escalar_vencidos
 from app.entregas import MAXIMO, actualizar_plazos, crear_entrega
-from app.seguridad import (ErrorApp, cifrar, descifrar, huella,
+from app.ingreso import CLAVE, consumir_reto, guardar_clave, revisar_clave_nueva
+from app.seguridad import (ErrorApp, cifrar, crear_token, descifrar, huella,
                            nuevo_codigo_consulta, requiere_rol, solicitud_actual)
 
 router = APIRouter()
@@ -29,6 +30,10 @@ class Nueva(BaseModel):
     perdida: Optional[str] = Field(default=None, max_length=60)
     tipo_apoyo: str = Field(min_length=1, max_length=60)
     clave_idempotencia: str = Field(min_length=8, max_length=100)
+    # Cuenta con clave. Sin esto, la persona consulta con su código TC (atención sin celular).
+    clave: Optional[str] = Field(default=None, pattern=CLAVE)
+    reto: Optional[str] = Field(default=None, max_length=100)
+    codigo_sms: Optional[str] = Field(default=None, pattern=r"^\d{6}$")
 
 
 class Decision(BaseModel):
@@ -60,10 +65,17 @@ EN_CENSO = ("EXISTS (SELECT 1 FROM persona o JOIN registro_fuente f ON f.persona
 
 
 @router.post("/solicitudes", status_code=201)
-def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
+def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Optional[str]]:
     if not datos.autoriza:
         raise ErrorApp("sin_autorizacion", "Necesitamos su autorización para guardar sus datos.", 422)
-    documento = huella("documento", datos.documento)
+    documento, telefono = huella("documento", datos.documento), huella("telefono", datos.telefono)
+    repetida = con.execute("SELECT 1 FROM solicitud WHERE clave_idempotencia = ?", (datos.clave_idempotencia,)).fetchone()
+    if datos.clave and not repetida:
+        revisar_clave_nueva(datos.clave)
+        consumir_reto(con, datos.reto or "", datos.codigo_sms or "", "registro", telefono)
+        # Se avisa solo después de comprobar que el celular es suyo
+        if con.execute("SELECT 1 FROM cuenta WHERE telefono_hmac = ?", (telefono,)).fetchone():
+            raise ErrorApp("cuenta_existe", "Ese celular ya tiene una solicitud. Entre con su clave.", 409)
     with transaccion(con):
         previa = con.execute("SELECT s.*, p.documento_hmac FROM solicitud s JOIN persona p ON p.id = s.persona_id "
                              "WHERE s.clave_idempotencia = ?", (datos.clave_idempotencia,)).fetchone()
@@ -71,11 +83,12 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
             if previa["documento_hmac"] != documento:
                 raise ErrorApp("clave_repetida", "Ese envío pertenece a otra solicitud.", 409)
             return {"codigo": descifrar(previa["codigo_cifrado"]), "estado": previa["estado"],
-                    "mensaje": "Ya teníamos su solicitud. Este es su código."}
+                    "token": None,
+                    "mensaje": "Ya teníamos su solicitud."}
         persona_id = con.execute(
             "INSERT INTO persona (documento_hmac, telefono_hmac, telefono_cifrado, nombre_ficticio, "
             "autorizacion_fecha) VALUES (?,?,?,?,?)",
-            (documento, huella("telefono", datos.telefono), cifrar(datos.telefono),
+            (documento, telefono, cifrar(datos.telefono),
              datos.nombre.strip(), ahora())).lastrowid
         codigo = nuevo_codigo_consulta()
         solicitud_id = con.execute(
@@ -83,13 +96,16 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
             "perdida, tipo_apoyo, clave_idempotencia, creada) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (persona_id, huella("consulta", codigo), cifrar(codigo), datos.ciudad, datos.barrio,
              datos.tipo_negocio, datos.perdida, datos.tipo_apoyo, datos.clave_idempotencia, ahora())).lastrowid
+        if datos.clave:
+            guardar_clave(con, datos.telefono, solicitud_id, datos.clave)
         alertas = _guardar_alertas(con, solicitud_id)
         en_censo = con.execute("SELECT %s FROM persona p WHERE p.id = ?" % EN_CENSO, (persona_id,)).fetchone()[0]
         # Con alerta o fuera del censo, la mira una persona. Nunca se rechaza aquí.
         estado = "en_revision" if alertas or not en_censo else "recibida"
         con.execute("UPDATE solicitud SET estado = ? WHERE id = ?", (estado, solicitud_id))
         anotar(con, "comerciante", "solicitud_creada", "solicitud:%d" % solicitud_id)
-    return {"codigo": codigo, "estado": estado, "mensaje": "Recibimos su solicitud. Guarde este código."}
+    token = crear_token("comerciante", solicitud_id) if datos.clave else None
+    return {"codigo": codigo, "estado": estado, "token": token, "mensaje": "Recibimos su solicitud."}
 
 
 TEXTOS = {
