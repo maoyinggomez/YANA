@@ -249,3 +249,31 @@ def test_analisis_neg07_filtro_con_menos_de_5_no_muestra_filas(cliente, con):
     r = cliente.get("/api/publico/apoyos", params={"fuente": "Programa pequeño"}).json()
     assert r["apoyos"] == [] and r["pocos"] == "menos de 5"
     assert cliente.get("/api/publico/apoyos", params={"q": str(dos[0])}).json()["apoyos"][0]["numero"] == dos[0]  # la propia sí
+
+
+def test_enfoque_diferencial_opcional_cifrado_y_solo_en_totales(cliente, con):
+    """Las preguntas de enfoque diferencial son opcionales, se guardan cifradas y solo salen en totales."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    base = {"autoriza": True, "nombre": "Luz Prueba", "telefono": "FIC-3000777", "ciudad": "cali",
+            "tipo_negocio": "comidas", "tipo_apoyo": "insumos"}
+    sin = cliente.post("/api/solicitudes", json=dict(base, documento="FIC-000777", clave_idempotencia="enfoque-sin-1"))
+    assert sin.status_code == 201  # sin responder nada
+    con_enf = cliente.post("/api/solicitudes", json=dict(
+        base, documento="FIC-000778", telefono="FIC-3000778", clave_idempotencia="enfoque-con-1",
+        enfoque={"genero": "mujer", "etnia": "indigena", "rural": "si"}))
+    assert con_enf.status_code == 201
+    malo = cliente.post("/api/solicitudes", json=dict(
+        base, documento="FIC-000779", telefono="FIC-3000779", clave_idempotencia="enfoque-malo-1", enfoque={"genero": "x"}))
+    assert malo.status_code == 422
+    guardado = con.execute("SELECT enfoque_cifrado FROM solicitud ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert guardado and "mujer" not in guardado and "indigena" not in guardado  # cifrado
+    assert con.execute("SELECT enfoque_cifrado FROM solicitud WHERE clave_idempotencia = 'enfoque-sin-1'").fetchone()[0] is None
+    e = cliente.get("/api/publico/demostracion").json()["metricas"]["enfoque_diferencial"]
+    assert [g["clave"] for g in e["grupos"]] == ["mujeres", "jovenes", "mayores", "etnicas", "discapacidad", "rurales"]
+    for g in e["grupos"] + [e["total"]]:
+        for k in ("solicitudes", "aprobadas", "confirmadas"):
+            assert g[k] == 0 or g[k] == "menos de 5" or g[k] >= 5
+    mujeres = e["grupos"][0]
+    assert isinstance(mujeres["solicitudes"], int) and mujeres["solicitudes"] >= 5
+    assert "fic-" not in json.dumps(e).lower()

@@ -197,6 +197,17 @@ PROGRAMA = {"cali": "Fondo Solidario de Cali (ejemplo)", "pereira": "Paquete de 
             "manizales": "Paquete de reactivación de Manizales (ejemplo)"}
 
 
+def _enfoque_ficticio(n: int) -> Any:
+    """Respuestas ficticias y variadas para la demostración; una de cada cinco no responde."""
+    from app.solicitudes import Enfoque  # aquí para evitar un ciclo
+    if n % 5 == 0:
+        return None
+    return Enfoque(genero="mujer" if n % 9 in (0, 1, 3, 5, 7) else "hombre",
+                   edad=("joven", "adulto", "adulto", "mayor")[n % 4],
+                   etnia="afro" if n % 6 == 0 else "indigena" if n % 13 == 0 else "ninguna",
+                   discapacidad="si" if n % 8 == 0 else "no", rural="si" if n % 7 == 0 else "no")
+
+
 def cargar_ejemplos(con: sqlite3.Connection) -> None:
     """Siembra personas ficticias pasando por las reglas reales de la app.
 
@@ -215,7 +226,8 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
         solicitudes.registrar(solicitudes.Nueva(
             autoriza=True, nombre=nombre, documento=documento, telefono="FIC-%07d" % (5000000 + numero),
             ciudad=ciudad, barrio="Centro", tipo_negocio=("comidas", "ropa", "bebidas")[numero % 3],
-            perdida="puesto", tipo_apoyo="capital_semilla", clave_idempotencia="ejemplo-%d" % numero), con=con)
+            perdida="puesto", tipo_apoyo="capital_semilla", clave_idempotencia="ejemplo-%d" % numero,
+            enfoque=_enfoque_ficticio(numero)), con=con)
         return con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
 
     with base.transaccion(con):

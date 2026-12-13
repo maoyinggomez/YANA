@@ -10,6 +10,13 @@
   const CIUDADES = [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]];
   const NEGOCIOS = [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]];
   const PERDIDAS = [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]];
+  /* Enfoque diferencial: todo opcional y con «Prefiero no decir» marcado de entrada. */
+  const ENFOQUE = [
+    ["genero", "¿Usted es…?", [["mujer", "Mujer"], ["hombre", "Hombre"], ["otro", "Otra identidad"]]],
+    ["edad", "¿Qué edad tiene?", [["joven", "De 18 a 28 años"], ["adulto", "De 29 a 59 años"], ["mayor", "60 años o más"]]],
+    ["etnia", "¿Se reconoce como parte de una comunidad étnica?", [["indigena", "Indígena"], ["afro", "Negra, afrocolombiana, raizal o palenquera"], ["rrom", "Rrom (gitana)"], ["ninguna", "Ninguna"]]],
+    ["discapacidad", "¿Tiene alguna discapacidad?", [["si", "Sí"], ["no", "No"]]],
+    ["rural", "¿Vive o trabaja en zona rural?", [["si", "Sí"], ["no", "No"]]]];
   const APOYOS = [["capital_semilla", "Dinero para volver a empezar"], ["insumos", "Mercancía"], ["arriendo", "Pago del arriendo"]];
 
   /* Cada campo: id, etiqueta, tipo, ayuda y regla. La regla devuelve el error o "". */
@@ -29,6 +36,8 @@
       { k: "barrio", t: "Barrio o sector donde trabaja", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba el barrio o sector.") },
       { k: "tipo_negocio", t: "¿Qué vende?", opciones: NEGOCIOS, regla: (v) => (v ? "" : "Elija qué vende.") },
       { k: "perdida", t: "¿Qué perdió con el sismo?", opciones: PERDIDAS, regla: (v) => (v ? "" : "Elija qué perdió.") }] },
+    { titulo: "Sobre usted (opcional)", nota: "Puede dejar todo en «Prefiero no decir». Estas preguntas no cambian la decisión sobre su apoyo: sirven para saber si las ayudas llegan a mujeres, jóvenes, comunidades étnicas, personas con discapacidad y zonas rurales. Se guardan protegidas y solo se publican totales de 5 personas o más.",
+      campos: ENFOQUE.map((e) => ({ k: "enf_" + e[0], t: e[1], lista: [["no_dice", "Prefiero no decir"]].concat(e[2]), regla: () => "" })) },
     { titulo: "Apoyo y autorización", campos: [
       { k: "tipo_apoyo", t: "¿Qué necesita para volver a trabajar?", opciones: APOYOS, regla: (v) => (v ? "" : "Elija qué necesita.") },
       { k: "autoriza", t: "Autorizo el tratamiento de mis datos para este apoyo (Ley 1581 de 2012). Solo se usan para este trámite y nunca se publican.", casilla: true,
@@ -41,6 +50,7 @@
   function esPrueba(v, n) { return new RegExp("^FIC-\\d{" + n + "}$").test(v); }
   let modoPrueba = null;  // el botón de prueba solo aparece si la app corre en modo de prueba (DEMO_ABIERTA)
   const borrador = { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
+  ENFOQUE.forEach((e) => { borrador.datos["enf_" + e[0]] = "no_dice"; });
   const guardar = () => {};
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
 
@@ -134,7 +144,7 @@
     const botones = el("div", { className: "fila botones" }, [
       i > 0 ? el("button", { type: "button", className: "b", onclick: () => { borrador.paso -= 1; guardar(); dibujar(true); } }, "Anterior") : el("a", { className: "b", href: "./chat.html" }, "Cancelar"),
       el("button", { type: "submit", className: "b b-si" }, i === PASOS.length - 1 ? "Enviar solicitud" : "Siguiente")]);
-    const f = el("form", { noValidate: true }, [titulo, i === 0 ? demo() : null].concat(piezas.map((p) => p.nodo), [i === PASOS.length - 1 ? resumen() : null, botones]));
+    const f = el("form", { noValidate: true }, [titulo, paso.nota ? el("p", { className: "nota" }, paso.nota) : null, i === 0 ? demo() : null].concat(piezas.map((p) => p.nodo), [i === PASOS.length - 1 ? resumen() : null, botones]));
     f.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const malos = piezas.map((p) => p.revisar()).filter(Boolean);
@@ -166,7 +176,8 @@
     try {
       const r = await API.crearSolicitud({ autoriza: true, tipo_documento: d.tipo_documento, documento: d.documento, telefono: d.telefono,
         nombre: (d.nombres + " " + d.apellidos).trim(), ciudad: d.ciudad, barrio: d.barrio, tipo_negocio: d.tipo_negocio,
-        perdida: d.perdida, tipo_apoyo: d.tipo_apoyo, clave_idempotencia: borrador.clave });
+        perdida: d.perdida, tipo_apoyo: d.tipo_apoyo, clave_idempotencia: borrador.clave,
+        enfoque: ENFOQUE.reduce((o, e) => { o[e[0]] = d["enf_" + e[0]] || "no_dice"; return o; }, {}) });
       try { localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
       listo(r.codigo);
     } catch (e) { aviso(e.mensaje, true); boton.disabled = false; boton.textContent = "Enviar solicitud"; }
