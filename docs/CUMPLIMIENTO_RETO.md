@@ -13,7 +13,7 @@ Cómo se verificó: 104 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | RF-02 | Celular de gama baja y conectividad limitada | ✅ | Sin librerías ni frameworks (≈216 KB todo el frontend). Las páginas abren sin señal y avisan; el formulario conserva lo escrito y no duplica si se envía otra vez (clave de idempotencia). |
 | RF-03 | Asociar a Manizales, Pereira o Cali | ✅ | Campo ciudad obligatorio; la base solo acepta esas tres. |
 | RF-04 | Información mínima; datos ficticios | ✅ | Documento, celular, nombre, ciudad, barrio, negocio, pérdida y apoyo. Acepta formato real y lo protege: documento solo como huella HMAC; nombre y celular cifrados. Demo con números que no existen (`0000…`, `300 000 …`, `FIC-…`). |
-| RF-05 | Identificador de seguimiento sin publicar identidad | ✅ | Código `TC-XXXX-XXXX`; se guarda solo su huella. En el chat, la persona además crea una cuenta con su celular y una clave de 4 números, confirmada con un código. |
+| RF-05 | Identificador de seguimiento sin publicar identidad | ✅ | Código `TC-XXXX-XXXX`; se guarda solo su huella. |
 | RF-06 | Consultar el estado | ✅ | `chat.html` con el código. |
 | RF-07 | Cambios de estado y motivo | ✅ | Pasos (solicitud, aprobación, entrega, «¿llegó?»), motivo de la decisión, fecha de cada paso y **última actualización**. |
 | RF-08 | Consolidar las tres ciudades en un registro interoperable | ✅ | Tablas `persona` + `registro_fuente`; carga CSV o JSON; exporta CSV. |
@@ -54,7 +54,7 @@ Cómo se verificó: 104 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | RNF-08 Canal familiar | 🟡 | Web liviana y chat; WhatsApp solo para guardar el código (ver RF-01). |
 | RNF-09 Interoperabilidad CSV y JSON | ✅ | Carga de CSV (`;` o `,`) y JSON con columnas distintas por ciudad. |
 | RNF-10 Calidad de datos | ✅ | Filas rechazadas, incompletos, repetidos y fechas de corte a la vista (RF-29); comparación en vivo con datos.gov.co. |
-| RNF-11 Acceso interno restringido | ✅ | Ingreso en dos pasos: correo y contraseña, y luego código (SMS simulado en la prueba) o app autenticadora real; opción de entrar con cara o huella del equipo. Sesión con rol; un rol no hereda de otro. |
+| RNF-11 Acceso interno restringido | ✅ | Sesión con rol; un rol no hereda de otro. |
 | RNF-12 Mantenibilidad | ✅ | Fuentes y programas nuevos se cargan como archivo; nombres de columnas flexibles. |
 | RNF-13 Sin compra | ✅ | Software libre; no requiere contratación. |
 | RNF-14 IA responsable | ✅ | La IA sugiere y resume; siempre decide una persona; no recibe datos personales. |

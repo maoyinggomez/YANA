@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from app import (bolsas, casos, contraste, croma, duplicados, en_vivo, entregas, fuentes, ia,
-                 importar, ingreso, publico, rostro, seguridad, solicitudes)
+                 importar, publico, seguridad, solicitudes)
 from app.base import RAIZ, conectar, crear_tablas
 
 seguridad.cargar_env()
@@ -84,7 +84,7 @@ def salud() -> dict:
     return {"estado": "bien"}
 
 
-for modulo in (seguridad, ingreso, rostro, solicitudes, entregas, contraste, bolsas, casos, ia,
+for modulo in (seguridad, solicitudes, entregas, contraste, bolsas, casos, ia,
                importar, duplicados, publico, fuentes, croma, en_vivo):
     app.include_router(modulo.router, prefix="/api")
 

@@ -68,14 +68,6 @@
     return token ? { Authorization: "Bearer " + token } : {};
   }
 
-  /* Quien entró con clave usa su sesión (lleva un punto). Quien no tiene celular, su código TC. */
-  function credencial(c) {
-    return String(c).indexOf(".") > 0 ? headersAuth(c) : { "X-Codigo": c };
-  }
-  function enviar(ruta, datos, token) {
-    return pedir(ruta, { method: "POST", headers: headersAuth(token), cuerpoJson: datos || {} });
-  }
-
   /* Metodos del contrato (Seccion 7 de INSTRUCTIVO.md + Aclaraciones) */
   var api = {
     /* Sesion */
@@ -85,18 +77,6 @@
         cuerpoJson: { usuario: usuario, clave: clave }
       });
     },
-
-    /* Ingreso en dos pasos */
-    sesionSms: function (reto) { return enviar("/sesion/sms", { reto: reto }); },
-    sesionApp: function (reto) { return enviar("/sesion/app", { reto: reto }); },
-    sesionVerificar: function (reto, codigo) { return enviar("/sesion/verificar", { reto: reto, codigo: codigo }); },
-    codigoRegistro: function (telefono) { return enviar("/ingreso/registro", { telefono: telefono }); },
-    ingresar: function (telefono, clave) { return enviar("/ingreso", { telefono: telefono, clave: clave }); },
-    reenviarCodigo: function (reto) { return enviar("/ingreso/reenviar", { reto: reto }); },
-    verificarIngreso: function (reto, codigo) { return enviar("/ingreso/verificar", { reto: reto, codigo: codigo }); },
-    olvideClave: function (telefono, documento) { return enviar("/ingreso/olvido", { telefono: telefono, documento: documento }); },
-    claveNueva: function (reto, codigo, clave) { return enviar("/ingreso/clave", { reto: reto, codigo: codigo, clave: clave }); },
-    rostro: function (paso, datos, token) { return enviar("/rostro/" + paso, datos, token); },
 
     /* Comerciante */
     crearSolicitud: function (datos) {
@@ -109,14 +89,14 @@
     consultarMiApoyo: function (codigo) {
       return pedir("/mi-apoyo", {
         method: "GET",
-        headers: credencial(codigo)
+        headers: { "X-Codigo": codigo }
       });
     },
 
     interpretarRelato: function (codigo, relato) {
       return pedir("/mi-apoyo/interpretar", {
         method: "POST",
-        headers: credencial(codigo),
+        headers: { "X-Codigo": codigo },
         cuerpoJson: { relato: relato }
       });
     },
@@ -124,7 +104,7 @@
     enviarTestimonio: function (codigo, datos) {
       return pedir("/mi-apoyo/testimonio", {
         method: "POST",
-        headers: credencial(codigo),
+        headers: { "X-Codigo": codigo },
         cuerpoJson: datos
       });
     },
@@ -132,7 +112,7 @@
     responderCasoComerciante: function (codigo, acepta) {
       return pedir("/mi-apoyo/caso", {
         method: "POST",
-        headers: credencial(codigo),
+        headers: { "X-Codigo": codigo },
         cuerpoJson: { acepta: Boolean(acepta) }
       });
     },
@@ -324,7 +304,7 @@
     consultarReporteAnonimo: function (codigo) {
       return pedir("/publico/reporte", {
         method: "GET",
-        headers: credencial(codigo)
+        headers: { "X-Codigo": codigo }
       });
     }
   };

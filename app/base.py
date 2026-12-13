@@ -180,40 +180,6 @@ CREATE TABLE IF NOT EXISTS reporte_ciudadano (
   actualizado TEXT
 );
 
--- Ingreso en dos pasos (app/ingreso.py)
-CREATE TABLE IF NOT EXISTS cuenta (
-  telefono_hmac TEXT PRIMARY KEY,
-  solicitud_id INTEGER NOT NULL UNIQUE REFERENCES solicitud(id),
-  sal TEXT NOT NULL,
-  clave_hash TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS app_autenticadora (
-  usuario TEXT PRIMARY KEY,
-  secreto_cifrado TEXT NOT NULL,
-  ultimo_paso INTEGER NOT NULL       -- un código no se usa dos veces
-);
-CREATE TABLE IF NOT EXISTS llave_acceso (  -- cara o huella: solo la clave pública del equipo
-  id TEXT PRIMARY KEY,
-  sujeto TEXT NOT NULL,
-  clave_publica TEXT NOT NULL,
-  origen TEXT NOT NULL,
-  contador INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS reto (
-  id_hash TEXT PRIMARY KEY,
-  tipo TEXT NOT NULL CHECK (tipo IN ('funcionario','comerciante','registro','olvido','rostro_crear','rostro_entrar')),
-  sujeto TEXT NOT NULL,
-  codigo_hash TEXT,
-  secreto_cifrado TEXT,
-  vence REAL NOT NULL,
-  usado INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS intento_ingreso (
-  llave TEXT PRIMARY KEY,
-  fallos INTEGER NOT NULL,
-  bloqueado_hasta REAL
-);
-
 CREATE TABLE IF NOT EXISTS bitacora (
   id INTEGER PRIMARY KEY,
   fecha TEXT NOT NULL,
@@ -268,7 +234,7 @@ def ahora() -> str:
 
 
 def ruta_db() -> str:
-    return os.environ.get("DB_PATH") or str(RAIZ / "yana.db")
+    return os.environ.get("DB_PATH") or str(RAIZ / "testimonioco.db")
 
 
 def conectar(ruta: Optional[str] = None) -> sqlite3.Connection:
