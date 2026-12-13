@@ -148,7 +148,7 @@
 
     pintar(crear ? "Crear cuenta" : "Entrar a mi cuenta", [
       el("p", { className: "suave" }, "Con su celular y una contraseña. El rostro es opcional."),
-      el("p", { className: "nota" }, "La cuenta es opcional. Puede pedir el apoyo sin ella."), f]);
+      el("p", { className: "nota" }, "La cuenta se necesita para pedir el apoyo: así solo usted ve y sigue su solicitud. Para consultar con su código no hace falta."), f]);
   }
 
   function dentro(nombre) {
