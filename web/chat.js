@@ -35,8 +35,8 @@
   /* Como en un chat: cada mensaje lleva la hora; los suyos, el doble visto. */
   const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
   const sello = (mio) => el("span", { className: "hora", "aria-hidden": "true" }, hora() + (mio ? " ✓✓" : ""));
-  const bot = (t) => { const n = poner(el("p", { className: "glo" }, [t, sello(false)])); hablar(t); return n; };
-  const yo = (t) => poner(el("p", { className: "glo yo" }, [t, sello(true)]));
+  const bot = (t) => { const n = poner(el("p", { className: "glo" }, t)); const texto = n.textContent; n.appendChild(sello(false)); hablar(texto); return n; };
+  const yo = (t) => { const n = poner(el("p", { className: "glo yo" }, t)); n.appendChild(sello(true)); return n; };
   const tarjeta = (hijos, clase) => { const n = poner(el("section", { className: "tar " + (clase || "") }, hijos)); hablar(n.innerText || n.textContent); return n; };
 
   function boton(texto, alTocar, clase) {
