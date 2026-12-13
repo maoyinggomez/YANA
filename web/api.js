@@ -507,6 +507,13 @@
     if (c && c.whatsapp) { LINEA_WHATSAPP = String(c.whatsapp).replace(/\D/g, ""); enlacesWhatsapp(); }
   }).catch(function () {});
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlacesWhatsapp); else enlacesWhatsapp();
+  /* Barra: «Entrar» si no hay sesión; «Mi cuenta» si ya entró. «Pedir apoyo» se encarga de crearla. */
+  function enlaceCuenta() {
+    var a = document.getElementById("enlace-cuenta"), t = null;
+    try { t = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
+    if (a && t) { a.textContent = "Mi cuenta"; a.href = "./cuenta.html"; }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlaceCuenta); else enlaceCuenta();
 
   /* Política y términos: se abren aparte para no perder lo escrito en el formulario. */
   function enlacesLegales() {
@@ -667,7 +674,7 @@
       el("ul", { className: "acc-ir" }, [
         ir("./registro.html", "Pedir un apoyo", "Formulario de 3 minutos. Es gratis."),
         ir("./chat.html", "Ver cómo va mi apoyo", "Con el código que le dimos al registrarse."),
-        ir("./cuenta.html", "Crear mi cuenta", "Opcional. Con su celular y una contraseña."),
+        ir("./cuenta.html", "Entrar o crear mi cuenta", "Se necesita para pedir el apoyo. Con su celular y una contraseña."),
         ir("./apoyos.html?vista=entregas", "Ver qué apoyos se entregaron", "Sin nombres ni documentos."),
         ir("./tablero.html#reportar", "Reportar algo irregular", "Si alguien le cobró o no le llegó la ayuda.")]),
       el("h3", {}, "Hablar con una persona"),
