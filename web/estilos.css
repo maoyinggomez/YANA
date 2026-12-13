@@ -840,3 +840,20 @@ h2,h3,h4{font-weight:700}
 @media(max-width:700px){.inicio-hero{padding:26px 16px 80px!important}.inicio .inicio-mapa{margin:-56px 10px 0!important;border-width:4px!important;border-radius:22px}}
 .inicio-hero .lado-acciones .b:not(.b-si):not(.hero-escuchar){color:var(--tinta)!important}
 .inicio-hero .lado-acciones .hero-escuchar{background:transparent!important;border-color:transparent!important;color:#fff!important}
+
+/* Debajo del mapa: tarjetas con el mismo marco del mapa. WhatsApp, siempre a la mano en una esquina. */
+.inicio-lado{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))!important;max-width:1320px;margin:0 auto;padding:32px max(24px,calc((100% - 1320px) / 2)) 110px!important}
+.inicio-lado>*{grid-column:auto!important;grid-row:auto!important}
+.inicio-lado>.lado-tarjeta,.inicio-lado>#personajes:not(.oculto){background:#fff;border:6px solid #fffdf8;border-radius:28px;
+  box-shadow:0 24px 60px rgba(20,16,12,.16),0 2px 6px rgba(20,16,12,.08);padding:20px 22px}
+.inicio-lado>#personajes:not(.oculto){grid-template-columns:1fr;align-content:start}
+.inicio-lado>#personajes>a,.inicio-lado>#personajes>*:not(.cejilla){background:#faf6f0}
+.hero-avisar{text-align:center;font-weight:600}
+.wa-flotante{position:fixed;left:18px;bottom:18px;z-index:40;display:inline-flex;align-items:center;gap:8px;
+  background:#128c4a;color:#fff!important;text-decoration:none;font-weight:700;font-size:1.05rem;
+  padding:12px 18px 12px 14px;border-radius:999px;box-shadow:0 10px 26px rgba(18,140,74,.35),0 2px 6px rgba(0,0,0,.15)}
+.wa-flotante:hover{background:#0e7a40}
+.wa-flotante:focus-visible{outline:3px solid #fff;box-shadow:0 0 0 6px #128c4a}
+.wa-flotante .wa-icono{width:26px;height:26px}
+@media(max-width:520px){.wa-flotante{left:12px;bottom:14px;padding:12px}.wa-flotante span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.inicio-lado{background:transparent!important;max-width:none!important;margin:0!important}
