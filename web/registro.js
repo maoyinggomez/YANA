@@ -154,6 +154,8 @@
     raiz.appendChild(pasos(i));
     raiz.appendChild(f);
     if (enfocar) { titulo.focus(); window.scrollTo({ top: 0 }); }
+    const V = window.TC.voz;  // lector automático: dice en qué paso va y qué se le pregunta
+    if (V && V.activo()) V.decir(titulo.textContent + ". " + (paso.nota || "") + " Preguntas: " + paso.campos.map((c) => c.t.replace(/\.\s.*$/, "")).join(". ") + ".", true);
   }
 
   /* Para probar sin escribir: números que no existen (cédula que empieza en 0000, celular 300 000 …). */
@@ -198,6 +200,8 @@
         el("a", { className: "b b-si", href: "./chat.html#" + codigo }, "Ver cómo va mi apoyo")]),
       el("p", { className: "suave chico" }, "En WhatsApp, envíeselo a usted mismo o a alguien de confianza. No lo publique: con él se ve su trámite.")]));
     h.focus();
+    const V = window.TC.voz;
+    if (V && V.activo()) V.decir("Solicitud recibida. Ya quedó en el registro único. Su código de consulta es: " + codigo.replace(/-/g, " ").split("").join(" ") + ". Guárdelo.", true);
   }
 
   dibujar();

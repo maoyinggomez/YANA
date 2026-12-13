@@ -462,6 +462,7 @@
     var nodo = el("div", { className: "aviso" + (malo ? " aviso-mal" : ""), role: malo ? "alert" : "status" }, texto);
     (document.querySelector("dialog[open]") || document.body).appendChild(nodo);
     relojAviso = setTimeout(function () { nodo.remove(); }, malo ? 7000 : 4500);
+    if (lectorActivo()) decir(texto);
   }
 
   window.TC = {
@@ -478,6 +479,8 @@
     etiquetaMotivo: etiquetaMotivo,
     nuevaClaveIdempotencia: nuevaClaveIdempotencia
   };
+  window.TC.voz = { decir: function (t, i) { decir(t, i); }, callar: function () { callar(); },
+    activo: function () { return lectorActivo(); }, activar: function (si) { activarLector(si); } };
 
   /* Conectividad limitada (RNF-06): las páginas abren sin señal y se avisa cuando no hay conexión. */
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -504,16 +507,76 @@
   function guardarPrefs(p) { try { localStorage.setItem(CLAVE_ACC, JSON.stringify(p)); } catch (_) {} aplicar(p); }
   aplicar(prefs());
 
-  function leerPagina(boton) {
-    var voz = window.speechSynthesis;
-    if (!voz) return;
-    if (voz.speaking) { voz.cancel(); boton.textContent = "🔊 Escuchar esta página"; return; }
+  /* ---------- Lector de voz automático ----------
+     Lee por frases (Chrome corta los textos largos), elige una voz en español y, si el navegador
+     no deja hablar hasta que la persona toque algo, guarda lo pendiente y lo lee al primer toque. */
+  var sintesis = window.speechSynthesis || null, cola = [], hablando = false, desbloqueado = false, vozEs = null;
+  function elegirVoz() {
+    if (!sintesis) return;
+    var voces = sintesis.getVoices() || [];
+    var orden = ["es-CO", "es-MX", "es-US", "es-419", "es-ES"];
+    for (var i = 0; i < orden.length && !vozEs; i++) vozEs = voces.filter(function (v) { return v.lang === orden[i] || v.lang === orden[i].replace("-", "_"); })[0] || null;
+    if (!vozEs) vozEs = voces.filter(function (v) { return /^es/i.test(v.lang); })[0] || null;
+  }
+  if (sintesis) { elegirVoz(); if ("onvoiceschanged" in sintesis) sintesis.addEventListener("voiceschanged", elegirVoz); }
+  function trozos(texto) {
+    var limpio = String(texto || "").replace(/[🔊🎤✓▸·•]/g, " ").replace(/\s+/g, " ").trim();
+    // Sin «lookbehind»: los iPhone con iOS anterior a 16.4 no lo entienden y dejarían de cargar la app.
+    var frases = limpio ? limpio.replace(/\b([ap])\. m\./g, "$1§m.").replace(/([.!?;])\s+/g, "$1\n").replace(/§/g, ". ").split("\n") : [];
+    var salida = [];
+    frases.forEach(function (f) {
+      f = f.trim();
+      while (f.length > 180) { var corte = f.lastIndexOf(",", 180); if (corte < 60) corte = f.lastIndexOf(" ", 180); salida.push(f.slice(0, corte)); f = f.slice(corte + 1).trim(); }
+      if (f) salida.push(f);
+    });
+    return salida;
+  }
+  function siguiente() {
+    if (!sintesis || hablando || !cola.length) return;
+    var u = new SpeechSynthesisUtterance(cola.shift());
+    u.lang = vozEs ? vozEs.lang : "es-CO"; if (vozEs) u.voice = vozEs; u.rate = 0.95;
+    hablando = true;
+    var listo = function () { hablando = false; setTimeout(siguiente, 60); };
+    u.onend = listo; u.onerror = function (ev) { hablando = false; if (ev && ev.error === "not-allowed") { desbloqueado = false; cola.unshift(u.text); } else setTimeout(siguiente, 60); };
+    sintesis.speak(u);
+  }
+  function decir(texto, interrumpir) {
+    if (!sintesis || !texto) return;
+    if (interrumpir) callar();
+    cola = cola.concat(trozos(texto));
+    if (desbloqueado || (navigator.userActivation && navigator.userActivation.hasBeenActive)) { desbloqueado = true; siguiente(); }
+  }
+  function callar() { cola = []; hablando = false; if (sintesis) sintesis.cancel(); }
+  function lectorActivo() { return Boolean(prefs().leer); }
+  function activarLector(si) { var p = prefs(); p.leer = Boolean(si); guardarPrefs(p); if (!si) callar(); }
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
+    window.addEventListener(ev, function () { if (!desbloqueado) { desbloqueado = true; setTimeout(siguiente, 30); } }, { capture: true, passive: true });
+  });
+  window.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && sintesis && sintesis.speaking) callar(); });
+  /* Al abrir una página con el lector activo: título y primer párrafo. */
+  function leerInicio() {
+    if (!lectorActivo()) return;
     var zona = document.querySelector("main") || document.body;
-    var texto = (zona.innerText || "").replace(/\s+/g, " ").trim().slice(0, 4000);
-    var u = new SpeechSynthesisUtterance(texto); u.lang = "es-CO"; u.rate = 0.95;
-    u.onend = function () { boton.textContent = "🔊 Escuchar esta página"; };
+    var h1 = zona.querySelector("h1"), p = h1 ? h1.parentNode.querySelector("h1 ~ p") : zona.querySelector("p");
+    decir((h1 ? h1.textContent + ". " : "") + (p ? p.textContent : "") + " Para ayuda, toque el botón Ayuda, abajo a la derecha.");
+  }
+  /* Con el lector activo, al llegar a un campo se lee su pregunta. */
+  document.addEventListener("focusin", function (ev) {
+    if (!lectorActivo()) return;
+    var c = ev.target; if (!c || !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) return;
+    var etiqueta = c.labels && c.labels[0] ? c.labels[0].textContent : (c.getAttribute("aria-label") || "");
+    var grupo = c.type === "radio" && c.closest("fieldset") ? c.closest("fieldset").querySelector("legend") : null;
+    var ayuda = c.getAttribute("aria-describedby") ? c.getAttribute("aria-describedby").split(" ").map(function (id) { var n = document.getElementById(id); return n && !n.classList.contains("oculto") ? n.textContent.trim().replace(/[.:]+$/, "") : ""; }).filter(Boolean).join(". ") : "";
+    decir([grupo ? grupo.textContent : "", etiqueta, ayuda].map(function (t) { return t.trim().replace(/[.:]+$/, ""); }).filter(Boolean).join(". ") + ".", true);
+  });
+
+  function leerPagina(boton) {
+    if (!sintesis) return;
+    if (sintesis.speaking || cola.length) { callar(); boton.textContent = "🔊 Escuchar esta página"; return; }
+    var zona = document.querySelector("main") || document.body;
+    desbloqueado = true;
+    decir((zona.innerText || "").slice(0, 6000), true);
     boton.textContent = "⏹ Detener lectura";
-    voz.speak(u);
   }
 
   function panelAyuda() {
@@ -533,6 +596,11 @@
       return b;
     });
     var escuchar = window.speechSynthesis ? el("button", { type: "button", className: "b acc-sw" }, "🔊 Escuchar esta página") : null;
+    var auto = window.speechSynthesis ? el("button", { type: "button", className: "b acc-sw", "aria-pressed": String(lectorActivo()) }, "🗣 Leer todo en voz alta") : null;
+    if (auto) auto.addEventListener("click", function () {
+      var si = !lectorActivo(); activarLector(si); auto.setAttribute("aria-pressed", String(si));
+      if (si) { desbloqueado = true; decir("Listo. Le voy leyendo cada pantalla y cada pregunta. Para callarme, toque de nuevo este botón.", true); }
+    });
     if (escuchar) escuchar.addEventListener("click", function () { leerPagina(escuchar); });
     var restablecer = el("button", { type: "button", className: "b b-texto" }, "Volver a como estaba");
     restablecer.addEventListener("click", function () { p = {}; guardarPrefs(p); d.close(); });
@@ -541,7 +609,7 @@
       el("div", { className: "acc-cab" }, [el("h2", { id: "acc-titulo" }, "Ayuda y accesibilidad"), cerrar]),
       el("h3", {}, "Ver y oír mejor"),
       el("p", { className: "suave chico" }, "Tamaño de la letra"), tam,
-      el("div", { className: "acc-fila" }, interruptores.concat(escuchar ? [escuchar] : [])),
+      el("div", { className: "acc-fila" }, (auto ? [auto] : []).concat(escuchar ? [escuchar] : []).concat(interruptores)),
       el("h3", {}, "¿Qué necesita hacer?"),
       el("ul", { className: "acc-ir" }, [
         ir("./registro.html", "Pedir un apoyo", "Formulario de 3 minutos. Es gratis."),
@@ -555,7 +623,7 @@
       el("p", {}, restablecer)]);
     cerrar.addEventListener("click", function () { d.close(); });
     d.addEventListener("click", function (ev) { if (ev.target === d) d.close(); });
-    d.addEventListener("close", function () { if (window.speechSynthesis) window.speechSynthesis.cancel(); d.remove(); var b = document.getElementById("acc-boton"); if (b) b.focus(); });
+    d.addEventListener("close", function () { if (!lectorActivo()) callar(); d.remove(); var b = document.getElementById("acc-boton"); if (b) b.focus(); });
     document.body.appendChild(d);
     d.showModal();
     cerrar.focus();
@@ -572,6 +640,7 @@
     if (pie && window.ResizeObserver) new ResizeObserver(function () { b.style.bottom = (pie.offsetHeight + 12) + "px"; }).observe(pie);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", botonAyuda); else botonAyuda();
+  window.addEventListener("load", function () { setTimeout(leerInicio, 900); });
 
   window.addEventListener("online", senal);
   window.addEventListener("offline", senal);
