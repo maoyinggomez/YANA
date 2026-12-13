@@ -1,7 +1,6 @@
 """Descarga explícita y lectura local de contratos públicos SECOP II."""
 import json
 import sqlite3
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 from urllib.parse import urlencode
@@ -28,6 +27,8 @@ def descargar() -> List[Dict[str, Any]]:
 
 
 def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None) -> int:
+    if not filas:
+        return 0  # una respuesta vacía no borra la copia anterior
     fecha = fecha_consulta or ahora()
     permitidas = []
     for fila in filas:
@@ -41,9 +42,8 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
     with transaccion(con):
         con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
         con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
-    if filas:
-        COPIA.parent.mkdir(exist_ok=True)
-        COPIA.write_text(json.dumps({"fuente": fuente, "actualizado_al": fecha, "contratos": [{k: f.get(k) for k in COLUMNAS} for f in filas]}, ensure_ascii=False, indent=2), encoding="utf-8")
+    COPIA.parent.mkdir(exist_ok=True)
+    COPIA.write_text(json.dumps({"fuente": fuente, "actualizado_al": fecha, "contratos": [{k: f.get(k) for k in COLUMNAS} for f in filas]}, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(permitidas)
 
 

@@ -62,7 +62,7 @@ def test_contratos_resumen_por_ciudad(cliente, con, monkeypatch, tmp_path):
     monkeypatch.setattr(fuentes, "COPIA", tmp_path / "no.json")
     fuentes.guardar_contratos(con, [{"id_contrato":"1", "ciudad":"Cali", "valor_del_contrato":"15"}, {"id_contrato":"2", "ciudad":"Cali", "valor_del_contrato":"25"}], fuente="fuente")
     resumen = cliente.get("/api/publico/contratos").json()["resumen"]
-    assert resumen["cali"] == {"contratos": 2, "valor": 40}
+    assert resumen[0] == {"ciudad": "cali", "contratos": 2, "valor": 40}
 
 
 def test_reporte_requiere_tipo_y_descripcion(cliente):
@@ -70,22 +70,45 @@ def test_reporte_requiere_tipo_y_descripcion(cliente):
         assert cliente.post("/api/publico/reportes", json=body).status_code == 422
 
 
-def test_ejemplos_coherentes_y_codigos_descifrables(con):
+def test_ejemplos_coherentes(cliente, con, sesion):
     from app import seguridad
     from app.importar import cargar_ejemplos
     cargar_ejemplos(con)
     for ciudad in ("cali", "pereira", "manizales"):
         p = con.execute("SELECT * FROM programa WHERE ciudad=?", (ciudad,)).fetchone()
-        assert p["para_informales"] == 60000000
-        retirado = con.execute("SELECT COALESCE(SUM(valor_reportado),0) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id WHERE s.programa_id=? AND e.estado='reportada'", (p["id"],)).fetchone()[0]
-        aprobado = con.execute("SELECT COALESCE(SUM(valor_aprobado),0) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id WHERE s.programa_id=? AND e.estado='por_retirar'", (p["id"],)).fetchone()[0]
-        assert p["retirado"] == retirado and p["aprobado_sin_retirar"] == aprobado
-    assert seguridad.descifrar(con.execute("SELECT codigo_cifrado FROM solicitud LIMIT 1").fetchone()[0])
-    assert seguridad.descifrar(con.execute("SELECT codigo_cifrado FROM entrega LIMIT 1").fetchone()[0])
-    assert con.execute("SELECT COUNT(*) FROM retiro r JOIN entrega e ON e.id=r.entrega_id WHERE e.estado='reportada' AND r.resultado='retirado'").fetchone()[0] == 18
-    assert con.execute("SELECT COUNT(*) FROM testimonio t JOIN entrega e ON e.id=t.entrega_id WHERE e.estado IN ('confirmada','en_disputa','entrega_comprobada')").fetchone()[0] == 54
-    assert con.execute("SELECT COUNT(*) FROM caso WHERE estado='resuelto' AND decision IS NOT NULL AND motivo_decision IS NOT NULL AND decidido_por IS NOT NULL AND resuelto IS NOT NULL").fetchone()[0] == 18
-    alertas = con.execute("SELECT COUNT(*) FROM alerta_duplicado WHERE nivel='alta'").fetchone()[0]
-    assert alertas >= 1
-    for ciudad in ("cali", "pereira", "manizales"):
-        assert con.execute("SELECT COUNT(*) FROM solicitud s LEFT JOIN alerta_duplicado a ON a.solicitud_id=s.id WHERE s.ciudad=? AND s.estado='recibida' AND a.id IS NULL", (ciudad,)).fetchone()[0] == 6
+        # TODAS las entregas reportadas, no solo las pendientes de respuesta
+        retirado, reportadas = con.execute(
+            "SELECT SUM(e.valor_reportado), COUNT(*) FROM semaforo_entrega v JOIN entrega e ON e.id=v.entrega_id "
+            "WHERE v.ciudad=?", (ciudad,)).fetchone()
+        aprobado = con.execute(
+            "SELECT SUM(e.valor_aprobado) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id "
+            "WHERE s.ciudad=? AND e.estado='por_retirar'", (ciudad,)).fetchone()[0]
+        assert (p["retirado"], p["aprobado_sin_retirar"], reportadas) == (retirado, aprobado, 24)
+        grupos = dict(con.execute("SELECT grupo, COUNT(*) FROM semaforo_entrega WHERE ciudad=? GROUP BY grupo",
+                                  (ciudad,)).fetchall())
+        assert grupos == {"confirmados": 6, "pendientes": 6, "en_disputa": 6, "resueltos": 6}
+    assert con.execute("SELECT COUNT(*) FROM retiro WHERE resultado='retirado'").fetchone()[0] == 72
+    # ninguna solicitud sin decidir tiene entrega
+    assert con.execute("SELECT COUNT(*) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id "
+                       "WHERE s.estado!='aprobada'").fetchone()[0] == 0
+    for tabla in ("solicitud", "entrega"):
+        for fila in con.execute("SELECT codigo_cifrado FROM " + tabla):
+            assert seguridad.descifrar(fila[0])
+    lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
+    pendientes = [s for s in lista if s["estado"] in ("recibida", "en_revision")]
+    assert sum(s["apta_lote"] for s in pendientes) == 18
+    con_alerta = [s for s in pendientes if not s["apta_lote"]]
+    assert len(con_alerta) == 1 and con_alerta[0]["ciudad"] == "pereira"
+    assert con_alerta[0]["alertas"][0]["nivel"] == "alta"
+    for caso in cliente.get("/api/gestor/casos", headers=sesion("gestor")).json():
+        assert cliente.post("/api/gestor/casos/%d/resumen" % caso["id"], headers=sesion("gestor")).status_code == 200
+
+
+def test_misma_persona_en_dos_ciudades_alerta_en_ambas(cliente, sesion):
+    for n, ciudad in enumerate(("cali", "pereira")):
+        cliente.post("/api/solicitudes", json={
+            "autoriza": True, "nombre": "Alba", "documento": "FIC-000900", "telefono": "FIC-900000%d" % n,
+            "ciudad": ciudad, "tipo_negocio": "ropa", "tipo_apoyo": "capital_semilla",
+            "clave_idempotencia": "doble-%s" % ciudad})
+    lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
+    assert [s["alertas"][0]["nivel"] for s in lista] == ["alta", "alta"]

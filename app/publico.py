@@ -6,8 +6,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
-from pydantic import BaseModel
-from pydantic import validator
+from pydantic import BaseModel, field_validator
 
 from app import seguridad
 from app.base import CIUDADES, ahora, obtener_conexion
@@ -59,7 +58,8 @@ class Reporte(BaseModel):
     tipo: str
     descripcion: str
 
-    @validator("tipo", "descripcion")
+    @field_validator("tipo", "descripcion")
+    @classmethod
     def requerido(cls, valor):
         if not valor.strip():
             raise ValueError("Este campo es obligatorio")
@@ -96,8 +96,8 @@ def contratos_publicos(con: sqlite3.Connection = Depends(obtener_conexion)) -> D
         except (OSError, ValueError):
             pass
     fecha = metadata.get("actualizado_al") or con.execute("SELECT MAX(fecha_consulta) FROM contrato_publico").fetchone()[0]
-    resumen = {}
+    resumen = []
     for ciudad in CIUDADES:
         coincidencias = [f for f in filas if str(f.get("ciudad") or "").lower() == ciudad]
-        resumen[ciudad] = {"contratos": len(coincidencias), "valor": sum(int(float(f.get("valor_del_contrato") or 0)) for f in coincidencias)}
+        resumen.append({"ciudad": ciudad, "contratos": len(coincidencias), "valor": sum(int(float(f.get("valor_del_contrato") or 0)) for f in coincidencias)})
     return {"contratos": filas, "resumen": resumen, "fuente": metadata.get("fuente", fuentes.FUENTE), "actualizado_al": fecha, "cifra_parcial": True}

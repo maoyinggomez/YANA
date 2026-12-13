@@ -14,6 +14,8 @@ def entorno(monkeypatch, tmp_path):
     }
     for nombre, valor in valores.items():
         monkeypatch.setenv(nombre, valor)
+    from app import fuentes
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "contratos.json")  # nunca la copia real
 
 
 @pytest.fixture

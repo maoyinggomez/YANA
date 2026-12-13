@@ -27,7 +27,7 @@ def test_descarga_usa_user_agent_generico(monkeypatch):
     assert fuentes.descargar() == []
 
 
-def test_guardar_vacio_no_reemplaza_copia_y_reemplaza_filas_de_la_fuente(monkeypatch, tmp_path, con):
+def test_guardar_vacio_no_reemplaza_copia_ni_borra_la_tabla(monkeypatch, tmp_path, con):
     from app import fuentes
     monkeypatch.setattr(fuentes, "COPIA", tmp_path / "contratos.json")
     fila = {"id_contrato":"A", "valor_del_contrato":"10"}
@@ -35,9 +35,9 @@ def test_guardar_vacio_no_reemplaza_copia_y_reemplaza_filas_de_la_fuente(monkeyp
     copia = fuentes.COPIA.read_text(encoding="utf-8")
     fuentes.guardar_contratos(con, [], fuente="fuente-a")
     assert fuentes.COPIA.read_text(encoding="utf-8") == copia
-    assert con.execute("SELECT COUNT(*) FROM contrato_publico WHERE fuente='fuente-a'").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM contrato_publico WHERE fuente='fuente-a'").fetchone()[0] == 1
     fuentes.guardar_contratos(con, [fila], fuente="fuente-b")
-    assert con.execute("SELECT COUNT(*) FROM contrato_publico").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM contrato_publico").fetchone()[0] == 2
 
 
 def test_valor_contractual_ausente_se_guarda_como_null(con):
