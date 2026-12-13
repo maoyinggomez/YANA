@@ -7,7 +7,7 @@
   const bDemo = document.getElementById("v-demo"), bReal = document.getElementById("v-real"), dlg = document.getElementById("dlg");
   const SEM = [["confirmados", "Confirmó que le llegó", "c-bien"], ["pendientes", "Falta que responda", "c-pend"], ["en_disputa", "En disputa", "c-disp"], ["resueltos", "Caso cerrado", "c-res"]];
   const DIN = [["retirado", "Entregado, según la entidad", "c-ret"], ["aprobado_sin_retirar", "Aprobado, sin retirar", "c-apr"], ["reserva", "Reserva para reclamos", "c-rsv"], ["sin_asignar", "Sin asignar", "c-sin"]];
-  let modo = location.hash === "#reales" ? "real" : "demo", reales = null, ciudad = "", texto = "", cuantos = 10, huella = "";
+  let modo = location.hash === "#reales" ? "real" : "demo", reales = null, dane = null, ciudad = "", texto = "", cuantos = 10, huella = "";
 
   function boton(t, f, clase) { const b = el("button", { type: "button", className: "b " + (clase || "") }, t); b.addEventListener("click", f); return b; }
   function tira(partes, etiqueta) {
@@ -57,9 +57,42 @@
   }
   setInterval(() => { if (modo === "demo" && !document.hidden) demo(); }, 5000);
 
+  /* ---------- DANE y SECOP vía Croma ---------- */
+  const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function trimestre(p) { const [a, m] = p.split("-").map(Number); return MESES[(m + 9) % 12] + "–" + MESES[m - 1] + " " + a; }
+  function pct(v) { return String(v).replace(".", ",") + " %"; }
+  function titularDane() {
+    const suben = dane.ciudades.filter((x) => x.desempleo.antes && x.desempleo.ultimo.valor > x.desempleo.antes.valor).map((x) => etiquetaCiudad(x.ciudad));
+    const lista = suben.length > 1 ? suben.slice(0, -1).join(", ") + " y " + suben[suben.length - 1] : suben.join("");
+    return "Siete de cada diez personas están en hogares con trabajo informal." + (suben.length ? " En " + lista + " subió el desempleo tras el sismo." : "");
+  }
+  function pintarDane() {
+    const c = dane.contrato_pereira;
+    if (c) vista.appendChild(el("section", { className: "caja" }, [
+      el("span", { className: "et et-bien sello" }, "Expediente en SECOP II, vía Croma"),
+      el("h2", {}, "Ese contrato, por dentro"),
+      el("p", {}, "Contratación directa por " + String(c.modality_justification || "").toLowerCase() + ". Estado: " + String(c.status || "").toLowerCase() + "."),
+      el("p", {}, "Valor: " + formatoPesos(c.value) + " · Facturado: " + formatoPesos(c.invoiced_value) + " · Pagado: " + formatoPesos(c.paid_value) + "."),
+      el("p", { className: "suave chico" }, "Operador: " + c.provider + " · " + c.contract_id),
+      el("p", { className: "suave chico" }, "La Alcaldía informó que inició los pagos. El sistema público no permite verificar cuánto llegó.")]));
+    const tarjetas = dane.ciudades.map((x) => {
+      const d = x.desempleo, sube = d.antes ? Math.round((d.ultimo.valor - d.antes.valor) * 10) / 10 : null;
+      return el("div", { className: "caja" }, [
+        el("h3", {}, etiquetaCiudad(x.ciudad)),
+        el("p", {}, [el("b", { className: "grande num" }, pct(x.trabajo_informal.valor)), el("br"), "de las personas en hogares con trabajo informal (censo " + x.trabajo_informal.anio + ")."]),
+        d.antes ? el("p", {}, ["Desempleo en " + d.territorio + ": ", el("b", { className: "num" }, pct(d.antes.valor)), " en " + trimestre(d.antes.periodo) + ", antes del sismo; ", el("b", { className: "num" }, pct(d.ultimo.valor)), " en " + trimestre(d.ultimo.periodo) + (sube > 0 ? " (sube " + pct(sube).replace(" %", " puntos") + ")." : ".")]) : null]);
+    });
+    vista.appendChild(el("section", { className: "caja" }, [
+      el("span", { className: "et et-bien sello" }, "Cifras oficiales del DANE, vía Croma"),
+      el("h2", {}, titularDane()),
+      el("div", { className: "cajas" }, tarjetas),
+      el("p", { className: "suave chico" }, "Informalidad: " + dane.ciudades[0].trabajo_informal.fuente + ". Desempleo: " + dane.ciudades[0].desempleo.fuente + ", área metropolitana. Consultado: " + formatoFecha(dane.consultado) + ". El desempleo sube por muchas causas, no solo por el sismo.")]));
+  }
+
   /* ---------- datos reales ---------- */
   async function real() {
     if (!reales) { try { reales = await API.obtenerContratosReales(); } catch (e) { if (modo === "real") falla(e, real); return; } }
+    if (!dane) { try { dane = await API.obtenerIndicadores(); } catch (e) { dane = false; } }
     if (modo !== "real") return;
     limpiar(vista);
     const todos = reales.contratos, plano = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -72,6 +105,7 @@
       el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
       el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial.")]));
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
+    if (dane) pintarDane();
     const lista = el("div", { className: "contratos" });
     const barras = el("div", { className: "barras" });
     function pintarBarras() {

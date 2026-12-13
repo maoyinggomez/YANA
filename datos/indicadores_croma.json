@@ -1,0 +1,217 @@
+{
+  "fuente": "Croma (api.croma.run)",
+  "consultado": "2026-12-12T22:43:25-05:00",
+  "ciudades": [
+    {
+      "ciudad": "cali",
+      "divipola": "76001",
+      "trabajo_informal": {
+        "valor": 75.3,
+        "anio": 2018,
+        "as_of": "2026-12-04T12:16:18.240Z",
+        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+      },
+      "desempleo": {
+        "territorio": "Cali A.M.",
+        "antes": {
+          "periodo": "2026-07",
+          "valor": 8.9
+        },
+        "ultimo": {
+          "periodo": "2026-10",
+          "valor": 9.8
+        },
+        "serie": [
+          {
+            "periodo": "2026-01",
+            "valor": 8.2
+          },
+          {
+            "periodo": "2026-02",
+            "valor": 9.0
+          },
+          {
+            "periodo": "2026-03",
+            "valor": 9.8
+          },
+          {
+            "periodo": "2026-04",
+            "valor": 8.7
+          },
+          {
+            "periodo": "2026-05",
+            "valor": 8.6
+          },
+          {
+            "periodo": "2026-06",
+            "valor": 8.4
+          },
+          {
+            "periodo": "2026-07",
+            "valor": 8.9
+          },
+          {
+            "periodo": "2026-08",
+            "valor": 9.2
+          },
+          {
+            "periodo": "2026-09",
+            "valor": 9.6
+          },
+          {
+            "periodo": "2026-10",
+            "valor": 9.8
+          }
+        ],
+        "as_of": "2026-12-07T12:41:37.312Z",
+        "fuente": "DANE, Gran Encuesta Integrada de Hogares (GEIH), trimestre móvil, vía Croma"
+      }
+    },
+    {
+      "ciudad": "pereira",
+      "divipola": "66001",
+      "trabajo_informal": {
+        "valor": 75.4,
+        "anio": 2018,
+        "as_of": "2026-12-04T12:16:18.240Z",
+        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+      },
+      "desempleo": {
+        "territorio": "Pereira A.M.",
+        "antes": {
+          "periodo": "2026-07",
+          "valor": 7.5
+        },
+        "ultimo": {
+          "periodo": "2026-10",
+          "valor": 9.6
+        },
+        "serie": [
+          {
+            "periodo": "2026-01",
+            "valor": 9.1
+          },
+          {
+            "periodo": "2026-02",
+            "valor": 8.9
+          },
+          {
+            "periodo": "2026-03",
+            "valor": 9.1
+          },
+          {
+            "periodo": "2026-04",
+            "valor": 7.6
+          },
+          {
+            "periodo": "2026-05",
+            "valor": 7.8
+          },
+          {
+            "periodo": "2026-06",
+            "valor": 7.2
+          },
+          {
+            "periodo": "2026-07",
+            "valor": 7.5
+          },
+          {
+            "periodo": "2026-08",
+            "valor": 7.9
+          },
+          {
+            "periodo": "2026-09",
+            "valor": 9.7
+          },
+          {
+            "periodo": "2026-10",
+            "valor": 9.6
+          }
+        ],
+        "as_of": "2026-12-07T12:41:37.312Z",
+        "fuente": "DANE, Gran Encuesta Integrada de Hogares (GEIH), trimestre móvil, vía Croma"
+      }
+    },
+    {
+      "ciudad": "manizales",
+      "divipola": "17001",
+      "trabajo_informal": {
+        "valor": 70.4,
+        "anio": 2018,
+        "as_of": "2026-12-04T12:16:18.240Z",
+        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+      },
+      "desempleo": {
+        "territorio": "Manizales A.M.",
+        "antes": {
+          "periodo": "2026-07",
+          "valor": 8.3
+        },
+        "ultimo": {
+          "periodo": "2026-10",
+          "valor": 8.1
+        },
+        "serie": [
+          {
+            "periodo": "2026-01",
+            "valor": 7.7
+          },
+          {
+            "periodo": "2026-02",
+            "valor": 8.6
+          },
+          {
+            "periodo": "2026-03",
+            "valor": 8.5
+          },
+          {
+            "periodo": "2026-04",
+            "valor": 8.3
+          },
+          {
+            "periodo": "2026-05",
+            "valor": 8.2
+          },
+          {
+            "periodo": "2026-06",
+            "valor": 8.1
+          },
+          {
+            "periodo": "2026-07",
+            "valor": 8.3
+          },
+          {
+            "periodo": "2026-08",
+            "valor": 8.7
+          },
+          {
+            "periodo": "2026-09",
+            "valor": 8.6
+          },
+          {
+            "periodo": "2026-10",
+            "valor": 8.1
+          }
+        ],
+        "as_of": "2026-12-07T12:41:37.312Z",
+        "fuente": "DANE, Gran Encuesta Integrada de Hogares (GEIH), trimestre móvil, vía Croma"
+      }
+    }
+  ],
+  "contrato_pereira": {
+    "contract_id": "CO1.PCCNTR.9915421",
+    "entity": "MUNICIPIO DE PEREIRA- OFICIAL",
+    "entity_city": "Pereira",
+    "provider": "APOSTADORES DE RISARALDA SOCIEDAD ANONIMA",
+    "object": "PRESTACIÓN DE SERVICIOS PARA LA ADMINISTRACIÓN;\nOPERACIÓN; GESTIÓN; VERIFICACIÓN; DISPERSIÓN Y ENTREGA DE LAS AYUDAS\nECONÓMICAS DESTINADAS A LOS VENDEDORES INFORMALES DEL MUNICIPIO DE\nPEREIRA PREVIAMENTE IDENTIFICADOS Y RECONOCIDOS; EN EL MARCO DE LA\nCALAMIDAD PÚBLICA DECRETADA CON OCASIÓN DEL SISMO DEL 10 DE AGOSTO\nDE 2026",
+    "contract_type": "Prestación de servicios",
+    "modality": "Contratación directa",
+    "modality_justification": "Urgencia manifiesta",
+    "status": "Modificado",
+    "value": 0,
+    "invoiced_value": 0,
+    "paid_value": 0,
+    "as_of": "2026-12-12T15:29:35.395Z",
+    "fuente": "SECOP II, vía Croma"
+  }
+}

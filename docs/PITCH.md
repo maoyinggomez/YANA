@@ -20,7 +20,7 @@ HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso 
 
 | Seg. | Pantalla | Se dice |
 |---|---|---|
-| 0–12 | Tablero → **Datos reales** (el $0 grande) | «Hay 642 contratos por el sismo. Solo uno menciona a los vendedores informales, y en datos abiertos vale cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
+| 0–12 | Tablero → **Datos reales** (el $0 grande y el DANE) | «En Pereira, siete de cada diez personas están en hogares con trabajo informal, y el desempleo subió de 7,5 a 9,6 % tras el sismo. Hay 642 contratos por el sismo; solo uno es para vendedores informales, y en SECOP figura con valor, facturado y pagado en cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
 | 12–30 | **Chat** → «Pedir un apoyo» | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular, solo con botones. Recibe un código para ver en qué va.» |
 | 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
 | 40–60 | **Chat** → «¿Le llegó?» → «Solo una parte» | «La alcaldía reporta un millón. Rosa dice: me llegó la mitad y me cobraron. Se abre un caso y la alcaldía tiene que probarlo.» |
@@ -47,6 +47,15 @@ Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita
 - **¿Datos personales?** Son ficticios (`FIC-000123`). Los documentos se guardan como huella, no tal cual. El tablero oculta los grupos de menos de 5.
 - **¿Por qué no WhatsApp?** El chat web funciona igual en un celular sencillo. WhatsApp es el siguiente paso, con el mismo flujo.
 - **¿Cómo lo adopta el Estado?** Piloto en una ciudad y un programa. La alcaldía opera y la personería hace de tercero.
+
+## Datos reales que pueden citar (todos en la app, con fuente)
+
+- Trabajo informal (DANE, IPM, censo 2018): Pereira 75,4 %, Cali 75,3 %, Manizales 70,4 %.
+- Desempleo (DANE, GEIH, área metropolitana), may–jul → ago–oct 2026: Pereira 7,5 → 9,6 %; Cali 8,9 → 9,8 %; Manizales 8,3 → 8,1 %.
+- Contrato `CO1.PCCNTR.9915421` (SECOP II, vía Croma): urgencia manifiesta, estado «modificado», valor, facturado y pagado en $0.
+- 642 contratos del sismo por $184.051 millones (datos.gov.co). Cifra parcial.
+
+No digan que el sismo causó todo el desempleo: decir «subió tras el sismo».
 
 ## Palabras que NO decir
 
