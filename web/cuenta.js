@@ -8,7 +8,9 @@
   const K_SESION = "yana_cuenta";
   const MODELOS = "./vendor/face/model";
 
-  let modo = "crear", rostro = null, camara = null, libreria = null, demo = false;
+  const parametros = new URLSearchParams(location.search);
+  const volver = parametros.get("volver") === "registro" ? "./registro.html" : "";
+  let modo = parametros.get("modo") === "entrar" ? "entrar" : "crear", rostro = null, camara = null, libreria = null, demo = false;
   let leerCelular = () => "";
 
   const sesion = {
@@ -139,6 +141,7 @@
           ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: !!rostro && cara.entrada.checked }))
           : await API.entrarCuenta(envio);
         sesion.poner(r.token);
+        if (volver) { aviso("Listo. Ahora pida su apoyo."); location.href = volver; return; }
         dentro(r.nombre);
       } catch (e) { aviso(e.mensaje, true); enviar.disabled = false; }
     });
@@ -179,7 +182,7 @@
   /* ¿Es la demostración? Si el servidor da rostro de prueba para un celular ficticio, sí. */
   async function arrancar() {
     try { await API.rostroPrueba("3000000000"); demo = true; } catch (_) { demo = false; }
-    if (sesion.leer()) API.miCuenta(sesion.leer()).then((c) => dentro(c.nombre)).catch(() => { sesion.quitar(); formulario(); });
+    if (sesion.leer()) API.miCuenta(sesion.leer()).then((c) => { if (volver) location.href = volver; else dentro(c.nombre); }).catch(() => { sesion.quitar(); formulario(); });
     else formulario();
   }
   arrancar();
