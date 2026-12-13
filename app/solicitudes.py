@@ -200,12 +200,13 @@ def mi_apoyo(con: sqlite3.Connection = Depends(obtener_conexion),
         "entrega_preparada": preparada,
         "preguntar_llegada": bool(e) and e["estado"] in ("reportada", "sin_respuesta"),
         "pasaporte": pasaporte, "caso": caso,
+        "registro_unico_desde": s["creada"],  # quedó identificado, esté o no en los archivos de la alcaldía
         "actualizado": max((p["fecha"] for p in pasaporte if p.get("fecha")), default=s["creada"]),  # HU-02
     }
 
 
 def _pasaporte(con: sqlite3.Connection, s: sqlite3.Row, e: Optional[sqlite3.Row]) -> List[Dict[str, str]]:
-    pasos = [("solicitud", s["creada"], "Recibimos su solicitud.")]
+    pasos = [("solicitud", s["creada"], "Recibimos su solicitud. Quedó en el registro único de Cali, Pereira y Manizales.")]
     if s["decidida"]:
         pasos.append(("decision", s["decidida"],
                       "Fue aprobada." if s["estado"] == "aprobada" else "No fue aprobada."))

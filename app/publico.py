@@ -44,6 +44,10 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
     por_ciudad = [{"ciudad": c, "personas": _privado(con.execute(
         origen + "SELECT COUNT(DISTINCT d) FROM reg WHERE c = ?", (c,)).fetchone()[0])} for c in CIUDADES]
     filas, unicas = con.execute(origen + "SELECT COUNT(*), COUNT(DISTINCT d) FROM reg").fetchone()
+    # Comerciantes que no estaban en ningún archivo de las alcaldías y quedaron identificados por el chat.
+    nuevas = con.execute("SELECT COUNT(DISTINCT p.documento_hmac) FROM solicitud s JOIN persona p ON p.id = s.persona_id "
+                         "WHERE NOT EXISTS (SELECT 1 FROM persona o JOIN registro_fuente f ON f.persona_id = o.id "
+                         "WHERE o.documento_hmac = p.documento_hmac)").fetchone()[0]
     repetidas = filas - unicas
     e = con.execute(
         "SELECT COUNT(*), SUM(CASE WHEN e.valor_reportado IS NOT NULL AND v.programa_id IS NOT NULL "
@@ -54,6 +58,7 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
     return {
         "registro_unico": {"personas_unicas": unicas if repetidas == 0 or repetidas >= 5 else "más de " + str(unicas // 10 * 10),
                            "repetidas_entre_fuentes": _privado(repetidas), "por_ciudad": por_ciudad,
+                           "nuevas_fuera_de_archivos": _privado(nuevas),
                            "fuentes": ["Archivo de Cali", "Archivo de Pereira", "Archivo de Manizales", "Registro por chat"]},
         "apoyos": {"reportados": _privado(e[0]), "consultables": _privado(e[1] or 0),
                    "confirmados_por_quien_recibe": _privado(e[2] or 0)},

@@ -3,7 +3,7 @@
 Revisión, línea por línea, de los requisitos del reto (MinTIC, GovTech 2026) contra lo que hace YANA hoy.
 Estado: ✅ cumple · 🟡 cumple en parte (se explica qué falta) · ⛔ no aplica en el hackathon.
 
-Cómo se verificó: 115 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
+Cómo se verificó: 116 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
 
 ## Requerimientos funcionales
 

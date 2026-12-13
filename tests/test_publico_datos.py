@@ -277,3 +277,18 @@ def test_enfoque_diferencial_opcional_cifrado_y_solo_en_totales(cliente, con):
     mujeres = e["grupos"][0]
     assert isinstance(mujeres["solicitudes"], int) and mujeres["solicitudes"] >= 5
     assert "fic-" not in json.dumps(e).lower()
+
+
+def test_comerciante_fuera_de_registros_queda_identificado(cliente, con):
+    """Criterio de impacto: quien no estaba en ningún archivo queda en el registro único y lo ve al consultar."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    antes = cliente.get("/api/publico/demostracion").json()["metricas"]["registro_unico"]["nuevas_fuera_de_archivos"]
+    r = cliente.post("/api/solicitudes", json={"autoriza": True, "nombre": "Nueva Prueba", "documento": "FIC-000901",
+                                                "telefono": "FIC-3000901", "ciudad": "pereira", "tipo_negocio": "comidas",
+                                                "tipo_apoyo": "insumos", "clave_idempotencia": "fuera-archivos-1"})
+    assert r.status_code == 201 and r.json()["estado"] == "en_revision"  # la mira una persona, no se rechaza
+    mio = cliente.get("/api/mi-apoyo", headers={"X-Codigo": r.json()["codigo"]}).json()
+    assert mio["registro_unico_desde"] and "registro único" in mio["pasaporte"][0]["texto"]
+    despues = cliente.get("/api/publico/demostracion").json()["metricas"]["registro_unico"]["nuevas_fuera_de_archivos"]
+    assert isinstance(despues, int) and despues >= 5 and (not isinstance(antes, int) or despues == antes + 1)

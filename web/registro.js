@@ -188,6 +188,7 @@
     const h = el("h1", { tabindex: "-1" }, "Solicitud recibida");
     raiz.appendChild(h);
     raiz.appendChild(el("section", { className: "tar tar-bien" }, [
+      el("p", {}, [el("b", {}, "Ya quedó en el registro único de Cali, Pereira y Manizales. "), "No tiene que inscribirse en otra alcaldía."]),
       el("p", {}, "Guarde este código de consulta. Con él ve cómo va su apoyo desde cualquier celular."),
       el("p", { className: "codigo codigo-consulta", id: "codigo-consulta" }, codigo),
       el("div", { className: "fila botones" }, [
