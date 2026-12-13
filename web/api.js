@@ -667,6 +667,7 @@
       el("ul", { className: "acc-ir" }, [
         ir("./registro.html", "Pedir un apoyo", "Formulario de 3 minutos. Es gratis."),
         ir("./chat.html", "Ver cómo va mi apoyo", "Con el código que le dimos al registrarse."),
+        ir("./cuenta.html", "Crear mi cuenta", "Opcional. Con su celular y una contraseña."),
         ir("./apoyos.html?vista=entregas", "Ver qué apoyos se entregaron", "Sin nombres ni documentos."),
         ir("./tablero.html#reportar", "Reportar algo irregular", "Si alguien le cobró o no le llegó la ayuda.")]),
       el("h3", {}, "Hablar con una persona"),
@@ -689,16 +690,29 @@
     d.showModal();
     cerrar.focus();
   }
+  /* Barra vertical en el borde derecho: lo más usado a un toque, sin tapar el contenido. */
   function botonAyuda() {
     if (document.getElementById("acc-boton") || !document.body) return;
-    var icono = el("span", { "aria-hidden": "true", className: "acc-icono" });
-    icono.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4.2" r="2.2"/><path d="M3.6 7.4l8.4 1.7 8.4-1.7.5 2.1-6.1 1.6v3.3l2.6 7.4-2.1.8L12 15.4l-3.3 7.2-2.1-.8 2.6-7.4v-3.3L3.1 9.5z"/></svg>';
-    var b = el("button", { type: "button", id: "acc-boton", className: "acc-boton", "aria-haspopup": "dialog" }, [icono, "Ayuda"]);
-    b.setAttribute("aria-label", "Ayuda y accesibilidad");
-    b.addEventListener("click", panelAyuda);
-    document.body.appendChild(b);
-    var pie = document.querySelector(".pie");  // en el chat, por encima de la caja para escribir
-    if (pie && window.ResizeObserver) new ResizeObserver(function () { b.style.bottom = (pie.offsetHeight + 12) + "px"; }).observe(pie);
+    var svg = function (d) { var s = el("span", { "aria-hidden": "true", className: "acc-ico" }); s.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor">' + d + "</svg>"; return s; };
+    var boton = function (etiqueta, icono, accion, extra) {
+      var b = el("button", Object.assign({ type: "button", className: "acc-barra-b", title: etiqueta, "aria-label": etiqueta }, extra || {}), [icono]);
+      b.addEventListener("click", accion);
+      return b;
+    };
+    var orden = ["normal", "grande", "muy_grande"];
+    var letra = function (paso) { return function () { var p = prefs(); var i = Math.max(0, Math.min(2, orden.indexOf(p.letra || "normal") + paso)); p.letra = orden[i]; guardarPrefs(p); aviso(["Letra normal", "Letra grande", "Letra muy grande"][i] + "."); }; };
+    var contraste = boton("Alto contraste", svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z"/>'), function () {
+      var p = prefs(); p.contraste = !p.contraste; guardarPrefs(p); contraste.setAttribute("aria-pressed", String(Boolean(p.contraste)));
+    }, { "aria-pressed": String(Boolean(prefs().contraste)) });
+    var menos = boton("Letra más pequeña", el("span", { "aria-hidden": "true", className: "acc-txt" }, "A−"), letra(-1));
+    var mas = boton("Letra más grande", el("span", { "aria-hidden": "true", className: "acc-txt" }, "A+"), letra(1));
+    var oir = window.speechSynthesis ? boton("Escuchar esta página", svg('<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>'), function () {
+      if (sintesis.speaking || cola.length) { callar(); return; }
+      desbloqueado = true; decir(((document.querySelector("main") || document.body).innerText || "").slice(0, 6000), true);
+    }) : null;
+    var ayuda = boton("Ayuda y accesibilidad", el("span", { "aria-hidden": "true", className: "acc-txt" }, "?"), panelAyuda, { id: "acc-boton", "aria-haspopup": "dialog" });
+    var barra = el("nav", { className: "acc-barra", "aria-label": "Accesibilidad" }, [contraste, menos, mas].concat(oir ? [oir] : [], [ayuda]));
+    document.body.appendChild(barra);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", botonAyuda); else botonAyuda();
   window.addEventListener("load", function () { setTimeout(leerInicio, 900); });
