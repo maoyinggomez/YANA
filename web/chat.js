@@ -1,4 +1,4 @@
-/* TestimonioCo: el comerciante conversa. Una pregunta a la vez. */
+/* YANA: el comerciante conversa. Una pregunta a la vez. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso } = window.TC;
@@ -7,8 +7,8 @@
   const pie = document.getElementById("pie");
   const sub = document.getElementById("sub");
   const cambiar = document.getElementById("cambiar");
-  const K_BORRADOR = "tc_registro";
   const K_CODIGO = "tc_ultimo_codigo";
+  let borrador = null;
 
   const guardado = {
     leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
@@ -93,7 +93,7 @@
     sub.textContent = "Asistente del apoyo";
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
     bot("¿Qué quiere hacer?");
-    const b = guardado.leer(K_BORRADOR);
+    const b = borrador;
     const sigue = b && b.datos && Object.keys(b.datos).length > 0;
     acciones(opciones([
       boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => registro(b), "b-si"),
@@ -132,6 +132,7 @@
 
   function registro(previo) {
     const b = previo && previo.datos ? previo : { datos: {}, clave: nuevaClaveIdempotencia("reg") };
+    borrador = b;
     limpiar(hilo);
     cambiar.classList.remove("oculto");
     bot("Vamos a pedir su apoyo. Toma unos dos minutos.");
@@ -144,19 +145,17 @@
       if (!ultimo) { inicio(); return; }
       delete b.datos[ultimo.k];
       b.clave = nuevaClaveIdempotencia("reg");
-      guardado.poner(K_BORRADOR, b);
       registro(b);
     }
     function responder(paso, v) {
       yo(textoDe(paso, v));
       if (paso.k === "autoriza" && v === "no") {
         bot("Está bien. No guardamos nada. Puede volver cuando quiera.");
-        guardado.quitar(K_BORRADOR);
+        borrador = null;
         acciones(opciones([boton("Volver al inicio", inicio)], true));
         return;
       }
       b.datos[paso.k] = v;
-      guardado.poner(K_BORRADOR, b);
       preguntar();
     }
     function preguntar() {
@@ -186,7 +185,7 @@
     async function enviar() {
       try {
         const r = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave }));
-        guardado.quitar(K_BORRADOR);
+        borrador = null;
         guardado.poner(K_CODIGO, r.codigo);
         limpiar(hilo);
         sub.textContent = "Solicitud enviada";
@@ -202,7 +201,7 @@
   }
 
   /* ---------- mi apoyo: se actualiza solo ---------- */
-  let codigo = null, reloj = null, huella = "", contando = false;
+  let codigo = null, reloj = null, huella = "", contando = false, actualizando = false;
   function detener() { clearInterval(reloj); reloj = null; codigo = null; huella = ""; contando = false; }
   function abrirApoyo(c) {
     detener();
@@ -213,23 +212,27 @@
     reloj = setInterval(() => { if (!document.hidden) actualizar(); }, 4000);
   }
   async function actualizar() {
+    if (!codigo || actualizando) return;
+    actualizando = true;
     const pedido = codigo;
-    let d;
-    try { d = await API.consultarMiApoyo(pedido); } catch (e) {
+    try {
+      let d;
+      try { d = await API.consultarMiApoyo(pedido); } catch (e) {
+        if (pedido !== codigo) return;
+        if (e.estado === 404) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
+        sub.textContent = "Sin conexión. Reintentando…";
+        if (!huella) { limpiar(hilo); bot(e.mensaje); }
+        return;
+      }
       if (pedido !== codigo) return;
-      if (e.estado === 404) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
-      sub.textContent = "Sin conexión. Reintentando…";
-      if (!huella) { limpiar(hilo); bot(e.mensaje); }
-      return;
-    }
-    if (pedido !== codigo) return;
-    sub.textContent = "Código " + codigo;
-    const nueva = JSON.stringify(d);
-    if (nueva === huella) return;
-    if (contando && d.preguntar_llegada) return; // no interrumpir a quien está respondiendo
-    contando = false;
-    huella = nueva;
-    pintar(d);
+      sub.textContent = "Código " + codigo;
+      const nueva = JSON.stringify(d);
+      if (nueva === huella) return;
+      if (contando && d.preguntar_llegada) return;
+      contando = false;
+      huella = nueva;
+      pintar(d);
+    } finally { actualizando = false; }
   }
 
   function pasos(d) {

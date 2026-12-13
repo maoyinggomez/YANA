@@ -1,4 +1,4 @@
-# TestimonioCo
+# YANA
 
 ## 6. Reglas para las tres IA
 
@@ -56,7 +56,7 @@ Si una IA necesita un cambio en un archivo ajeno, lo escribe en `docs/pedidos-cl
 - Cada fila importada crea su propia `persona`: no se unen aunque coincidan.
 - Dueño de `app/configurar.py` y `tests/conftest.py`: Claude.
 - Primera vez en cada carpeta: `python -m app.configurar` crea un `.env` local.
-- Pruebas: `~/Desktop/testimonioco/.venv/bin/python -m pytest`
+- Pruebas: `~/Desktop/yana/.venv/bin/python -m pytest`
 
 ## Agregados del núcleo (E2)
 

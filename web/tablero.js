@@ -1,4 +1,4 @@
-/* TestimonioCo: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
+/* YANA: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones } = window.TC;
@@ -26,7 +26,13 @@
   const falla = (e, otra) => { limpiar(vista); vista.appendChild(el("div", { className: "caja" }, [el("p", {}, e.mensaje), boton("Intentar de nuevo", otra)])); };
 
   /* ---------- demostración ---------- */
+  let demoEnCurso = false;
   async function demo() {
+    if (demoEnCurso) return;
+    demoEnCurso = true;
+    try { await cargarDemo(); } finally { demoEnCurso = false; }
+  }
+  async function cargarDemo() {
     let d;
     try { d = await API.obtenerDemostracion(); } catch (e) { if (!huella && modo === "demo") falla(e, demo); return; }
     if (modo !== "demo") return;

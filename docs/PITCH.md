@@ -1,4 +1,4 @@
-# Cómo explicar TestimonioCo en 1 minuto
+# Cómo explicar YANA en 1 minuto
 
 ## La idea en una frase
 
@@ -27,7 +27,7 @@ HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso 
 | 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
 | 40–60 | **Chat** → «¿Le llegó?» → «🎤 Contarlo con mis palabras» | «Rosa no tiene que leer menús. Lo dice con su voz: me llegó la mitad y me cobraron 50 mil. La IA lo entiende y ella confirma. La IA no decide: unas reglas fijas abren el caso y la alcaldía debe probar la entrega.» |
 | 60–72 | **Panel** (tercero): «Entrega comprobada» | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada. La app es justa con los dos.» |
-| 72–90 | **Tablero** → Demostración | «La ciudadanía ve cuánto se destinó, cuánto llegó y cuánto está en disputa, sin nombres. No basta con entregar la ayuda: hay que demostrar que llegó. TestimonioCo.» |
+| 72–90 | **Tablero** → Demostración | «La ciudadanía ve cuánto se destinó, cuánto llegó y cuánto está en disputa, sin nombres. No basta con entregar la ayuda: hay que demostrar que llegó. YANA.» |
 
 Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita del video. Que se vea la app real, no diapositivas.
 

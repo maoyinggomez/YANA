@@ -29,7 +29,7 @@ async def ciclo(_: FastAPI):
     yield
 
 
-app = FastAPI(title="TestimonioCo", lifespan=ciclo)
+app = FastAPI(title="YANA", lifespan=ciclo)
 app.add_middleware(GZipMiddleware, minimum_size=1000)  # los contratos pesan 430 KB sin comprimir
 
 
