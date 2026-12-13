@@ -193,6 +193,9 @@
         forma_venta: d.forma_venta, personas_hogar: d.personas_hogar,
         enfoque: ENFOQUE.reduce((o, e) => { o[e[0]] = d["enf_" + e[0]] || "no_dice"; return o; }, {}) });
       try { localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
+      let t = null;  // queda guardada en su cuenta: no tiene que recordar el código
+      try { t = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
+      if (t) { try { await API.guardarSolicitud(t, r.codigo); } catch (_) {} }
       listo(r.codigo);
     } catch (e) { aviso(e.mensaje, true); boton.disabled = false; boton.textContent = "Enviar solicitud"; }
   }

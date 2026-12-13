@@ -143,8 +143,20 @@
     siguiente();
   }
 
-  function pedirCodigo() {
+  async function pedirCodigo() {
     yo("Ver cómo va el mío");
+    let token = null, mias = [];
+    try { token = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
+    if (token) { try { mias = await API.misSolicitudes(token); } catch (_) {} }
+    if (mias.length) {
+      bot(mias.length === 1 ? "Esta es su solicitud. Tóquela para ver cómo va." : "Estas son sus solicitudes. Toque una para ver cómo va.");
+      acciones(opciones(mias.map((s) => { const t = window.TC.textoSolicitud(s);
+        return boton(t.apoyo + " · " + t.estado, () => { yo(t.apoyo); abrirApoyo(s.codigo); }, "b-si"); }).concat([boton("Escribir otro código", escribirCodigo), boton("Volver", inicio, "b-texto")]), true));
+      return;
+    }
+    escribirCodigo(true);
+  }
+  function escribirCodigo(sinEco) {
     bot("Escriba el código que le dimos. Empieza por TC.");
     acciones(
       entrada({ etiqueta: "Código de consulta", ejemplo: "TC-XXXX-XXXX", limpiar: (v) => v.trim().toUpperCase(),
