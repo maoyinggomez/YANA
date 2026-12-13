@@ -64,6 +64,7 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
                    "confirmados_por_quien_recibe": _privado(e[2] or 0)},
         # Indicadores complementarios que sugiere el reto (no son metas oficiales).
         "enfoque_diferencial": enfoque_diferencial(con),
+        "a_quien_llega": a_quien_llega(con),
         "complementarios": {
             "duplicados_detectados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado").fetchone()[0],
             "duplicados_revisados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado WHERE revision IS NOT NULL").fetchone()[0],
@@ -71,6 +72,32 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
             "reportes_con_estado_actualizado": con.execute("SELECT COUNT(*) FROM reporte_ciudadano WHERE estado != 'recibido'").fetchone()[0],
         },
     }
+
+
+FORMAS_VENTA = (("ambulante", "Vendedores ambulantes (caminando)"), ("estacionario", "Puesto fijo en la calle"),
+                ("tienda", "Tiendas y locales pequeños"))
+MINIMO_HOGAR = {"1": 1, "2_3": 2, "4_5": 4, "6_mas": 6}
+
+
+def a_quien_llega(con: sqlite3.Connection) -> Dict[str, Any]:
+    """Comerciantes por forma de venta y cuántas personas viven de esos negocios. Solo totales."""
+    def fila(donde: str, *args: Any) -> Dict[str, Any]:
+        r = con.execute(
+            "SELECT COUNT(*), SUM(CASE WHEN s.estado = 'aprobada' THEN 1 ELSE 0 END), "
+            "SUM(CASE WHEN EXISTS (SELECT 1 FROM entrega e JOIN semaforo_entrega v ON v.entrega_id = e.id "
+            "WHERE e.solicitud_id = s.id AND v.grupo = 'confirmados') THEN 1 ELSE 0 END) "
+            "FROM solicitud s WHERE " + donde, args).fetchone()
+        return {"solicitudes": _privado(r[0] or 0), "aprobadas": _privado(r[1] or 0), "confirmadas": _privado(r[2] or 0)}
+    hogares = con.execute("SELECT personas_hogar, COUNT(*) FROM solicitud WHERE personas_hogar IS NOT NULL "
+                          "GROUP BY personas_hogar").fetchall()
+    con_dato = sum(n for _, n in hogares)
+    minimo = sum(MINIMO_HOGAR.get(k, 0) * n for k, n in hogares)
+    grandes = sum(n for k, n in hogares if k in ("4_5", "6_mas"))
+    return {"formas": [dict(clave=k, grupo=n, **fila("s.forma_venta = ?", k)) for k, n in FORMAS_VENTA],
+            "sin_dato": fila("s.forma_venta IS NULL"),
+            "familias": {"negocios_con_dato": _privado(con_dato),
+                         "personas_que_dependen_al_menos": minimo if con_dato >= 5 else "sin dato suficiente",
+                         "negocios_de_4_o_mas_personas": _privado(grandes)}}
 
 
 GRUPOS_ENFOQUE = (("mujeres", "Mujeres", lambda e: e.get("genero") == "mujer"),
@@ -153,6 +180,27 @@ def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", tipo: str =
     return {"total": len(elegidos), "desde": desde, "conteos": conteos, "opciones": opciones, "apoyos": elegidos[desde:desde + cuantos],
             "actualizado_al": ahora(), "origen": "Registros de YANA (entregas que reporta cada punto y confirmación de quien recibe)",
             "nota": "Sin nombres ni documentos. Cada fila es una entrega reportada por la entidad."}
+
+
+@router.get("/publico/apoyos.csv")
+def apoyos_publicos_csv(ciudad: str = "", estado: str = "", tipo: str = "", fuente: str = "", periodo: str = "",
+                        con: sqlite3.Connection = Depends(obtener_conexion)) -> Response:
+    """Las mismas entregas públicas en CSV (Ley 1712): qué, cuánto, cuándo, dónde, fuente y prueba. Sin datos personales."""
+    salida = io.StringIO()
+    campos = ["numero", "ciudad", "estado_texto", "que", "valor", "fecha", "lugar", "fuente", "prueba_texto"]
+    writer = csv.DictWriter(salida, fieldnames=campos, extrasaction="ignore")
+    writer.writeheader()
+    desde = 0
+    while True:  # mismas reglas que la consulta en pantalla, incluida la de grupos de menos de 5
+        pagina = apoyos_publicos(ciudad=ciudad, estado=estado, tipo=tipo, fuente=fuente, periodo=periodo,
+                                 desde=desde, cuantos=60, con=con)
+        for fila in pagina["apoyos"]:
+            writer.writerow(fila)
+        desde += 60
+        if desde >= pagina["total"]:
+            break
+    return Response(salida.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": "attachment; filename=apoyos_publicos.csv"})
 
 
 @router.get("/publico/config")

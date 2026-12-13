@@ -41,6 +41,8 @@
     [].concat(selector("tipo", "Tipo de apoyo", "Todos los tipos", op.tipos.map((t) => [t.valor, t.texto])),
       selector("fuente", "Fuente o programa", "Todas las fuentes", op.fuentes.map((x) => [x, x])),
       selector("periodo", "Periodo", "Todo el periodo", op.periodos.map((p) => [p, mes(p)]))).forEach((n) => extra.appendChild(n));
+    const params = new URLSearchParams(["ciudad", "estado", "tipo", "fuente", "periodo"].filter((k) => f[k]).map((k) => [k, f[k]]));
+    extra.appendChild(el("a", { className: "b b-texto", href: "/api/publico/apoyos.csv" + (params.toString() ? "?" + params : ""), download: "apoyos_publicos.csv" }, "Descargar estas entregas (CSV)"));
     extra.appendChild(el("p", { className: "suave chico", style: "margin:0;flex-basis:100%" }, "Origen: " + r.origen + ". Consultado: " + new Date(r.actualizado_al).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\.$/, "") + "."));
   }
 

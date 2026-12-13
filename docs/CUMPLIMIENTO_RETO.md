@@ -3,7 +3,7 @@
 Revisión, línea por línea, de los requisitos del reto (MinTIC, GovTech 2026) contra lo que hace YANA hoy.
 Estado: ✅ cumple · 🟡 cumple en parte (se explica qué falta) · ⛔ no aplica en el hackathon.
 
-Cómo se verificó: 116 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
+Cómo se verificó: 118 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
 
 ## Requerimientos funcionales
 
@@ -47,10 +47,13 @@ Cómo se verificó: 116 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | RNF-01 Sin datos reales en la demo | ✅ | Personas ficticias; números que no existen. |
 | RNF-02 Publicación agregada | ✅ | Grupos de menos de 5 ocultos; sin nombres, documentos, barrios ni negocios en lo público (lo verifican pruebas). Nombres de personas en SECOP se reemplazan por «Entidad contratante». |
 | RNF-03 Ley 1581 | ✅ | Autorización explícita, mínimo de datos, cifrado, huellas HMAC. |
-| RNF-04 Ley 1712 | ✅ | Datos públicos abiertos con fuente y enlace oficial; CSV descargable. |
+| RNF-04 Ley 1712 | ✅ | Datos públicos abiertos con fuente y enlace oficial. CSV descargable de las cifras por ciudad y de cada entrega (qué, cuánto, cuándo, dónde, fuente y prueba), con los mismos filtros de pantalla. |
 | RNF-05 Gama baja | ✅ | Ver RF-02. |
 | RNF-06 Conectividad limitada | 🟡 | Las páginas abren sin señal (se pide primero la versión nueva, así no queda la vieja) y se avisa. Enviar sin señal y sincronizar después queda por definir, como dice el reto. |
 | RNF-07 Lenguaje sencillo | ✅ | Frases cortas, voz, botones grandes. Botón «Ayuda» en todas las páginas: letra grande, alto contraste, subrayar enlaces, texto espaciado, escuchar la página y preguntas frecuentes. |
+| A quién afecta (reto) | ✅ | El registro pregunta cómo vende (ambulante, puesto fijo o tienda) y cuántas personas viven del negocio. «Cuentas» muestra la tabla «¿A quién le llega?» y cuántas personas dependen de los negocios registrados (solo totales de 5 o más). |
+| Meta 1: registro único e interoperable | ✅ | Cruce de las tres ciudades y del chat; cada persona caracterizada. El gestor descarga el registro único en CSV, una fila por persona con un identificador seudónimo, sin nombre, documento ni celular; la descarga queda en la bitácora. Meta numérica por definir con la entidad. |
+| Meta 2: apoyos consultables públicamente | ✅ | Porcentaje de entregas con qué, cuánto, cuándo y dónde, y de las confirmadas por quien recibe. Línea base: se fija con la primera carga real de cada alcaldía. Meta por definir con la entidad. |
 | Enfoque diferencial (MinTIC) | ✅ | Paso opcional en el registro (género, edad, etnia, discapacidad, zona rural), cifrado y sin efecto en la decisión; tabla por grupo en «Cuentas», solo totales de 5 o más. Ver [`APROPIACION_TIC.md`](APROPIACION_TIC.md). |
 | RNF-08 Canal familiar | 🟡 | Web liviana y chat; WhatsApp solo para guardar el código (ver RF-01). |
 | RNF-09 Interoperabilidad CSV y JSON | ✅ | Carga de CSV (`;` o `,`) y JSON con columnas distintas por ciudad. |
