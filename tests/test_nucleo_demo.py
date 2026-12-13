@@ -3,7 +3,7 @@ def test_sin_demo_no_hay_cuentas_publicas(cliente):
     correo = "gestor@demo.yana.co"
     assert cliente.post("/api/sesion", json={"usuario": correo, "clave": ""}).status_code == 401
     r = cliente.post("/api/sesion", json={"usuario": " Gestor@Demo.Yana.co ", "clave": "g"})
-    assert r.status_code == 200 and r.json()["usuario"] == correo
+    assert r.status_code == 200 and r.json()["reto"] and "token" not in r.json()  # falta el paso 2
 
 
 def test_demo_muestra_cuentas_y_exige_contrasena(monkeypatch, cliente):
@@ -13,7 +13,10 @@ def test_demo_muestra_cuentas_y_exige_contrasena(monkeypatch, cliente):
     tercero = d["cuentas"][2]
     assert cliente.post("/api/sesion", json={"usuario": tercero["usuario"], "clave": ""}).status_code == 401
     r = cliente.post("/api/sesion", json={"usuario": tercero["usuario"], "clave": tercero["clave"]})
-    assert r.status_code == 200 and r.json()["rol"] == "tercero"
+    sms = cliente.post("/api/sesion/sms", json={"reto": r.json()["reto"]}).json()
+    import re
+    r = cliente.post("/api/sesion/verificar", json={"reto": sms["reto"], "codigo": re.search(r"\d{6}", sms["sms_prueba"]).group()})
+    assert r.status_code == 200 and r.json()["rol"] == "tercero" and r.json()["usuario"] == tercero["usuario"]
     assert cliente.post("/api/sesion", json={"usuario": "gestor", "clave": "g"}).status_code == 401
 
 

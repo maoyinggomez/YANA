@@ -32,7 +32,7 @@ Los pedidos en `docs/pedidos-*.md` ya no hacen falta.
 
 ## Aclaraciones de la base (completan el contrato)
 
-- `POST /api/sesion` recibe `{"usuario", "clave"}` y devuelve `token`, `rol` y `nombre`. Usuarios: `gestor`, `operador`, `tercero`. Las claves salen de `.env`.
+- `POST /api/sesion` recibe `{"usuario", "clave"}` y devuelve un `reto`, **no** un token: falta el segundo paso (ver «Ingreso en dos pasos»). Usuarios: `gestor`, `operador`, `tercero`. Las claves salen de `.env`.
 - `POST /api/solicitudes` responde `{"codigo", "estado", "mensaje"}`.
 - `POST /api/tercero/casos/{id}/decidir`: `decision` es `entrega_comprobada` o `entrega_no_comprobada`.
 - `POST /api/gestor/solicitudes/{id}/decision`: `decision` es `aprobada`, `no_aprobada` o `en_revision`.
@@ -55,3 +55,14 @@ Los pedidos en `docs/pedidos-*.md` ya no hacen falta.
 - Si se entrega menos de lo aprobado, el resto vuelve a `sin_asignar`.
 - Sin respuesta en 3 días: `sin_respuesta`. Caso sin acuerdo en 15 días: pasa al tercero.
 - `POST /api/mi-apoyo/interpretar` responde 503 `ia_no_disponible` mientras no haya IA: la pantalla muestra los botones.
+
+## Ingreso en dos pasos (`app/ingreso.py`, `app/rostro.py`)
+
+- **Funcionario:** `/api/sesion` (clave) → `/api/sesion/sms` o `/api/sesion/app` → `/api/sesion/verificar` `{reto, codigo}` → `{token, rol, nombre}`.
+- **Comerciante:** `/api/ingreso` `{telefono, clave}` → `/api/ingreso/verificar` → `{token}`. Olvido: `/api/ingreso/olvido` y `/api/ingreso/clave`.
+- **Registro:** `/api/ingreso/registro` `{telefono}`; después `POST /api/solicitudes` con `clave`, `reto` y `codigo_sms`. Devuelve `token`.
+- Las rutas de `mi-apoyo` aceptan ese token. `X-Codigo` solo abre solicitudes **sin** cuenta (atención sin celular).
+- **Cara o huella:** `/api/rostro/crear`, `guardar`, `entrar` y `verificar` (WebAuthn). La imagen nunca sale del equipo. Necesita `localhost` o HTTPS.
+- Cinco fallos, sumando claves y códigos, bloquean 15 minutos. Cada código dura 5 minutos y sirve una vez.
+- **SIMULADO: el SMS.** No hay proveedor; el código vuelve en `sms_prueba` y la pantalla lo dice. `SMS_PRUEBA=0` lo apaga.
+- Si un funcionario conecta la app autenticadora, el SMS deja de servirle. Si pierde el celular: `python -m app.configurar desconectar gestor`.

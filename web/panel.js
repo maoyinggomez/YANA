@@ -3,6 +3,7 @@
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso, millones } = window.TC;
   const API = window.API;
+  const { cifras, smsPrueba, quitarSms, rostro } = window.INGRESO;
   const raiz = document.getElementById("panel");
   const K = "tc_sesion";
   const ROLES = { gestor: "Gestión de la alcaldía", operador: "Punto de entrega", tercero: "Tercero independiente" };
@@ -54,8 +55,59 @@
     raiz.appendChild(el("div", { className: "mesa", id: "zona" }, el("p", { className: "vacio" }, "Cargando…")));
     refrescar();
   }
-  /* Ingreso estándar: correo institucional y contraseña. */
+  const marco = (hijos) => { const v = raiz.querySelector(".ingreso"); if (v) v.remove(); raiz.appendChild(el("div", { className: "ingreso" }, hijos)); };
+  async function entrarCon(quien, s) {
+    quitarSms();
+    sesion = Object.assign({ usuario: quien }, s); rol = sesion.rol; guardar(); dibujar();
+    try { localStorage.setItem(K_ULTIMO, quien); } catch (_) {}
+    if (await rostro.ofrecer(quien)) dialogo("¿Entrar con la cara o la huella?", (cerrar) => [
+      el("p", {}, "La próxima vez entra con un toque, sin clave ni código."),
+      el("p", { className: "nota nota-bien" }, "Su cara no sale de este equipo. YANA no la recibe ni la guarda."),
+      el("div", { className: "fila" }, [boton("Sí, activar", async () => {
+        try { await rostro.activar(quien, s.token); aviso("Activado."); cerrar(); } catch (e) { aviso(e.mensaje, true); }
+      }, "b-si"), boton("Ahora no", () => { rostro.ahoraNo(quien); cerrar(); })])]);
+  }
+  const cabezaPaso2 = (t) => [el("span", { className: "et sello" }, "Paso 2 de 2"), el("h1", { style: "font-size:1.6rem" }, t)];
+  const atras = () => boton("Volver", ingreso, "b-texto");
+  function casillas(quien, reto) {
+    const c = cifras({ n: 6, etiqueta: "Código de 6 números", listo: async (v) => {
+      try { await entrarCon(quien, await API.sesionVerificar(reto, v)); } catch (e) { aviso(e.mensaje, true); c.vaciar(); if (e.estado === 410) ingreso(); }
+    } });
+    return c;
+  }
+  function segundoPaso(quien, p) {
+    if (p.app_conectada) {
+      marco(el("div", { className: "hoja" }, cabezaPaso2("Confirme que es usted").concat([el("p", {}, "Abra su app autenticadora. Escriba el código de YANA."), casillas(quien, p.reto), atras()])));
+      raiz.querySelector(".digitos").focus();
+      return;
+    }
+    const opcion = (t, d, f) => { const b = boton("", f, "metodo"); b.append(el("b", {}, t), el("span", { className: "suave" }, d)); return b; };
+    marco(el("div", { className: "hoja" }, cabezaPaso2("¿Cómo quiere confirmar que es usted?").concat([
+      p.metodos.includes("sms") ? opcion("Mensaje de texto", "Simulado: en esta prueba el código sale en pantalla.", () => porSms(quien, p.reto)) : null,
+      opcion("App autenticadora", "Real. Google Authenticator, Microsoft Authenticator o Contraseñas de Apple.", () => porApp(quien, p.reto)), atras()])));
+  }
+  async function porSms(quien, reto) {
+    let r;
+    try { r = await API.sesionSms(reto); } catch (e) { aviso(e.mensaje, true); if (e.estado === 410) ingreso(); return; }
+    const c = casillas(quien, reto);
+    marco(el("div", { className: "hoja" }, cabezaPaso2("Escriba el código").concat([el("p", {}, "Le enviamos 6 números. Sirven por 5 minutos."), c, el("div", { className: "fila" }, [boton("Pedir otro código", () => porSms(quien, reto), "b-texto"), atras()])])));
+    c.enfocar();
+    smsPrueba(r.sms_prueba, c.llenar);
+  }
+  async function porApp(quien, reto) {
+    let r;
+    try { r = await API.sesionApp(reto); } catch (e) { aviso(e.mensaje, true); if (e.estado === 410) ingreso(); return; }
+    marco(el("div", { className: "hoja" }, cabezaPaso2("Conecte su app").concat([
+      el("p", {}, "1. Escanee este cuadro con su app autenticadora."), window.INGRESO.qr(r.uri),
+      el("details", {}, [el("summary", {}, "No puedo escanearlo"), el("p", {}, "Escriba esta llave en su app:"), el("p", { className: "llave" }, r.secreto.match(/.{4}/g).join(" ")), el("a", { href: r.uri }, "Abrir la app en este equipo")]),
+      el("p", {}, "2. Escriba los 6 números que le muestra."), casillas(quien, reto),
+      el("p", { className: "suave" }, "Desde hoy, este papel solo entrará con esta app."), atras()])));
+  }
+  /* Paso 1: correo institucional y contraseña. Paso 2: código (SMS de prueba) o app autenticadora. O la cara, en un toque. */
+  const K_ULTIMO = "yana_ultimo_funcionario";
+  const ultimo = () => { try { return localStorage.getItem(K_ULTIMO) || ""; } catch (_) { return ""; } };
   function ingreso() {
+    quitarSms();
     const correo = el("input", { type: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", placeholder: "nombre@entidad.gov.co" });
     const clave = el("input", { type: "password", autocomplete: "current-password" });
     const ver = el("button", { type: "button", className: "b b-texto chico", "aria-pressed": "false" }, "Mostrar contraseña");
@@ -68,11 +120,19 @@
       ev.preventDefault();
       if (!correo.value.trim() || !clave.value) { aviso("Escriba su correo y su contraseña.", true); (correo.value.trim() ? clave : correo).focus(); return; }
       entrar.disabled = true;
-      try { sesion = await API.iniciarSesion(correo.value.trim(), clave.value); rol = sesion.rol; guardar(); dibujar(); }
+      const quien = correo.value.trim().toLowerCase();
+      try { segundoPaso(quien, await API.iniciarSesion(quien, clave.value)); }
       catch (e) { aviso(e.mensaje, true); clave.select(); } finally { entrar.disabled = false; }
     });
-    raiz.appendChild(el("div", { className: "ingreso" }, f));
-    correo.focus();
+    const previo = ultimo();
+    if (previo && rostro.guardado(previo)) {
+      f.insertBefore(boton("Entrar con la cara o la huella", async () => {
+        try { await entrarCon(previo, await rostro.entrar(previo)); } catch (e) { aviso(e.mensaje, true); }
+      }, "b-si ancho"), f.children[2]);
+      correo.value = previo;
+    }
+    marco(f);
+    (previo ? clave : correo).focus();
     API.estadoDemo().then((d) => {
       if (!d.abierta || sesion || !d.cuentas || !d.cuentas.length) return;
       f.appendChild(el("section", { className: "cuentas", "aria-labelledby": "cuentas-t" }, [
