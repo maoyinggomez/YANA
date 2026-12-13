@@ -17,7 +17,7 @@ Tiene tres partes: lo que YANA ya hace, lo que se agregó para el enfoque difere
 
 ## 2. Enfoque diferencial (implementado)
 
-El registro tiene un paso **opcional**, «Sobre usted», con cinco preguntas: género, edad, comunidad étnica, discapacidad y zona rural. Cada una viene marcada de entrada en «Prefiero no decir».
+El registro tiene un paso **opcional**, «Sobre usted», con cinco preguntas: género, edad, comunidad étnica, discapacidad y zona rural. Ninguna viene marcada: la persona puede dejar sin responder las que quiera.
 
 **Reglas:**
 - **No cambian la decisión.** El panel del gestor no las muestra. Solo sirven para medir si los apoyos llegan a cada grupo.
