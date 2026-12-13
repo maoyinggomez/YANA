@@ -507,3 +507,11 @@ html.acc-contraste .barra nav a[aria-current]{color:#fff!important;background:#0
 .cifra .cifra-nota{display:block;margin-top:4px;font-size:.8125rem;line-height:1.35;color:var(--suave)}
 .cifras-corte{grid-column:1/-1;margin:6px 0 0;padding:6px 0}
 .inicio-lado{padding-bottom:96px}
+
+/* Barra: una sola acción destacada («Pedir apoyo»); «Crear cuenta» queda como enlace. */
+.barra .ctas{align-items:center}
+.cta-sec{color:var(--tinta);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;padding:0 8px;border-radius:10px}
+.cta-sec:hover{background:#efe6da}
+.cta-sec[aria-current]{color:var(--marca)}
+html.acc-contraste .cta-sec{color:#000}
+@media(max-width:720px){.barra .ctas{display:flex;gap:6px}.barra .ctas .cta{flex:1}.cta-sec{flex:none}}
