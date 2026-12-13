@@ -1,4 +1,4 @@
-/* YANA: «¿Cómo va la ayuda?». Gráficos sencillos para la ciudadanía, solo con totales.
+/* YANA: «¿Cómo va la ayuda?». Tablero sencillo para la ciudadanía, solo con totales.
    Datos de prueba (personas inventadas) hasta que una alcaldía use la plataforma. Sin librerías. */
 (function () {
   "use strict";
@@ -6,16 +6,23 @@
   const API = window.API;
   const caja = document.getElementById("graficos");
   const tip = document.getElementById("tip");
+  const dlg = document.getElementById("dlg");
+  const NS = "http://www.w3.org/2000/svg";
+  const esNum = (x) => typeof x === "number";
+  let datos = null, ciudad = "todas";
+
+  document.getElementById("reportar").addEventListener("click", () => window.YanaReporte.abrir(dlg));
 
   /* $30,4 millones · $800 mil */
   function plata(v) {
-    if (typeof v !== "number") return "Oculto";
+    if (!esNum(v)) return "Oculto";
     if (v >= 1e6) return "$" + (Math.round(v / 1e5) / 10).toLocaleString("es-CO") + (v === 1e6 ? " millón" : " millones");
     return "$" + Math.round(v / 1e3).toLocaleString("es-CO") + " mil";
   }
-  const esNum = (x) => typeof x === "number";
+  const pct = (a, b) => (b > 0 ? Math.round(100 * a / b) : 0);
+  function sv(tag, a, hijos) { const n = document.createElementNS(NS, tag); Object.keys(a || {}).forEach((k) => n.setAttribute(k, a[k])); (hijos || []).forEach((h) => n.appendChild(typeof h === "string" ? document.createTextNode(h) : h)); return n; }
 
-  /* Globo al pasar el dedo, el mouse o el teclado. El texto también está en la tabla. */
+  /* Globo al pasar el dedo, el mouse o el teclado. El mismo dato está en «Ver los números». */
   function conTip(nodo, texto) {
     nodo.setAttribute("tabindex", "0");
     nodo.setAttribute("aria-label", texto);
@@ -35,112 +42,157 @@
   }
 
   function tabla(titulo, cabeza, filas) {
-    return el("details", { className: "g-tabla" }, [
+    return el("details", { className: "gx-tabla" }, [
       el("summary", {}, "Ver los números"),
       el("div", { className: "tabla", tabindex: "0", role: "region", "aria-label": titulo }, el("table", {}, [
         el("thead", {}, el("tr", {}, cabeza.map((t) => el("th", { scope: "col" }, t)))),
         el("tbody", {}, filas.map((f) => el("tr", {}, f.map((c, i) => i === 0 ? el("th", { scope: "row" }, c) : el("td", { className: "num" }, c)))))]))]);
   }
+  const tarjeta = (clase, titulo, sub, cuerpo, pie) => el("section", { className: "gx-tarjeta " + (clase || "") }, [
+    el("header", {}, [el("h2", {}, titulo), sub ? el("p", {}, sub) : null]), cuerpo, pie]);
 
-  function seccion(titulo, frase, cuerpo, numeros) {
-    return el("section", { className: "caja g-caja" }, [el("h2", {}, titulo), frase ? el("p", { className: "g-frase" }, frase) : null, cuerpo, numeros]);
+  /* Suma de las ciudades elegidas */
+  function elegidas() { return datos.ciudades.filter((c) => ciudad === "todas" || c.ciudad === ciudad); }
+  function sumaEtapas(cs) {
+    const e = { destinado: 0, aprobado: 0, entregado: 0, confirmado: 0 };
+    cs.forEach((c) => Object.keys(e).forEach((k) => { e[k] += c.etapas[k]; }));
+    return e;
+  }
+  const RESP = [["confirmados", "Sí le llegó", "#2c8a5c"], ["pendientes", "Falta que responda", "#d9a514"],
+    ["en_disputa", "No coincide", "#b44725"], ["resueltos", "Caso cerrado", "#5d7f86"]];
+  function sumaResp(cs) {
+    const r = {};
+    RESP.forEach(([k]) => { const v = cs.map((c) => c.respuestas[k]); r[k] = v.every(esNum) ? v.reduce((a, b) => a + b, 0) : null; });
+    return r;
+  }
+  const nombreSel = () => (ciudad === "todas" ? "las tres ciudades" : etiquetaCiudad(ciudad));
+
+  /* ---------- Cifras grandes ---------- */
+  function cifras() {
+    const e = sumaEtapas(elegidas()), r = sumaResp(elegidas());
+    const entregas = RESP.every(([k]) => esNum(r[k])) ? RESP.reduce((a, [k]) => a + r[k], 0) : null;
+    const rep = datos.reportes || { recibidos: 0, con_respuesta: 0 };
+    const tile = (etq, valor, nota, barra) => el("div", { className: "gx-cifra" }, [el("span", { className: "gx-cifra-etq" }, etq),
+      el("b", { className: "num" }, valor), barra || null, el("small", {}, nota)]);
+    const progreso = (p, color) => el("span", { className: "gx-prog", "aria-hidden": "true" }, el("span", { style: "width:" + p + "%;background:" + color }));
+    return el("div", { className: "gx-cifras" }, [
+      tile("Plata entregada", plata(e.entregado), "de " + plata(e.destinado) + " del programa", progreso(pct(e.entregado, e.destinado), "var(--marca)")),
+      tile("Confirmada por quien recibe", pct(e.confirmado, e.entregado) + " %", plata(e.confirmado) + " de lo entregado", progreso(pct(e.confirmado, e.entregado), "#2c8a5c")),
+      tile("Entregas registradas", entregas === null ? "Oculto" : String(entregas), esNum(r.en_disputa) ? r.en_disputa + " con versiones que no coinciden" : "Grupos pequeños ocultos"),
+      tile("Reportes ciudadanos", String(rep.recibidos), rep.con_respuesta + " ya con respuesta o en revisión")]);
   }
 
-  /* 1. ¿Llegó la plata? Cuatro etapas por ciudad, una barra cada una, en la misma escala. */
-  const ETAPAS = [["destinado", "Plata del programa"], ["aprobado", "Aprobada a comerciantes"],
-    ["entregado", "Entregada, según la entidad"], ["confirmado", "Confirmada por quien la recibió"]];
-  function embudo(ciudades) {
-    const max = Math.max.apply(null, ciudades.map((c) => c.etapas.destinado)) || 1;
-    const bloques = ciudades.map((c) => {
-      const e = c.etapas, nombre = etiquetaCiudad(c.ciudad);
-      return el("div", { className: "g-ciudad" }, [el("h3", {}, nombre),
-        el("div", { className: "g-barras" }, ETAPAS.map(([k, t], i) => {
-          const barra = el("span", { className: "g-barra g-etapa-" + i, style: "width:calc((100% - 150px) * " + Math.max(0.006, e[k] / max).toFixed(4) + ")" });
-          return el("div", { className: "g-fila" }, [el("span", { className: "g-etq" }, t),
-            el("span", { className: "g-pista" }, [conTip(barra, nombre + ". " + t + ": " + plata(e[k]) + "."), el("b", { className: "g-valor num" }, plata(e[k]))])]);
-        }))]);
+  /* ---------- Filtro por ciudad ---------- */
+  function filtro() {
+    const op = [["todas", "Todas"]].concat(datos.ciudades.map((c) => [c.ciudad, etiquetaCiudad(c.ciudad)]));
+    return el("div", { className: "gx-filtro", role: "group", "aria-label": "Ver por ciudad" }, op.map(([v, t]) =>
+      el("button", { type: "button", "aria-pressed": String(v === ciudad), onclick: () => { ciudad = v; pintar(); } }, t)));
+  }
+
+  /* ---------- ¿Llegó la plata? Etapas como barras de avance sobre la plata del programa ---------- */
+  const ETAPAS = [["aprobado", "Aprobada a comerciantes", "var(--marca)"], ["entregado", "Entregada, según la entidad", "var(--marca)"],
+    ["confirmado", "Confirmada por quien la recibió", "#2c8a5c"]];
+  function barraAvance(etq, valor, p, color, nota, texto) {
+    return el("div", { className: "gx-etapa" }, [
+      el("div", { className: "gx-etapa-cab" }, [el("span", {}, etq), el("b", { className: "num" }, valor)]),
+      conTip(el("div", { className: "gx-pista" }, el("span", { style: "width:" + Math.max(p, 0.8) + "%;background:" + color })), texto),
+      el("small", {}, nota)]);
+  }
+  function embudo() {
+    const e = sumaEtapas(elegidas());
+    const filas = ETAPAS.map(([k, t, color]) => {
+      const p = pct(e[k], e.destinado);
+      return barraAvance(t, plata(e[k]), p, color, p + " % de la plata del programa", t + ": " + plata(e[k]) + ", el " + p + " % de la plata del programa.");
     });
-    const frases = ciudades.filter((c) => c.etapas.entregado > 0).map((c) =>
-      etiquetaCiudad(c.ciudad) + ": de cada $100 entregados, $" + Math.round(100 * c.etapas.confirmado / c.etapas.entregado) + " ya los confirmó quien los recibió.");
-    return seccion("¿Llegó la plata?", frases.join(" "), el("div", { className: "g-ciudades" }, bloques),
-      tabla("Plata por etapa", ["Ciudad"].concat(ETAPAS.map((x) => x[1])), ciudades.map((c) => [etiquetaCiudad(c.ciudad)].concat(ETAPAS.map((x) => plata(c.etapas[x[0]]))))));
+    return tarjeta("", "¿Llegó la plata?",
+      "En " + nombreSel() + ", de cada $100 entregados, $" + pct(e.confirmado, e.entregado) + " ya los confirmó quien los recibió.",
+      el("div", { className: "gx-etapas" }, [el("div", { className: "gx-total" }, [el("span", {}, "Plata del programa"), el("b", { className: "num" }, plata(e.destinado))])].concat(filas)),
+      tabla("Plata por etapa", ["Ciudad", "Programa"].concat(ETAPAS.map((x) => x[1])), datos.ciudades.map((c) => [etiquetaCiudad(c.ciudad), plata(c.etapas.destinado)].concat(ETAPAS.map((x) => plata(c.etapas[x[0]]))))));
   }
 
-  /* 2. De cada 10 entregas: diez puntos por ciudad, con color y palabra. */
-  const RESP = [["confirmados", "Sí le llegó", "g-si"], ["pendientes", "Falta que responda", "g-falta"],
-    ["en_disputa", "No coincide", "g-no"], ["resueltos", "Caso cerrado", "g-cerrado"]];
-  function deDiez(r) {
-    const n = RESP.map(([k]) => r[k]);
-    if (!n.every(esNum)) return null;
-    const total = n.reduce((a, b) => a + b, 0);
-    if (!total) return null;
-    // Reparto en 10 con el mayor resto: los puntos siempre suman 10.
-    const crudo = n.map((x) => 10 * x / total), base = crudo.map(Math.floor);
-    let falta = 10 - base.reduce((a, b) => a + b, 0);
-    crudo.map((x, i) => [x - base[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (falta > 0) { base[i]++; falta--; } });
-    return base;
-  }
-  function deCadaDiez(ciudades) {
-    const leyenda = el("ul", { className: "g-leyenda" }, RESP.map(([, t, c]) => el("li", {}, [el("span", { className: "g-punto " + c, "aria-hidden": "true" }), t])));
-    const bloques = ciudades.map((c) => {
-      const nombre = etiquetaCiudad(c.ciudad), diez = deDiez(c.respuestas);
-      if (!diez) return el("div", { className: "g-ciudad" }, [el("h3", {}, nombre), el("p", { className: "suave chico" }, "Hay grupos de menos de 5: no se dibuja.")]);
-      const puntos = [];
-      RESP.forEach(([, t, cl], i) => { for (let j = 0; j < diez[i]; j++) puntos.push(el("span", { className: "g-punto g-grande " + cl, "aria-hidden": "true" })); });
-      const resumen = RESP.map(([, t], i) => diez[i] + " " + t.toLowerCase()).join(", ");
-      return el("div", { className: "g-ciudad" }, [el("h3", {}, nombre),
-        conTip(el("div", { className: "g-diez", role: "img" }, puntos), nombre + ", de cada 10 entregas: " + resumen + "."),
-        el("p", { className: "chico" }, [el("b", {}, diez[0] + " de cada 10"), " dicen que sí les llegó."])]);
-    });
-    return seccion("De cada 10 entregas, ¿a cuántas personas les llegó?", "Cada punto es una de cada 10 entregas. La persona dice si le llegó.",
-      el("div", {}, [leyenda, el("div", { className: "g-ciudades" }, bloques)]),
-      tabla("Respuestas por ciudad", ["Ciudad"].concat(RESP.map((x) => x[1])), ciudades.map((c) => [etiquetaCiudad(c.ciudad)].concat(RESP.map((x) => esNum(c.respuestas[x[0]]) ? String(c.respuestas[x[0]]) : "menos de 5")))));
+  /* ---------- ¿Le llegó a la gente? Anillo con las respuestas ---------- */
+  function anillo() {
+    const r = sumaResp(elegidas());
+    const ok = RESP.every(([k]) => esNum(r[k]));
+    const total = ok ? RESP.reduce((a, [k]) => a + r[k], 0) : 0;
+    let cuerpo;
+    if (!ok || !total) {
+      cuerpo = el("p", { className: "suave" }, "Hay grupos de menos de 5 entregas: no se dibuja para proteger a las personas.");
+    } else {
+      const R = 52, L = 2 * Math.PI * R, hueco = 2.5;
+      const svg = sv("svg", { viewBox: "0 0 140 140", class: "gx-anillo", role: "img", "aria-label": RESP.map(([k, t]) => t + ": " + r[k]).join(". ") });
+      svg.appendChild(sv("circle", { cx: 70, cy: 70, r: R, fill: "none", stroke: "#efe8de", "stroke-width": 18 }));
+      let ac = 0;
+      RESP.forEach(([k, t, color]) => {
+        const largo = L * r[k] / total;
+        if (largo <= 0) return;
+        const arco = sv("circle", { cx: 70, cy: 70, r: R, fill: "none", stroke: color, "stroke-width": 18,
+          "stroke-dasharray": Math.max(largo - hueco, 0.5) + " " + L, "stroke-dashoffset": -ac, transform: "rotate(-90 70 70)" });
+        ac += largo;
+        svg.appendChild(conTip(arco, t + ": " + r[k] + " de " + total + " entregas (" + pct(r[k], total) + " %)."));
+      });
+      svg.appendChild(sv("text", { x: 70, y: 70, "text-anchor": "middle", class: "gx-anillo-n" }, [pct(r.confirmados, total) + "%"]));
+      svg.appendChild(sv("text", { x: 70, y: 88, "text-anchor": "middle", class: "gx-anillo-t" }, ["sí le llegó"]));
+      cuerpo = el("div", { className: "gx-anillo-caja" }, [svg, el("ul", { className: "gx-leyenda" }, RESP.map(([k, t, color]) =>
+        el("li", {}, [el("span", { className: "gx-punto", style: "background:" + color, "aria-hidden": "true" }), el("span", {}, t), el("b", { className: "num" }, r[k] + " · " + pct(r[k], total) + " %")])))]);
+    }
+    return tarjeta("", "¿Le llegó a la gente?", "Quien recibe dice si le llegó. Entregas en " + nombreSel() + ".", cuerpo,
+      tabla("Respuestas por ciudad", ["Ciudad"].concat(RESP.map((x) => x[1])), datos.ciudades.map((c) => [etiquetaCiudad(c.ciudad)].concat(RESP.map((x) => esNum(c.respuestas[x[0]]) ? String(c.respuestas[x[0]]) : "menos de 5")))));
   }
 
-  /* 3. ¿Cuándo se entregó? Entregas por semana. */
+  /* ---------- ¿Qué se entregó? ---------- */
+  function porTipo() {
+    const t = datos.por_tipo, total = t.reduce((a, x) => a + (x.valor || 0), 0) || 1;
+    return tarjeta("", "¿Qué se entregó?", "Plata entregada en las tres ciudades, por tipo de apoyo.",
+      el("div", { className: "gx-etapas" }, t.map((x) => {
+        const p = pct(x.valor || 0, total), n = esNum(x.entregas) ? x.entregas : "menos de 5";
+        return barraAvance(x.texto, plata(x.valor), p, "var(--marca)", p + " % de lo entregado · " + n + " entregas",
+          x.texto + ": " + plata(x.valor) + " en " + n + " entregas.");
+      })),
+      tabla("Por tipo de apoyo", ["Tipo", "Entregas", "Plata"], t.map((x) => [x.texto, esNum(x.entregas) ? String(x.entregas) : "menos de 5", plata(x.valor)])));
+  }
+
+  /* ---------- ¿Cuándo se entregó? Columnas por semana con guías ---------- */
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const semana = (iso) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MESES[d.getMonth()]; };
-  function porSemana(semanas) {
-    const max = Math.max.apply(null, semanas.map((s) => esNum(s.entregas) ? s.entregas : 0)) || 1;
-    const cols = semanas.map((s) => {
-      const oculto = !esNum(s.entregas), n = oculto ? 0 : s.entregas;
-      const texto = "Semana del " + semana(s.semana) + ": " + (oculto ? "menos de 5 entregas" : n + " entregas, " + plata(s.valor)) + ".";
-      return el("div", { className: "g-col" }, [
-        el("span", { className: "g-col-valor num" }, oculto ? "<5" : String(n)),
-        el("span", { className: "g-col-pista" }, conTip(el("span", { className: "g-col-barra" + (oculto ? " g-oculto" : ""), style: "height:" + (oculto ? 8 : Math.max(2, 100 * n / max)) + "%" }), texto)),
-        el("span", { className: "g-col-etq" }, semana(s.semana))]);
+  function porSemana() {
+    const s = datos.por_semana;
+    const max = Math.max.apply(null, s.map((x) => esNum(x.entregas) ? x.entregas : 0)) || 1;
+    const tope = Math.ceil(max / 10) * 10 || 10;
+    const guias = el("div", { className: "gx-guias", "aria-hidden": "true" }, [tope, tope / 2, 0].map((v) => el("span", {}, String(v))));
+    const cols = s.map((x) => {
+      const oculto = !esNum(x.entregas), n = oculto ? 0 : x.entregas;
+      return el("div", { className: "gx-col" }, [
+        el("div", { className: "gx-col-pista" }, conTip(el("span", { className: "gx-col-barra" + (oculto ? " gx-oculto" : ""), style: "height:" + (oculto ? 4 : Math.max(1.5, 100 * n / tope)) + "%" }),
+          "Semana del " + semana(x.semana) + ": " + (oculto ? "menos de 5 entregas" : n + " entregas, " + plata(x.valor)) + ".")),
+        el("span", { className: "gx-col-etq" }, semana(x.semana))]);
     });
-    const mejor = semanas.filter((s) => esNum(s.entregas)).sort((a, b) => b.entregas - a.entregas)[0];
-    return seccion("¿Cuándo se entregó?", mejor ? "La semana con más entregas fue la del " + semana(mejor.semana) + ": " + mejor.entregas + " entregas." : "",
-      el("div", { className: "g-columnas", role: "group", "aria-label": "Entregas por semana" }, cols),
-      tabla("Entregas por semana", ["Semana del", "Entregas", "Plata"], semanas.map((s) => [semana(s.semana), esNum(s.entregas) ? String(s.entregas) : "menos de 5", plata(s.valor)])));
+    const mejor = s.filter((x) => esNum(x.entregas)).sort((a, b) => b.entregas - a.entregas)[0];
+    return tarjeta("gx-ancha", "¿Cuándo se entregó?", mejor ? "Entregas por semana, en las tres ciudades. La semana con más fue la del " + semana(mejor.semana) + ": " + mejor.entregas + "." : "Entregas por semana.",
+      el("div", { className: "gx-semanas" }, [guias, el("div", { className: "gx-cols", role: "group", "aria-label": "Entregas por semana" }, cols)]),
+      tabla("Entregas por semana", ["Semana del", "Entregas", "Plata"], s.map((x) => [semana(x.semana), esNum(x.entregas) ? String(x.entregas) : "menos de 5", plata(x.valor)])));
   }
 
-  /* 4. ¿Qué se entregó? Por tipo de apoyo. */
-  function porTipo(tipos) {
-    const max = Math.max.apply(null, tipos.map((t) => t.valor || 0)) || 1;
-    return seccion("¿Qué se entregó?", "Plata entregada según el tipo de apoyo.",
-      el("div", { className: "g-barras" }, tipos.map((t) => el("div", { className: "g-fila" }, [
-        el("span", { className: "g-etq" }, t.texto + " · " + (esNum(t.entregas) ? t.entregas : "menos de 5") + " entregas"),
-        el("span", { className: "g-pista" }, [conTip(el("span", { className: "g-barra g-etapa-2", style: "width:calc((100% - 150px) * " + Math.max(0.006, (t.valor || 0) / max).toFixed(4) + ")" }),
-          t.texto + ": " + plata(t.valor) + " en " + (esNum(t.entregas) ? t.entregas : "menos de 5") + " entregas."),
-          el("b", { className: "g-valor num" }, plata(t.valor))])]))),
-      tabla("Por tipo de apoyo", ["Tipo", "Entregas", "Plata"], tipos.map((t) => [t.texto, esNum(t.entregas) ? String(t.entregas) : "menos de 5", plata(t.valor)])));
+  function pintar() {
+    limpiar(caja);
+    caja.appendChild(filtro());
+    caja.appendChild(cifras());
+    caja.appendChild(el("div", { className: "gx-rejilla" }, [embudo(), anillo(), porTipo(),
+      el("section", { className: "gx-tarjeta gx-llamado" }, [el("h2", {}, "¿Vio algo raro?"),
+        el("p", {}, "Si le cobraron, le dieron menos o la ayuda no llega, cuéntenos. Es anónimo y le damos un código para seguirlo."),
+        el("button", { type: "button", className: "b b-si", onclick: () => window.YanaReporte.abrir(dlg) }, "Reportar un problema")]),
+      datos.por_semana && datos.por_semana.length ? porSemana() : null]));
+    caja.appendChild(el("p", { className: "gx-pie" }, ["Actualizado: " + formatoFecha(datos.actualizado_al) + " · " + datos.nota + " ",
+      el("a", { href: "./tablero.html" }, "Ver las cuentas completas →")]));
   }
 
   async function iniciar() {
-    let g;
-    try { g = await API.obtenerGraficos(); } catch (e) {
+    try { datos = await API.obtenerGraficos(); } catch (e) {
       limpiar(caja);
       caja.appendChild(el("p", { className: "nota nota-ojo" }, "No pudimos cargar los gráficos. Revise su conexión e intente de nuevo."));
       return;
     }
-    limpiar(caja);
-    caja.appendChild(embudo(g.ciudades));
-    caja.appendChild(deCadaDiez(g.ciudades));
-    if (g.por_semana && g.por_semana.length) caja.appendChild(porSemana(g.por_semana));
-    caja.appendChild(porTipo(g.por_tipo));
-    caja.appendChild(el("p", { className: "suave chico" }, "Actualizado: " + formatoFecha(g.actualizado_al) + " · " + g.nota));
+    pintar();
   }
   iniciar();
 })();

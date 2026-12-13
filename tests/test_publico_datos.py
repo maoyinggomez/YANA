@@ -381,5 +381,7 @@ def test_graficos_para_la_ciudadania_solo_totales(cliente, con):
     assert sum(s["entregas"] for s in semanas if isinstance(s["entregas"], int)) <= total
     assert all(s["entregas"] == "menos de 5" or s["entregas"] == 0 or s["entregas"] >= 5 for s in semanas)
     assert {t["tipo"] for t in g["por_tipo"]} == {"capital_semilla", "insumos", "arriendo"}
+    rep = g["reportes"]  # reportes ciudadanos: solo totales
+    assert rep["recibidos"] >= 5 and 0 < rep["con_respuesta"] <= rep["recibidos"]
     texto = cliente.get("/api/publico/graficos").text
     assert "FIC-" not in texto and "nombre" not in texto

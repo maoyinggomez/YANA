@@ -261,7 +261,11 @@ def graficos(con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, A
         n, v = con.execute("SELECT COUNT(*), COALESCE(SUM(e.valor_reportado), 0) FROM semaforo_entrega x JOIN entrega e "
                            "ON e.id = x.entrega_id JOIN solicitud s ON s.id = e.solicitud_id WHERE s.tipo_apoyo = ?", (tipo,)).fetchone()
         por_tipo.append({"tipo": tipo, "texto": texto, "entregas": _privado(n), "valor": int(v) if n == 0 or n >= 5 else None})
+    recibidos, con_respuesta = con.execute("SELECT COUNT(*), SUM(CASE WHEN estado != 'recibido' THEN 1 ELSE 0 END) "
+                                           "FROM reporte_ciudadano").fetchone()
+    reportes = {"recibidos": recibidos, "con_respuesta": con_respuesta or 0}
     return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades, "por_semana": por_semana, "por_tipo": por_tipo,
+            "reportes": reportes,
             "nota": "Registros de prueba con personas inventadas. Grupos de menos de 5 entregas se ocultan."}
 
 

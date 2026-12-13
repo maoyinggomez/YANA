@@ -902,37 +902,62 @@ html.acc-contraste .chat-pagina .glo,html.acc-contraste .chat-pagina .pie .b{bor
 @media(max-width:420px){.chat-pagina .chat-cab .b-texto{padding:6px 10px;font-size:.95rem}}
 /* Capa que se está viendo en el mapa de la portada, visible aunque la leyenda esté cerrada. */
 #leyenda-plegable>summary .capa-actual{flex:1;min-width:0;font-weight:500;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* ---------- Gráficos para la ciudadanía (graficos.html) ---------- */
-.graficos-lista{display:grid;gap:26px}
-.g-caja h2{margin:0}.g-frase{margin:0;font-size:1.0625rem;max-width:62ch}
-.g-ciudades{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.g-ciudad h3{margin:0 0 10px;font-size:1rem}
-.g-barras{display:grid;gap:10px}
-.g-fila{display:grid;gap:4px}
-.g-etq{font-size:.875rem;color:var(--suave)}
-.g-pista{display:flex;align-items:center;gap:8px;min-height:24px}
-.g-barra{display:block;height:18px;border-radius:0 4px 4px 0;flex:0 0 auto;outline-offset:2px;cursor:default}
-.g-valor{font-size:.9375rem;white-space:nowrap;color:var(--tinta)}
-.g-etapa-0{background:#cdbfb2}.g-etapa-1,.g-etapa-2{background:var(--marca)}.g-etapa-3{background:#2c8a5c}
-.g-leyenda{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.875rem}
-.g-leyenda li{display:flex;align-items:center;gap:6px}
-.g-punto{display:inline-block;width:12px;height:12px;border-radius:50%}
-.g-grande{width:22px;height:22px;box-shadow:0 0 0 2px var(--papel)}
-.g-si{background:#2c8a5c}.g-falta{background:#d9a514}.g-no{background:var(--disputa)}.g-cerrado{background:#5d7f86}
-.g-diez{display:grid;grid-template-columns:repeat(5,22px);gap:8px;padding:4px;border-radius:8px;width:max-content;outline-offset:2px}
-.g-ciudad>p{margin:8px 0 0}
-.g-columnas{display:flex;align-items:flex-end;gap:6px;height:220px;padding-top:4px;border-bottom:1px solid var(--linea);overflow-x:auto}
-.g-col{flex:1 0 40px;display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;gap:4px}
-.g-col-valor{font-size:.875rem;font-weight:650}
-.g-col-pista{display:flex;align-items:flex-end;justify-content:center;min-height:0}
-.g-col-barra{display:block;width:70%;max-width:44px;background:var(--marca);border-radius:4px 4px 0 0;outline-offset:2px}
-.g-oculto{background:repeating-linear-gradient(45deg,var(--linea) 0 4px,transparent 4px 8px)}
-.g-col-etq{font-size:.75rem;color:var(--suave);white-space:nowrap;padding-top:4px}
-.g-tabla summary{min-height:40px;font-size:.9375rem}
+/* ---------- Gráficos para la ciudadanía (graficos.html): tarjetas limpias, cifras grandes ---------- */
+.gx{max-width:1180px;margin:0 auto;padding:clamp(18px,4vw,40px) clamp(14px,3vw,24px) 60px;display:grid;gap:20px}
+.gx-cab{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.gx-titulo{display:grid;gap:6px;max-width:640px}
+.gx-titulo h1{margin:0;font-size:clamp(1.9rem,5vw,2.75rem);letter-spacing:-.02em;line-height:1.05}
+.gx-titulo p{margin:0;color:var(--suave);font-size:1.0625rem}
+.gx-sello{justify-self:start;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b5312;background:#fbf1d3;border-radius:999px;padding:4px 10px}
+.gx-reportar{display:flex;align-items:center;gap:12px;text-align:left;border:0;cursor:pointer;background:#b42318;color:#fff;border-radius:16px;padding:12px 18px 12px 12px;
+  box-shadow:0 6px 18px rgba(180,35,24,.28);font:inherit;min-height:56px}
+.gx-reportar:hover{background:#9a1d13}.gx-reportar:focus-visible{outline:3px solid var(--tinta);outline-offset:3px}
+.gx-reportar b{display:block;font-size:1.0625rem}.gx-reportar small{display:block;opacity:.9;font-size:.8125rem}
+.gx-reportar-icono{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#b42318;display:grid;place-items:center;font-weight:800;font-size:1.25rem}
+@media(max-width:600px){.gx-reportar{width:100%}}
+.gx-cuerpo{display:grid;gap:20px}
+.gx-filtro{display:inline-flex;justify-self:start;gap:4px;padding:4px;background:rgba(33,30,26,.06);border-radius:999px;max-width:100%;overflow-x:auto}
+.gx-filtro button{border:0;background:transparent;font:inherit;font-weight:600;font-size:.9375rem;color:var(--suave);padding:8px 16px;border-radius:999px;min-height:40px;cursor:pointer;white-space:nowrap}
+.gx-filtro button[aria-pressed="true"]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.gx-cifras{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.gx-cifra{background:#fff;border-radius:18px;padding:16px 18px;display:grid;gap:6px;align-content:start;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(33,30,26,.06)}
+.gx-cifra-etq{font-size:.8125rem;font-weight:600;color:var(--suave)}
+.gx-cifra>b{font-size:clamp(1.6rem,4vw,2.1rem);line-height:1.1;letter-spacing:-.01em}
+.gx-cifra small{color:var(--suave);font-size:.8125rem}
+.gx-prog{display:block;height:6px;border-radius:999px;background:#efe8de;overflow:hidden}.gx-prog>span{display:block;height:100%;border-radius:999px}
+.gx-rejilla{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.gx-tarjeta{background:#fff;border-radius:20px;padding:20px 22px;display:grid;gap:16px;align-content:start;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(33,30,26,.06)}
+.gx-tarjeta>*{min-width:0}
+.gx-ancha{grid-column:1/-1}
+.gx-tarjeta header h2{margin:0;font-size:1.1875rem;letter-spacing:-.01em}.gx-tarjeta header p{margin:4px 0 0;color:var(--suave)}
+.gx-etapas{display:grid;gap:14px}
+.gx-total{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:10px;border-bottom:1px solid #efe8de}
+.gx-total span{color:var(--suave)}.gx-total b{font-size:1.25rem}
+.gx-etapa{display:grid;gap:6px}
+.gx-etapa-cab{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.gx-etapa-cab span{font-weight:600}
+.gx-etapa small{color:var(--suave);font-size:.8125rem}
+.gx-pista{height:12px;border-radius:999px;background:#efe8de;overflow:hidden;outline-offset:3px}.gx-pista>span{display:block;height:100%;border-radius:999px}
+.gx-anillo-caja{display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+.gx-anillo{width:min(180px,46vw);height:auto;flex:none}.gx-anillo circle[tabindex]{cursor:pointer;outline:none}
+.gx-anillo circle[tabindex]:focus-visible{stroke-width:22}
+.gx-anillo-n{font-size:26px;font-weight:750;fill:var(--tinta)}.gx-anillo-t{font-size:11px;fill:var(--suave)}
+.gx-leyenda{list-style:none;margin:0;padding:0;display:grid;gap:10px;flex:1;min-width:180px}
+.gx-leyenda li{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:8px;font-size:.9375rem}
+.gx-punto{width:12px;height:12px;border-radius:50%}
+.gx-llamado{background:#fff5f3;box-shadow:inset 0 0 0 1px #f4c9c2}.gx-llamado h2{margin:0}.gx-llamado p{margin:0}
+.gx-llamado .b{justify-self:start;background:#b42318;border-color:#b42318}
+.gx-semanas{display:grid;grid-template-columns:auto 1fr;gap:8px;height:240px}
+.gx-guias{display:flex;flex-direction:column;justify-content:space-between;font-size:.75rem;color:var(--suave);padding-bottom:26px;text-align:right}
+.gx-cols{display:flex;gap:6px;align-items:stretch;overflow-x:auto;
+  background:linear-gradient(#efe8de,#efe8de) 0 0/100% 1px no-repeat,linear-gradient(#efe8de,#efe8de) 0 calc((100% - 26px)/2)/100% 1px no-repeat;}
+.gx-col{flex:1 0 36px;display:grid;grid-template-rows:1fr 26px;min-width:36px}
+.gx-col-pista{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--linea)}
+.gx-col-barra{display:block;width:min(60%,40px);background:var(--marca);border-radius:6px 6px 0 0;outline-offset:2px}
+.gx-oculto{background:repeating-linear-gradient(45deg,var(--linea) 0 4px,transparent 4px 8px)}
+.gx-col-etq{font-size:.75rem;color:var(--suave);text-align:center;padding-top:6px;white-space:nowrap}
+.gx-tabla summary{min-height:36px;font-size:.875rem;color:var(--suave)}
+.gx-pie{color:var(--suave);font-size:.875rem;margin:0}
 .g-tip{position:absolute;z-index:50;max-width:260px;padding:8px 10px;border-radius:8px;background:var(--tinta);color:var(--papel);font-size:.875rem;line-height:1.35;pointer-events:none;box-shadow:var(--sombra)}
-.g-caja>*,.graficos-lista>*{min-width:0}
-
-#leyenda-plegable>summary .capa-actual{max-width:42vw}
 /* Cinco pestañas en un celular: «Cuentas transparentes» se acorta a «Cuentas». */
 @media(max-width:600px){.nav-largo{display:none}}
 /* Leyenda del mapa en celular: el contenido se ajusta al ancho en vez de salirse por la derecha. */
@@ -941,3 +966,4 @@ html.acc-contraste .chat-pagina .glo,html.acc-contraste .chat-pagina .pie .b{bor
   .leyenda .capa span,.leyenda .capa small,.leyenda p{white-space:normal;overflow-wrap:anywhere}
   .leyenda{overflow-x:hidden}
 }
+.gx-etapa-cab b{white-space:nowrap}.gx-llamado{align-self:start}
