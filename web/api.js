@@ -486,7 +486,30 @@
     if (lectorActivo()) decir(texto);
   }
 
+  /* WhatsApp sin integración: enlaces que abren el chat con el mensaje ya escrito.
+     «linea» es la línea de atención de YANA; sin número, WhatsApp deja elegir a quién mandarlo. */
+  var LINEA_WHATSAPP = "573197239643";
+  var COMPARTIR = "Si su negocio se afectó por el sismo en Cali, Pereira o Manizales, puede pedir apoyo gratis en YANA. No necesita RUT ni cuenta bancaria: ";
+  function whatsapp(texto, aLinea) {
+    return "https://wa.me/" + (aLinea ? LINEA_WHATSAPP : "") + "?text=" + encodeURIComponent(texto);
+  }
+  function enlacesWhatsapp() {
+    var nodos = document.querySelectorAll("[data-wa]");
+    for (var i = 0; i < nodos.length; i++) {
+      var n = nodos[i], tipo = n.getAttribute("data-wa");
+      n.href = tipo === "linea" ? whatsapp("Hola, escribo desde YANA. Necesito ayuda con el apoyo por el sismo.", true)
+        : whatsapp(COMPARTIR + location.origin + "/registro.html");
+      n.target = "_blank"; n.rel = "noopener";
+    }
+  }
+  pedir("/publico/config", {}).then(function (c) {
+    if (c && c.whatsapp) { LINEA_WHATSAPP = String(c.whatsapp).replace(/\D/g, ""); enlacesWhatsapp(); }
+  }).catch(function () {});
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlacesWhatsapp); else enlacesWhatsapp();
+
   window.TC = {
+    whatsapp: whatsapp,
+    compartirRegistro: function () { return whatsapp(COMPARTIR + location.origin + "/registro.html"); },
     millones: millones,
     aviso: aviso,
     el: el,
@@ -637,6 +660,10 @@
         ir("./chat.html", "Ver cómo va mi apoyo", "Con el código que le dimos al registrarse."),
         ir("./apoyos.html?vista=entregas", "Ver qué apoyos se entregaron", "Sin nombres ni documentos."),
         ir("./tablero.html#reportar", "Reportar algo irregular", "Si alguien le cobró o no le llegó la ayuda.")]),
+      el("h3", {}, "Hablar con una persona"),
+      el("ul", { className: "acc-ir" }, [
+        ir(whatsapp("Hola, escribo desde YANA. Necesito ayuda con el apoyo por el sismo.", true), "Escribir por WhatsApp", "Línea de atención de YANA: +57 " + LINEA_WHATSAPP.slice(2, 5) + " " + LINEA_WHATSAPP.slice(5, 8) + " " + LINEA_WHATSAPP.slice(8)),
+        ir(whatsapp(COMPARTIR + location.origin + "/registro.html"), "Avisarle a otro comerciante", "Le manda el enlace para pedir apoyo por WhatsApp.")]),
       el("h3", {}, "Preguntas frecuentes"),
       el("details", {}, [el("summary", {}, "¿Tengo que pagar algo?"), el("p", {}, "No. El trámite es gratis. Si alguien le pide plata, repórtelo.")]),
       el("details", {}, [el("summary", {}, "¿Quién ve mis datos?"), el("p", {}, "Solo las personas que revisan su solicitud. Al público solo se muestran totales, nunca nombres, documentos ni celulares.")]),

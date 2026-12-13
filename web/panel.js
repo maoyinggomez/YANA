@@ -191,6 +191,8 @@
       el("dl", { className: "datos" }, [["Vende", decir(s.tipo_negocio)], ["Cómo vende", ({ ambulante: "Ambulante", estacionario: "Puesto fijo", tienda: "Tienda o local" })[s.forma_venta] || "Sin dato"],
         ["Viven del negocio", ({ "1": "1 persona", "2_3": "2 o 3", "4_5": "4 o 5", "6_mas": "6 o más" })[s.personas_hogar] || "Sin dato"], ["Perdió", decir(s.perdida)], ["Necesita", decir(s.tipo_apoyo)], ["Lugar", (s.barrio ? s.barrio + ", " : "") + etiquetaCiudad(s.ciudad)]].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
       s.en_censo ? null : el("p", { className: "suave" }, "Nueva en el registro único: no estaba en los archivos de la ciudad. Eso no es motivo de rechazo."),
+      el("p", {}, el("a", { className: "b b-wa", target: "_blank", rel: "noopener",
+        href: window.TC.whatsapp("Hola, le escribimos de YANA sobre su solicitud de apoyo por el sismo. Ya está en el registro único. Puede ver en qué va con su código aquí: " + location.origin + "/chat.html . El trámite es gratis: si alguien le pide plata, repórtelo.") }, "Avisarle por WhatsApp")),
       el("div", { className: "paso" }, [
         programas.length > 1 ? campo("programa", "Programa", sel) : null,
         campo("valor", "Valor del apoyo", valor, programa() ? "Quedan " + millones(programa().sin_asignar) + " por asignar en " + etiquetaCiudad(s.ciudad) + "." : "No hay programa en esta ciudad."),

@@ -480,3 +480,12 @@ html.acc-contraste .caja,html.acc-contraste .tar,html.acc-contraste .nota,html.a
 html.acc-contraste .franja,html.acc-contraste .acc-boton{background:#000;color:#fff}
 html.acc-contraste *:focus-visible{outline:3px solid #000!important;outline-offset:2px}
 html.acc-contraste .barra nav a[aria-current]{color:#fff!important;background:#000!important}
+
+/* WhatsApp: canal que el comerciante ya usa. Verde oscuro para que el texto blanco se lea (AA). */
+.b-wa,.b-wa:visited{background:#0b6b3a;border-color:#0b6b3a;color:#fff;display:inline-flex;align-items:center;gap:8px}
+.b-wa:hover{background:#08552e;border-color:#08552e;color:#fff}
+.wa-icono{width:20px;height:20px;flex:none}
+.wa-caja{margin:14px 0;padding:12px 14px;border:1px solid var(--linea,#ddd);border-radius:var(--r,14px);background:#f3faf5}
+.wa-caja p{margin:0 0 8px}
+.programa-origen{margin-top:10px;font-size:.875rem}
+.programa-origen dd{margin:2px 0 0}

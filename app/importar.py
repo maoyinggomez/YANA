@@ -407,9 +407,9 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
         for ciudad in base.CIUDADES:
             programa = con.execute(
                 "INSERT INTO programa (ciudad, nombre, reglas, fecha_limite, para_informales, destinado, "
-                "reserva, sin_asignar) VALUES (?, ?, 'Datos ficticios', ?, "
-                "?, ?, ?, ?)", (ciudad, PROGRAMA[ciudad], limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
-                                DESTINADO[ciudad] // 10, DESTINADO[ciudad] * 9 // 10)).lastrowid
+                "reserva, sin_asignar, quien_da, como_llega) VALUES (?, ?, 'Datos ficticios', ?, "
+                "?, ?, ?, ?, ?, ?)", (ciudad, PROGRAMA[ciudad], limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
+                                DESTINADO[ciudad] // 10, DESTINADO[ciudad] * 9 // 10) + base.PROGRAMA_ORIGEN[ciudad]).lastrowid
             grupos = [g for g, n in enumerate(TAMANOS[ciudad]) for _ in range(n)]
             for i, grupo in enumerate(grupos):
                 numero += 1

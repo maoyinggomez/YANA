@@ -156,10 +156,10 @@ def test_config_publica_entrega_solo_la_clave_del_mapa(cliente, monkeypatch):
     monkeypatch.setenv("GOOGLE_MAPS_KEY", "clave-mapa")
     monkeypatch.setenv("CROMA_API_KEY", "secreta-croma")
     r = cliente.get("/api/publico/config")
-    assert r.json() == {"google_maps_key": "clave-mapa"}
+    assert r.json() == {"google_maps_key": "clave-mapa", "whatsapp": "573197239643"}
     assert "secreta-croma" not in r.text
     monkeypatch.setenv("GOOGLE_MAPS_KEY", "")
-    assert cliente.get("/api/publico/config").json() == {"google_maps_key": None}
+    assert cliente.get("/api/publico/config").json()["google_maps_key"] is None
 
 
 def test_directorio_de_apoyos_sin_datos_personales(cliente, con):
@@ -171,7 +171,7 @@ def test_directorio_de_apoyos_sin_datos_personales(cliente, con):
     for prohibido in ("FIC-", "nombre", "documento", "barrio", "telefono"):
         assert prohibido not in texto
     a = r["apoyos"][0]
-    assert set(a) == {"numero", "ciudad", "estado", "estado_texto", "que", "valor", "fecha", "lugar", "prueba", "prueba_texto", "tipo", "fuente"}
+    assert set(a) == {"numero", "ciudad", "estado", "estado_texto", "que", "valor", "fecha", "lugar", "prueba", "prueba_texto", "tipo", "fuente", "quien_da", "como_llega"}
     cali = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "estado": "en_disputa"}).json()
     assert cali["apoyos"] and all(x["ciudad"] == "cali" and x["estado"] == "en_disputa" for x in cali["apoyos"])
     uno = cliente.get("/api/publico/apoyos", params={"q": "#%d" % a["numero"]}).json()
@@ -333,3 +333,17 @@ def test_descargas_csv_publica_y_registro_unico_sin_datos_personales(cliente, co
     for texto in (pub.text, reg.text):
         assert "FIC-" not in texto and "Alma" not in texto and "Luz" not in texto
     assert con.execute("SELECT 1 FROM bitacora WHERE accion = 'registro_unico_descargado'").fetchone()
+
+
+def test_cada_programa_dice_quien_da_y_como_llega(cliente, con):
+    """Quién pone la plata y cómo le llega a la persona, sin exigir cuenta bancaria."""
+    from app import importar
+    importar.cargar_ejemplos(con)
+    d = cliente.get("/api/publico/demostracion").json()
+    for c in d["ciudades"]:
+        assert c["programas"] and all(p["quien_da_texto"] != "Sin dato" and p["como_llega_texto"] != "Sin dato" for p in c["programas"])
+    cali = next(c for c in d["ciudades"] if c["ciudad"] == "cali")
+    assert "no necesita cuenta bancaria" in cali["programas"][0]["como_llega_texto"]
+    a = cliente.get("/api/publico/apoyos").json()["apoyos"][0]
+    assert a["quien_da"] == "Alcaldía" and a["como_llega"] != "Sin dato"
+    assert "quien_da" in cliente.get("/api/publico/apoyos.csv").text.splitlines()[0]

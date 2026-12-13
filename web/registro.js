@@ -205,6 +205,14 @@
         el("a", { className: "b", href: "https://wa.me/?text=" + encodeURIComponent("Mi código de YANA para consultar mi apoyo: " + codigo + " — " + location.origin + "/chat.html"), target: "_blank", rel: "noopener" }, "Guardarlo en mi WhatsApp"),
         el("a", { className: "b b-si", href: "./chat.html#" + codigo }, "Ver cómo va mi apoyo")]),
       el("p", { className: "suave chico" }, "En WhatsApp, envíeselo a usted mismo o a alguien de confianza. No lo publique: con él se ve su trámite.")]));
+    /* Apropiación de TIC (MinTIC): una invitación, no un requisito. */
+    const aprender = (tema) => el("a", { className: "b", href: window.TC.whatsapp("Hola, me registré en YANA y quiero aprender " + tema + ".", true), target: "_blank", rel: "noopener" }, "Quiero aprender " + tema);
+    raiz.appendChild(el("section", { className: "tar", "aria-labelledby": "aprender-t" }, [
+      el("h2", { id: "aprender-t" }, "¿Quiere aprender a usar el celular para su negocio?"),
+      el("p", {}, "Es gratis y no cambia nada de su apoyo. Programas de formación digital del Ministerio TIC, en clases cortas y por voz."),
+      el("div", { className: "fila botones" }, [aprender("a vender por WhatsApp"), aprender("a cobrar con el celular"), aprender("a llevar las cuentas en el celular")]),
+      el("p", { className: "suave chico" }, "Le escribimos por WhatsApp para contarle horarios y lugares.")]));
+    raiz.appendChild(el("p", {}, [el("a", { className: "b b-wa", href: window.TC.compartirRegistro(), target: "_blank", rel: "noopener" }, "Avisarle a otro comerciante por WhatsApp")]));
     h.focus();
     const V = window.TC.voz;
     if (V && V.activo()) V.decir("Solicitud recibida. Ya quedó en el registro único. Su código de consulta es: " + codigo.replace(/-/g, " ").split("").join(" ") + ". Guárdelo.", true);
