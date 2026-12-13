@@ -49,10 +49,30 @@ def descargar_croma(clave: str) -> List[Dict[str, Any]]:
     return list(salida.values())
 
 
+def _numero(id_contrato: Any) -> str:
+    return str(id_contrato or "").split(":")[-1]  # Croma antepone "secop_ii:"
+
+
+def conservar(filas: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Suma a la descarga los contratos de la copia marcados para conservar."""
+    try:
+        previas = json.loads(COPIA.read_text(encoding="utf-8")).get("contratos", [])
+    except (OSError, ValueError):
+        return filas
+    fijas = {_numero(f.get("id_contrato")): f for f in previas if f.get("conservar")}
+    salida = []
+    for fila in filas:
+        if fijas.pop(_numero(fila.get("id_contrato")), None):
+            fila = dict(fila, conservar=True)
+        salida.append(fila)
+    return salida + list(fijas.values())
+
+
 def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None) -> int:
     if not filas:
         return 0  # una respuesta vacía no borra la copia anterior
     fecha = fecha_consulta or ahora()
+    filas = conservar(filas)
     permitidas = []
     for fila in filas:
         valor = fila.get("valor_del_contrato")
@@ -61,12 +81,12 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
                 valor = int(float(valor))
             except (TypeError, ValueError):
                 valor = None
-        permitidas.append((str(fila.get("id_contrato") or ""), fila.get("nombre_entidad"), fila.get("ciudad"), fila.get("fecha_de_firma"), valor, fila.get("estado_contrato"), fila.get("objeto_del_contrato"), fuente, fecha))
+        permitidas.append((str(fila.get("id_contrato") or ""), fila.get("nombre_entidad"), fila.get("ciudad"), fila.get("fecha_de_firma"), valor, fila.get("estado_contrato"), fila.get("objeto_del_contrato"), fila.get("fuente") or fuente, fecha))
     with transaccion(con):
         con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
         con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
     COPIA.parent.mkdir(exist_ok=True)
-    COPIA.write_text(json.dumps({"fuente": fuente, "actualizado_al": fecha, "contratos": [{k: f.get(k) for k in COLUMNAS} for f in filas]}, ensure_ascii=False, indent=2), encoding="utf-8")
+    COPIA.write_text(json.dumps({"fuente": fuente, "actualizado_al": fecha, "contratos": [{k: f.get(k) for k in COLUMNAS + ("fuente", "conservar") if k in COLUMNAS or k in f} for f in filas]}, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(permitidas)
 
 

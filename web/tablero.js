@@ -232,13 +232,15 @@
     if (!todos.length) { vista.appendChild(el("p", { className: "vacio" }, "Aún no hay una copia de los contratos.")); return; }
     const monto = (c) => (c.valor_del_contrato == null ? null : Number(c.valor_del_contrato));
     const total = reales.resumen.reduce((a, r) => a + r.valor, 0), max = Math.max(...reales.resumen.map((r) => r.valor));
+    const otras = todos.filter((c) => c.fuente && c.fuente !== reales.fuente).length;
     const informales = todos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
     vista.appendChild(el("header", { className: "titular" }, [
       el("span", { className: "et et-bien sello" }, reales.origen === "croma" ? "Datos reales vía API de Croma" : "Contratos reales de SECOP II (datos.gov.co)"),
       el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
       el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial."),
-      el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · "))]));
-    if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
+      el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · ")),
+      otras ? el("p", { className: "suave" }, otras === 1 ? "Uno de estos contratos viene de datos.gov.co." : otras + " de estos contratos vienen de datos.gov.co.") : null]));
+    if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato + (informales[0].fuente ? " · Fuente: " + informales[0].fuente : ""))]));
     if (dane) pintarExplicacion();
     if (dane) pintarDane();
     vista.appendChild(mapa("Mapa de contratos", "Datos reales (" + reales.fuente + "). Color: valor contratado.", reales.resumen.map((r) => ({ ciudad: r.ciudad, fuerza: max ? r.valor / max : 0,
