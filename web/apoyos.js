@@ -6,7 +6,8 @@
   const ESTADOS = [["", "Todos"], ["confirmados", "Confirmó que le llegó"], ["pendientes", "Falta que confirme"], ["en_disputa", "Versiones no coinciden"], ["resueltos", "Revisado por un tercero"]];
   const POR_PAGINA = 24;
   const url = new URLSearchParams(location.search);
-  const f = { ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
+  const f = { vista: url.get("vista") === "contratos" ? "contratos" : "", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
+  let contratos = null;
   let desde = 0, total = 0, pedido = 0;
   const lista = document.getElementById("lista"), cuenta = document.getElementById("cuenta"), mas = document.getElementById("mas");
   const q = document.getElementById("q"), ciudad = document.getElementById("ciudad");
@@ -32,8 +33,61 @@
       ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])])))]);
   }
 
+  /* Contratos reales de SECOP: se filtran en el navegador (son 372). */
+  const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
+  const esInformal = (c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato));
+  function tarjetaContrato(c) {
+    return el("article", { className: "tarjeta-apoyo estado-contrato" }, [
+      el("div", { className: "fila tarjeta-cab" }, [el("span", { className: "sello-estado" }, c.estado_contrato || "Sin estado"), el("span", { className: "suave chico" }, c.id_contrato)]),
+      el("p", { className: "tarjeta-valor num" }, formatoPesos(Number(c.valor_del_contrato || 0))),
+      el("dl", { className: "tarjeta-datos" }, [
+        ["Entidad", c.nombre_entidad], ["Objeto", c.objeto_del_contrato], ["Ciudad", c.ciudad], ["Firma", c.fecha_de_firma ? new Date(c.fecha_de_firma).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"]
+      ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1] || "—")])))]);
+  }
+  async function cargarContratos(nuevo) {
+    if (!contratos) {
+      limpiar(lista); lista.appendChild(el("p", { className: "vacio" }, "Cargando…"));
+      try { contratos = (await API.obtenerContratosReales()).contratos; } catch (e) {
+        limpiar(lista); lista.appendChild(el("div", { className: "vacio" }, [el("p", {}, e.mensaje), el("button", { type: "button", className: "b", onclick: () => cargar(true) }, "Intentar de nuevo")])); return;
+      }
+    }
+    const qq = plano(f.q);
+    const base = contratos.filter((c) => (!f.ciudad || plano(c.ciudad) === f.ciudad) && (!qq || plano(c.id_contrato + " " + c.nombre_entidad + " " + c.objeto_del_contrato).includes(qq)));
+    const caja = document.getElementById("filtros"); limpiar(caja);
+    [["", "Todos (" + base.length + ")"], ["informales", "Mencionan vendedores informales (" + base.filter(esInformal).length + ")"]].forEach((e) => {
+      const b = el("button", { type: "button", className: "ficha", "aria-pressed": String(f.estado === e[0]) }, e[1]);
+      b.addEventListener("click", () => { f.estado = e[0]; cargar(true); }); caja.appendChild(b);
+    });
+    const res = f.estado === "informales" ? base.filter(esInformal) : base;
+    if (nuevo) { desde = 0; limpiar(lista); }
+    res.slice(desde, desde + POR_PAGINA).forEach((c) => lista.appendChild(tarjetaContrato(c)));
+    desde = Math.min(res.length, desde + POR_PAGINA); total = res.length;
+    if (!total) lista.appendChild(el("p", { className: "vacio" }, "No hay contratos con esos filtros."));
+    const suma = res.reduce((a, c) => a + Number(c.valor_del_contrato || 0), 0);
+    cuenta.textContent = total ? "Mostrando 1–" + desde + " de " + total + (total === 1 ? " contrato" : " contratos") + (f.ciudad ? " en " + etiquetaCiudad(f.ciudad) : "") + " · $" + Math.round(suma / 1e6).toLocaleString("es-CO") + " millones" : "";
+    mas.classList.toggle("oculto", desde >= total);
+  }
+
+  function vistas() {
+    const c = f.vista === "contratos";
+    document.querySelectorAll("#vistas .vista").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.vista === "contratos") === c)));
+    document.querySelector("h1").textContent = c ? "Contratos del sismo" : "Apoyos entregados";
+    document.querySelector(".dir-cab .suave").textContent = c ? "Contratos reales firmados por las entidades tras el sismo. Fuente: SECOP I y II, vía Croma. Cifra parcial." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
+    q.placeholder = c ? "Buscar por entidad, objeto o número…" : "Buscar por número (#90) o lugar…";
+    document.querySelector('label[for="q"]').textContent = c ? "Buscar por entidad, objeto o número de contrato" : "Buscar por número de entrega o lugar";
+    document.getElementById("filtros").setAttribute("aria-label", c ? "Tipo de contrato" : "Estado del apoyo");
+    document.getElementById("nota-dir").firstChild.textContent = c ? "Datos reales de SECOP. Ningún contrato dice cuánta ayuda llegó a cada persona: eso es lo que YANA agrega. " : "Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». ";
+  }
+  document.querySelectorAll("#vistas .vista").forEach((b) => b.addEventListener("click", () => {
+    const v = b.dataset.vista === "contratos" ? "contratos" : "";
+    if (v === f.vista) return;
+    f.vista = v; f.estado = ""; f.q = ""; q.value = ""; vistas(); cargar(true);
+  }));
+
   async function cargar(nuevo) {
-    if (nuevo) { desde = 0; history.replaceState(null, "", "?" + new URLSearchParams(Object.entries(f).filter((x) => x[1])).toString()); }
+    if (nuevo) history.replaceState(null, "", "?" + new URLSearchParams(Object.entries(f).filter((x) => x[1])).toString());
+    if (f.vista === "contratos") { pedido++; return cargarContratos(nuevo); }
+    if (nuevo) { desde = 0; }
     const yo = ++pedido;
     if (nuevo) { limpiar(lista); lista.appendChild(el("p", { className: "vacio" }, "Cargando…")); }
     let r;
@@ -58,5 +112,6 @@
   document.getElementById("buscar").addEventListener("submit", (e) => { e.preventDefault(); f.q = q.value.trim(); cargar(true); });
   ciudad.addEventListener("change", () => { f.ciudad = ciudad.value; cargar(true); });
   mas.addEventListener("click", () => cargar(false));
+  vistas();
   cargar(true);
 })();

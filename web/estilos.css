@@ -419,3 +419,16 @@ dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba
   .mapa-lienzo{position:relative;inset:auto;height:56vh;min-height:340px}
   .leyenda{position:static;width:auto;margin:0;border-width:0 0 2px;box-shadow:none}
 }
+/* Capas del mapa como opciones: una a la vez */
+.capa-radio{align-items:flex-start}
+.capa-radio span{display:flex;flex-direction:column;line-height:1.25}
+.capa-radio small{color:var(--suave,#4a5560);font-size:.82rem}
+.capa.capa-radio{grid-template-columns:22px 1fr}
+/* Directorio: elegir entre entregas (demostración) y contratos reales */
+.vistas{display:flex;gap:0;margin:4px 0 14px;border:2px solid var(--tinta);width:max-content;max-width:100%}
+.vista{font:inherit;font-weight:700;background:transparent;color:var(--tinta);border:0;padding:10px 16px;min-height:44px;cursor:pointer;text-align:left;display:flex;flex-direction:column}
+.vista small{font-weight:400;font-size:.8rem}
+.vista+.vista{border-left:2px solid var(--tinta)}
+.vista[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.estado-contrato .tarjeta-datos dd{overflow-wrap:anywhere}
+@media(max-width:600px){.vistas{width:100%}.vista{flex:1}}

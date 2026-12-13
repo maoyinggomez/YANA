@@ -1,20 +1,17 @@
-/* YANA: portada con mapa de apoyos, capas por estado y cifras. */
+/* YANA: portada. El mapa muestra datos reales (SECOP y DANE vía Croma); las entregas ficticias son una capa aparte. */
 (function () {
   "use strict";
-  const { el, limpiar, etiquetaCiudad, millones } = window.TC;
+  const { el, limpiar, etiquetaCiudad, formatoPesos } = window.TC;
   const API = window.API;
   const CENTROS = { cali: [3.4516, -76.532], pereira: [4.8133, -75.6961], manizales: [5.0703, -75.5138] };
-  /* grupo, nombre, color, desplazamiento alrededor de la ciudad (lat, lng) */
-  const GRUPOS = [
-    ["confirmados", "Confirmó que le llegó", "#2f6a4c", [0.055, -0.06]],
-    ["pendientes", "Falta que confirme", "#7a5600", [0.055, 0.06]],
-    ["en_disputa", "Versiones no coinciden", "#b5432d", [-0.055, 0.06]],
-    ["resueltos", "Revisado por un tercero", "#3d4c57", [-0.055, -0.06]]
-  ];
-  /* Pereira y Manizales están cerca: sus grupos se corren un poco para no taparse. */
-  const SEPARAR = { manizales: [0.05, 0.13], pereira: [-0.04, -0.13], cali: [0, 0] };
-  const cifra = (v) => (typeof v === "number" ? v.toLocaleString("es-CO") : v || "—");
+  const CIUDADES = ["manizales", "pereira", "cali"];
+  const pct = (v) => v.toLocaleString("es-CO", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+  const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const trimestre = (p) => { const m = Number(p.slice(5, 7)); return MESES[(m + 9) % 12] + "–" + MESES[m - 1] + " " + p.slice(0, 4); };
+  const enMillones = (v) => "$" + Math.round(v / 1e6).toLocaleString("es-CO") + " millones";
+  const plano = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const ficha = document.getElementById("ficha");
+  let control = null, datos = {};
 
   function mostrarFicha(p) {
     limpiar(ficha);
@@ -22,56 +19,91 @@
     ficha.appendChild(el("button", { type: "button", className: "b b-texto chico", onclick: () => ficha.classList.add("oculto") }, "Cerrar"));
     ficha.classList.remove("oculto");
   }
+  const base = (c) => ({ ciudad: c, lat: CENTROS[c][0], lng: CENTROS[c][1] });
 
-  function puntos(d) {
-    const lista = [];
-    d.ciudades.forEach((c) => {
-      const centro = CENTROS[c.ciudad];
-      if (!centro) return;
-      GRUPOS.forEach((g) => {
-        const n = c.semaforo[g[0]];
-        if (n === 0) return;
-        lista.push({ grupo: g[0], ciudad: c.ciudad, nombreCiudad: etiquetaCiudad(c.ciudad), cLat: centro[0], cLng: centro[1],
-          lat: centro[0] + g[3][0] + SEPARAR[c.ciudad][0], lng: centro[1] + g[3][1] + SEPARAR[c.ciudad][1], n, color: g[2],
-          titulo: etiquetaCiudad(c.ciudad) + " · " + g[1], texto: cifra(n) + (n === 1 ? " apoyo" : " apoyos"),
-          enlace: "./apoyos.html?ciudad=" + c.ciudad + "&estado=" + g[0] });
+  /* Capas: las tres primeras son datos reales. */
+  const CAPAS = [
+    { id: "contratos", nombre: "Contratos del sismo", fuente: "SECOP I y II, vía Croma", real: true, puntos: () => {
+      const r = datos.contratos; if (!r) return [];
+      const max = Math.max.apply(null, r.resumen.map((x) => x.valor));
+      return r.resumen.filter((x) => CENTROS[x.ciudad]).map((x) => {
+        const inf = r.contratos.filter((c) => plano(c.ciudad) === x.ciudad && /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
+        return Object.assign(base(x.ciudad), { rotulo: String(x.contratos), tam: x.valor / max, color: "#b5432d",
+          titulo: etiquetaCiudad(x.ciudad) + ": " + x.contratos + " contratos por el sismo",
+          lineas: ["Valor total: " + enMillones(x.valor) + ".", inf.length ? inf.length + " menciona a vendedores informales: " + formatoPesos(Number(inf[0].valor_del_contrato || 0)) + " en SECOP." : "Ninguno menciona a vendedores informales.", "Fuente: SECOP, vía Croma. Cifra parcial."],
+          enlace: "./apoyos.html?vista=contratos&ciudad=" + x.ciudad, textoEnlace: "Ver los contratos" });
       });
-    });
-    return lista;
-  }
+    } },
+    { id: "informal", nombre: "Trabajo informal", fuente: "DANE, censo 2018", real: true, puntos: () => {
+      const d = datos.dane; if (!d) return [];
+      return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => Object.assign(base(x.ciudad), {
+        rotulo: Math.round(x.trabajo_informal.valor) + "%", tam: (x.trabajo_informal.valor - 60) / 20, color: "#7a5600",
+        titulo: etiquetaCiudad(x.ciudad) + ": " + pct(x.trabajo_informal.valor) + " en hogares con trabajo informal",
+        lineas: ["Personas en hogares con trabajo informal.", x.trabajo_informal.fuente + "."], enlace: "./tablero.html#reales", textoEnlace: "Ver las cifras del DANE" }));
+    } },
+    { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE, GEIH", real: true, puntos: () => {
+      const d = datos.dane; if (!d) return [];
+      return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
+        const a = x.desempleo.antes, u = x.desempleo.ultimo, sube = u.valor > a.valor;
+        return Object.assign(base(x.ciudad), { rotulo: (sube ? "↑" : "↓") + u.valor.toLocaleString("es-CO") + "%", tam: (u.valor - 6) / 5, color: sube ? "#9a3824" : "#2f6a4c",
+          titulo: x.desempleo.territorio + ": desempleo " + (sube ? "subió" : "bajó") + " de " + pct(a.valor) + " a " + pct(u.valor),
+          lineas: ["Antes: " + trimestre(a.periodo) + ". Después: " + trimestre(u.periodo) + ".", x.desempleo.fuente + ".", "El desempleo cambia por muchas causas, no solo por el sismo."],
+          enlace: "./tablero.html#reales", textoEnlace: "Ver la serie completa" });
+      });
+    } },
+    { id: "entregas", nombre: "Entregas de la demostración", fuente: "ficticias", real: false, puntos: () => {
+      const d = datos.demo; if (!d) return [];
+      return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
+        const s = x.semaforo, n = (k) => (typeof s[k] === "number" ? s[k] : "menos de 5");
+        return Object.assign(base(x.ciudad), { rotulo: s.reportados === null ? "—" : String(s.reportados), tam: (s.reportados || 0) / 35, color: "#3d4c57",
+          titulo: etiquetaCiudad(x.ciudad) + ": entregas de la demostración (ficticias)",
+          lineas: ["Confirmó que le llegó: " + n("confirmados") + ".", "Falta que confirme: " + n("pendientes") + ".", "Versiones no coinciden: " + n("en_disputa") + ".", "Revisado por un tercero: " + n("resueltos") + "."],
+          enlace: "./apoyos.html?vista=entregas&ciudad=" + x.ciudad, textoEnlace: "Ver las entregas" });
+      });
+    } }
+  ];
+  let capa = CAPAS[0];
 
-  function capas(control, d) {
+  function leyenda() {
     const caja = document.getElementById("capas");
     limpiar(caja);
-    GRUPOS.forEach((g) => {
-      const total = d.ciudades.reduce((a, c) => a + (typeof c.semaforo[g[0]] === "number" ? c.semaforo[g[0]] : 0), 0);
-      const casilla = el("input", { type: "checkbox", checked: true, id: "capa-" + g[0] });
-      casilla.addEventListener("change", () => control.mostrar(g[0], casilla.checked));
-      caja.appendChild(el("label", { className: "capa", htmlFor: "capa-" + g[0] }, [casilla,
-        el("i", { className: "punto", style: "background:" + g[2], "aria-hidden": "true" }), el("span", {}, g[1]), el("b", { className: "num" }, cifra(total))]));
+    caja.appendChild(el("p", { className: "cejilla" }, "Datos reales"));
+    CAPAS.forEach((c, i) => {
+      if (!c.real && CAPAS[i - 1].real) caja.appendChild(el("p", { className: "cejilla", style: "margin-top:6px" }, "Demostración"));
+      const r = el("input", { type: "radio", name: "capa", id: "capa-" + c.id, checked: c === capa });
+      r.addEventListener("change", () => { capa = c; ficha.classList.add("oculto"); control.poner(c.puntos()); nota(); });
+      caja.appendChild(el("label", { className: "capa capa-radio", htmlFor: "capa-" + c.id }, [r, el("span", {}, [c.nombre, el("small", {}, c.fuente)])]));
     });
   }
+  function nota() {
+    document.getElementById("fuente-mapa").textContent = (capa.real ? "Datos reales: " : "Datos ficticios: ") + capa.fuente + ". " + (control ? control.fuente : "") + ". Solo marca ciudades, no personas ni barrios.";
+  }
 
-  function cifras(d) {
+  function cifras() {
     const caja = document.getElementById("cifras");
-    const m = d.metricas && d.metricas.apoyos;
-    const destinado = d.ciudades.reduce((a, c) => a + c.dinero.destinado, 0);
     limpiar(caja);
-    [[m ? cifra(m.reportados) : "—", "apoyos entregados"], [m ? cifra(m.confirmados_por_quien_recibe) : "—", "confirmados por quien recibió"], [millones(destinado), "destinados en 3 ciudades"]]
+    const r = datos.contratos, d = datos.dane;
+    if (!r) return;
+    const total = r.resumen.reduce((a, x) => a + x.valor, 0);
+    const inf = r.contratos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
+    [[String(r.contratos.length), "contratos por el sismo (SECOP)"], [enMillones(total), "en esos contratos"],
+     [inf.length ? formatoPesos(Number(inf[0].valor_del_contrato || 0)) : "—", "en SECOP para el contrato de vendedores informales"]]
       .forEach((x) => caja.appendChild(el("div", { className: "cifra" }, [el("b", { className: "num" }, x[0]), el("span", {}, x[1])])));
+    if (d) {
+      const prom = d.ciudades.reduce((a, x) => a + x.trabajo_informal.valor, 0) / d.ciudades.length;
+      document.getElementById("problema").textContent = "En estas ciudades, " + Math.round(prom / 10) + " de cada 10 personas están en hogares con trabajo informal (DANE). Con los datos públicos no se puede saber cuánta ayuda les llegó. YANA deja una prueba de cada entrega.";
+    }
   }
 
   async function iniciar() {
-    let d;
-    try { d = await API.obtenerDemostracion(); } catch (e) {
-      limpiar(document.getElementById("mapa"));
-      document.getElementById("mapa").appendChild(el("p", { className: "vacio" }, "No se pudo cargar el mapa. " + (e.mensaje || "")));
-      return;
-    }
-    cifras(d);
-    const control = await window.YanaMapa.pintar(document.getElementById("mapa"), puntos(d), { c: { lat: 4.3, lng: -75.95 }, z: 8 }, mostrarFicha);
-    capas(control, d);
-    document.getElementById("fuente-mapa").textContent = "Entregas de la demostración (ficticias), por ciudad. " + control.fuente + ". No muestra personas ni barrios.";
+    const [contratos, dane, demo] = await Promise.all([
+      API.obtenerContratosReales().catch(() => null), API.obtenerIndicadores().catch(() => null), API.obtenerDemostracion().catch(() => null)]);
+    datos = { contratos, dane, demo };
+    cifras();
+    if (!contratos) capa = dane ? CAPAS[1] : CAPAS[3];
+    control = await window.YanaMapa.pintar(document.getElementById("mapa"), capa.puntos(), mostrarFicha);
+    control.alCambiarFuente = nota;
+    leyenda(); nota();
   }
 
   /* Atajos de la demostración: Rosa y Carlos, listos en «¿Le llegó?». */
