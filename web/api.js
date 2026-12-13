@@ -1,4 +1,4 @@
-/* TestimonioCo - Cliente unico de API y utilidades seguras (sin innerHTML) */
+/* YANA - Cliente unico de API y utilidades seguras (sin innerHTML) */
 (function () {
   "use strict";
 

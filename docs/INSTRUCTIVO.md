@@ -1,4 +1,4 @@
-# TestimonioCo: instructivo paso a paso con tres IA
+# YANA: instructivo paso a paso con tres IA
 
 **Para qué sirve:** construir la app entre `claude`, `codex` y `agy` sin que se pisen, con un plan que evita los problemas antes de que ocurran.
 
@@ -387,7 +387,7 @@ set -e
 mkdir -p ~/Desktop/testimonioco/docs ~/Desktop/testimonioco/entrada/julian
 cd ~/Desktop/testimonioco
 git init -b main
-git config user.name "Equipo TestimonioCo"
+git config user.name "Equipo YANA"
 git config user.email "equipo@example.invalid"
 cp ~/Desktop/README.md docs/REQUERIMIENTOS.md
 cp ~/Desktop/README-INSTRUCTIVO.md docs/INSTRUCTIVO.md

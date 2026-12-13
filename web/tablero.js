@@ -1,4 +1,4 @@
-/* TestimonioCo: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
+/* YANA: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones } = window.TC;
