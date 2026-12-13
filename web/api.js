@@ -70,6 +70,12 @@
 
   /* Metodos del contrato (Seccion 7 de INSTRUCTIVO.md + Aclaraciones) */
   var api = {
+    /* Cuenta del comerciante */
+    crearCuenta: function (datos) { return pedir("/cuentas", { method: "POST", cuerpoJson: datos }); },
+    entrarCuenta: function (datos) { return pedir("/cuentas/entrar", { method: "POST", cuerpoJson: datos }); },
+    miCuenta: function (token) { return pedir("/cuentas/yo", { headers: headersAuth(token) }); },
+    borrarCuenta: function (token) { return pedir("/cuentas/yo", { method: "DELETE", headers: headersAuth(token) }); },
+
     /* Sesion */
     iniciarSesion: function (usuario, clave) {
       return pedir("/sesion", {

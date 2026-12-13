@@ -212,6 +212,16 @@ CREATE TABLE IF NOT EXISTS bitacora (
   motivo TEXT
 );
 
+CREATE TABLE IF NOT EXISTS cuenta (       -- acceso del comerciante; se borra entera a pedido suyo
+  id INTEGER PRIMARY KEY AUTOINCREMENT,    -- un número borrado no se reutiliza: su sesión no abre otra cuenta
+  telefono_hmac TEXT NOT NULL UNIQUE,
+  nombre_cifrado TEXT NOT NULL,
+  clave_sal TEXT NOT NULL,
+  clave_hash TEXT NOT NULL,
+  rostro_cifrado TEXT NOT NULL,            -- dato sensible: 128 números, nunca la foto
+  creada TEXT NOT NULL
+);
+
 -- Datos reales: no se relaciona con ninguna otra tabla.
 CREATE TABLE IF NOT EXISTS contrato_publico (
   id_contrato TEXT NOT NULL,
