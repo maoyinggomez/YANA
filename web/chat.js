@@ -65,13 +65,13 @@
     cambiar.classList.add("oculto");
     sub.textContent = "Asistente del apoyo";
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
-    bot("¿Qué quiere hacer?");
+    bot("Si es su primera vez, cree su cuenta. Ahí mismo pide el apoyo.");
     const b = guardado.leer(K_BORRADOR);
     const sigue = b && b.datos && Object.keys(b.datos).length > 0;
     acciones(opciones([
       rostro.guardado("comerciante") ? boton("Entrar con la cara o la huella", conRostro, "b-si") : null,
-      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => registro(b), rostro.guardado("comerciante") ? "" : "b-si"),
-      boton("Entrar a mi cuenta", entrarCuenta)
+      boton(sigue ? "Seguir creando mi cuenta" : "Crear mi cuenta", () => registro(b), rostro.guardado("comerciante") ? "" : "b-si"),
+      boton("Ya tengo cuenta", entrarCuenta)
     ].filter(Boolean), true));
   }
 
@@ -85,10 +85,10 @@
   function entrarCuenta() {
     cambiar.classList.remove("oculto");
     sub.textContent = "Entrar · Paso 1 de 2";
-    yo("Entrar a mi cuenta");
+    yo("Ya tengo cuenta");
     bot("¿Con qué celular se registró?");
     acciones(entrada(Object.assign({ listo: (v) => { yo(v); pedirClave(v); } }, CEL)),
-      el("div", { className: "fila" }, [boton("No tengo celular, tengo un código", pedirCodigo, "b-texto"), volver()]));
+      el("div", { className: "fila" }, [boton("No tengo cuenta, crearla", () => registro(guardado.leer(K_BORRADOR)), "b-texto"), boton("No tengo celular, tengo un código", pedirCodigo, "b-texto"), volver()]));
   }
   function pedirClave(tel) {
     bot("Escriba su clave de 4 números.");
@@ -198,7 +198,8 @@
     const b = previo && previo.datos ? previo : { datos: {}, clave: nuevaClaveIdempotencia("reg") };
     limpiar(hilo);
     cambiar.classList.remove("oculto");
-    bot("Vamos a pedir su apoyo. Toma unos dos minutos.");
+    bot("Vamos a crear su cuenta y pedir su apoyo. Toma unos dos minutos.");
+    bot("Son 9 preguntas cortas. Al final crea su clave.");
     const hechos = PASOS.filter((x) => x.k in b.datos);
     hechos.forEach((x) => { bot(x.p); yo(textoDe(x, b.datos[x.k])); });
     preguntar();
@@ -249,7 +250,7 @@
     }
     function asegurar() {
       yo("Todo está bien");
-      sub.textContent = "Proteja su cuenta";
+      sub.textContent = "Último paso: su clave";
       crearClave(async (clave) => {
         try { pedirSms(await API.codigoRegistro(b.datos.telefono), (reto, cod) => enviar(clave, reto, cod)); } catch (e) { fallo(e.mensaje); }
       });

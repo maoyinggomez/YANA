@@ -79,7 +79,8 @@
       try { const s = await rostro.entrar(quien); await entrar(quien, s); } catch (e) { aviso(e.mensaje, true); }
     }, "b-si ancho") : null;
     const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, r[2]), el("p", { className: "suave" }, r[3]), conCara,
-      campo("clave", conCara ? "O use su clave" : "Clave", clave), el("button", { type: "submit", className: "b ancho" + (conCara ? "" : " b-si") }, "Continuar")]);
+      campo("clave", conCara ? "O use su clave" : "Clave", clave), el("button", { type: "submit", className: "b ancho" + (conCara ? "" : " b-si") }, "Continuar"),
+      el("p", { className: "suave chico" }, "Aquí no se crean cuentas: la entidad le da su clave.")]);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       try { const p = await API.iniciarSesion(quien, clave.value); if (quien === rol) segundoPaso(quien, p); } catch (e) { aviso(e.mensaje, true); clave.select(); }
