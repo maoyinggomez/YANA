@@ -227,6 +227,28 @@
 
   /* ---------- datos reales ---------- */
   // Solo para leer mejor: los datos guardados no cambian.
+  /* UNGRD en vivo: se le pide al portal solo el total del sismo, no la base completa. */
+  function pintarUngrd() {
+    const cuerpo = el("div", { "aria-live": "polite" }, el("p", { className: "suave" }, "Consultando a la UNGRD en datos.gov.co…"));
+    vista.appendChild(el("section", { className: "caja" }, [
+      el("span", { className: "et et-bien sello" }, "UNGRD · consulta en vivo"),
+      el("h2", {}, "Ayuda humanitaria que reporta la UNGRD"), cuerpo]));
+    const fecha = (t) => t ? new Date(t + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) : "";
+    API.obtenerAyudaUngrd().then((u) => {
+      limpiar(cuerpo);
+      if (!u.en_vivo) { cuerpo.appendChild(el("p", {}, "No se pudo consultar ahora a la UNGRD. " + (u.motivo || ""))); return; }
+      if (!u.publicado) {
+        cuerpo.appendChild(el("p", {}, ["La UNGRD todavía no publica datos del sismo de 2026: su reporte de emergencias llega hasta el ", el("b", {}, fecha(u.datos_hasta)), "."]));
+        cuerpo.appendChild(el("p", { className: "suave" }, "Cuando lo publique, aquí aparecerán por ciudad las familias atendidas, los kits entregados y el valor de la ayuda, sin hacer nada más. YANA podrá cruzar lo que reporta la UNGRD con lo que confirma quien recibe."));
+      } else {
+        cuerpo.appendChild(el("div", { className: "cajas" }, u.ciudades.map((c) => el("div", { className: "caja" }, [
+          el("h3", {}, c.ciudad), el("p", {}, [el("b", { className: "grande num" }, formatoPesos(c.valor)), el("br"), "en ayuda humanitaria reportada"]),
+          el("p", { className: "chico" }, c.familias.toLocaleString("es-CO") + " familias · " + c.kits_alimento.toLocaleString("es-CO") + " kits de alimento · " + c.kits_aseo.toLocaleString("es-CO") + " kits de aseo")]))));
+      }
+      cuerpo.appendChild(el("p", { className: "suave chico" }, [el("a", { href: u.enlace, target: "_blank", rel: "noopener noreferrer" }, u.fuente), ". Consultado en vivo en " + String(u.segundos).replace(".", ",") + " s, sin descargar la base."]));
+    }).catch((e) => { limpiar(cuerpo); cuerpo.appendChild(el("p", {}, "No se pudo consultar ahora a la UNGRD. " + (e.mensaje || ""))); });
+  }
+
   function firmaContrato(c) {
     const entidad = String(c.nombre_entidad || "").replace(/\s*-\s*oficial\s*$/i, "").toLowerCase()
       .split(/\s+/).map((p, i) => (i && /^(de|del|la|las|los|el|y)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(" ");
@@ -254,6 +276,7 @@
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, firmaContrato(informales[0]))]));
     if (dane) pintarExplicacion();
     if (dane) pintarDane();
+    pintarUngrd();
     vista.appendChild(mapa("Mapa de contratos", "Datos reales (" + reales.fuente + (otras ? "; y datos.gov.co" : "") + "). Color: valor contratado.", reales.resumen.map((r) => ({ ciudad: r.ciudad, fuerza: max ? r.valor / max : 0,
       lineas: [["Contratos", String(r.contratos)], ["Valor", millones(Math.round(r.valor / 1e6) * 1e6)]] }))));
     const lista = el("div", { className: "contratos" });

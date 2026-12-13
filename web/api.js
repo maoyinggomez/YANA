@@ -252,6 +252,14 @@
       return pedir("/publico/indicadores", { method: "GET" });
     },
 
+    contarContratosEnVivo: function () {
+      return pedir("/publico/en-vivo/contratos", { method: "GET" });
+    },
+
+    obtenerAyudaUngrd: function () {
+      return pedir("/publico/en-vivo/ungrd", { method: "GET" });
+    },
+
     obtenerConfigPublica: function () {
       return pedir("/publico/config", { method: "GET" });
     },

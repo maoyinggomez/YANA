@@ -88,3 +88,61 @@ def test_la_copia_publicada_es_la_integrada_y_sin_duplicados():
     assert len(llaves) == len(set(llaves))
     assert copia["informe"]["contratos_unicos"] <= len(llaves)
     assert all(c.get("fuentes") for c in copia["contratos"] if not c.get("conservar"))
+
+
+class _Resp:
+    def __init__(self, datos): self.datos = datos
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def read(self): return json.dumps(self.datos).encode()
+
+
+def test_en_vivo_pide_solo_conteos_y_suma_por_ciudad(monkeypatch, cliente):
+    from app import en_vivo
+    en_vivo._memoria.clear()
+    pedidas = []
+    def abrir(req, timeout):
+        pedidas.append(req.full_url)
+        if d.SECOP_II in req.full_url:
+            return _Resp([{"ciudad": "CALI", "n": "10", "ultima": "2026-12-01T00:00:00"}, {"ciudad": "Santiago de Cali", "n": "2"}, {"ciudad": "Pereira", "n": "5"}])
+        return _Resp([{"municipio_entidad": "Pereira", "n": "3", "ultima": "2026-12-05T00:00:00"}])
+    monkeypatch.setattr(en_vivo, "urlopen", abrir)
+    r = cliente.get("/api/publico/en-vivo/contratos").json()
+    assert r["en_vivo"] and r["total"] == 20
+    assert r["ciudades"][0] == {"ciudad": "Cali", "secop_ii": 12, "secop_i": 0, "ultima_firma": "2026-12-01"}
+    assert all("count%28distinct" in u and "%24group=" in u for u in pedidas)  # el portal cuenta: no se baja la base
+    cliente.get("/api/publico/en-vivo/contratos")
+    assert len(pedidas) == 2  # la segunda vez sale de la memoria
+
+
+def test_en_vivo_dice_cuando_el_portal_no_responde(monkeypatch, cliente):
+    from app import en_vivo
+    en_vivo._memoria.clear()
+    monkeypatch.setattr(en_vivo, "urlopen", lambda req, timeout: (_ for _ in ()).throw(OSError("sin red")))
+    r = cliente.get("/api/publico/en-vivo/ungrd").json()
+    assert r["en_vivo"] is False and "no respondió" in r["motivo"]
+    assert "ungrd" not in en_vivo._memoria  # una falla no se guarda
+
+
+def test_ungrd_sin_datos_del_sismo_lo_dice(monkeypatch, cliente):
+    from app import en_vivo
+    en_vivo._memoria.clear()
+    def abrir(req, timeout):
+        if "min%28fecha%29" in req.full_url:
+            return _Resp([{"desde": "2025-01-01T00:00:00.000", "hasta": "2025-12-31T00:00:00.000"}])
+        return _Resp([])
+    monkeypatch.setattr(en_vivo, "urlopen", abrir)
+    r = cliente.get("/api/publico/en-vivo/ungrd").json()
+    assert r["publicado"] is False and r["datos_hasta"] == "2025-12-31"
+
+
+def test_ungrd_con_datos_suma_por_ciudad(monkeypatch, cliente):
+    from app import en_vivo
+    en_vivo._memoria.clear()
+    def abrir(req, timeout):
+        if "min%28fecha%29" in req.full_url:
+            return _Resp([{"desde": "2026-01-01T00:00:00.000", "hasta": "2026-12-01T00:00:00.000"}])
+        return _Resp([{"municipio": "PEREIRA", "reportes": "2", "familias": "40", "kits_alimento": "100", "kits_aseo": "50", "valor": "2500000.5"}])
+    monkeypatch.setattr(en_vivo, "urlopen", abrir)
+    r = cliente.get("/api/publico/en-vivo/ungrd").json()
+    assert r["publicado"] and r["ciudades"][0]["ciudad"] == "Pereira" and r["ciudades"][0]["valor"] == 2500000

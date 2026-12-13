@@ -440,3 +440,4 @@ dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba
 .embudo{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:4px}
 .embudo b{display:inline-block;min-width:5.5ch;font-size:1.1rem}
 .integracion summary{cursor:pointer;font-weight:650;min-height:32px;display:flex;align-items:center}
+.en-vivo{margin-top:8px}.en-vivo ul{margin:4px 0 0;padding-left:20px}

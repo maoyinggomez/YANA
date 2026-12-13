@@ -87,6 +87,20 @@
       el("li", {}, [el("b", { className: "num" }, n(inf.leidos)), " registros leídos de " + leidas.length + " fuentes de datos.gov.co"]),
       el("li", {}, [el("b", { className: "num" }, "− " + n(repetidos)), " repetidos: el mismo contrato en otra fuente (" + n(inf.repetidos_entre_fuentes) + ") o publicado dos veces (" + n(inf.repetidos_en_la_misma_fuente) + ")"]),
       el("li", {}, [el("b", { className: "num" }, "= " + n(inf.contratos_unicos)), " contratos únicos. " + n(inf.valores_distintos_entre_fuentes) + " tienen un valor distinto según la fuente: se muestran los dos."])]));
+    const vivo = el("div", { className: "en-vivo", "aria-live": "polite" });
+    const boton = el("button", { type: "button", className: "b chico" }, "Comparar en vivo con datos.gov.co");
+    boton.addEventListener("click", async () => {
+      boton.disabled = true; limpiar(vivo); vivo.appendChild(el("p", { className: "suave" }, "Consultando al portal…"));
+      let r;
+      try { r = await API.contarContratosEnVivo(); } catch (e) { r = { en_vivo: false, motivo: e.mensaje }; }
+      limpiar(vivo); boton.disabled = false;
+      if (!r.en_vivo) { vivo.appendChild(el("p", {}, "El portal no respondió ahora. Se sigue mostrando la copia guardada. " + (r.motivo || ""))); return; }
+      const copia = {}; (contratos || []).forEach((c) => { copia[c.ciudad] = (copia[c.ciudad] || 0) + 1; });
+      vivo.appendChild(el("p", {}, ["Hoy datos.gov.co reporta ", el("b", { className: "num" }, n(r.total)), " contratos distintos en SECOP I y II (respondió en " + String(r.segundos).replace(".", ",") + " s, sin descargar la base). YANA tiene " + n(inf.contratos_unicos) + " porque suma los que solo aparecen en SECOP Integrado."]));
+      vivo.appendChild(el("ul", {}, r.ciudades.map((c) => el("li", {}, c.ciudad + ": " + n(c.secop_ii + c.secop_i) + " en el portal, " + n(copia[c.ciudad] || 0) + " en YANA" + (c.ultima_firma ? ". Última firma: " + c.ultima_firma : "") + "."))));
+    });
+    caja.appendChild(el("div", { className: "fila" }, [boton]));
+    caja.appendChild(vivo);
     caja.appendChild(el("details", {}, [el("summary", {}, "Ver las fuentes"), el("ul", {}, leidas.map((k) => el("li", {}, k + ": " + n(inf.leidos_por_fuente[k]) + " registros")))]));
   }
 

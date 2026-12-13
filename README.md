@@ -67,6 +67,7 @@ python -m venv .venv
 | Fuente | Uso |
 |---|---|
 | datos.gov.co (API Socrata): SECOP II `jbjy-vk9h`, SECOP I `f789-7hwg`, SECOP Integrado `rpmr-utcd`, Tienda Virtual `rgxm-mmea` | Contratos posteriores al sismo en un solo registro: cada contrato una vez, con sus fuentes y su enlace oficial. Sin datos de contratistas; los objetos se resumen por tema |
+| datos.gov.co, en vivo (`app/en_vivo.py`) | Sin descargar las bases: el portal cuenta los contratos por ciudad (SECOP I y II) y suma la ayuda humanitaria de la UNGRD (`2343-nuqp`). Responde en 1 o 2 segundos; se guarda 10 minutos y, si el portal no responde, se sigue con la copia |
 | DANE, boletín GEIH ago-oct 2026 | Informalidad laboral actual de las tres áreas metropolitanas |
 | Croma: DANE GEIH y SECOP II | Desempleo por ciudad y detalle de un contrato, guardados en una copia con fecha. Respaldo de contratos |
 
