@@ -17,10 +17,12 @@
     <section class="inicio-mapa" aria-labelledby="mapa-t">
       <h2 id="mapa-t" class="solo-lector">Mapa de apoyos por ciudad</h2>
       <div id="mapa" class="mapa-lienzo"><p class="vacio">Cargando el mapa…</p></div>
-      <aside class="leyenda" aria-labelledby="ley-t">
-        <h3 id="ley-t">Qué muestra el mapa</h3>
-        <div id="capas" class="capas"></div>
-        <p class="suave chico" id="fuente-mapa">Cargando datos reales…</p>
+      <aside class="leyenda" aria-label="Qué muestra el mapa">
+        <details id="leyenda-plegable" open>
+          <summary><h3 id="ley-t">Qué muestra el mapa</h3></summary>
+          <div id="capas" class="capas"></div>
+          <p class="suave chico" id="fuente-mapa">Cargando datos oficiales…</p>
+        </details>
       </aside>
       <div id="ficha" class="ficha-flotante oculto" aria-live="polite"></div>
     </section>

@@ -496,3 +496,14 @@ html.acc-contraste .barra nav a[aria-current]{color:#fff!important;background:#0
 .legal ul{padding-left:22px;margin:0}
 .legal li{margin:6px 0}
 .legal-enlaces{margin:0}
+
+/* Portada: leyenda plegable, cifras con su aclaración y espacio para el botón Ayuda. */
+.leyenda details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.leyenda details>summary::-webkit-details-marker{display:none}
+.leyenda details>summary::after{content:"Ocultar";font-size:.8125rem;font-weight:600;text-decoration:underline}
+.leyenda details:not([open])>summary::after{content:"Ver"}
+.leyenda details[open]>summary{margin-bottom:8px}
+.leyenda details{display:grid;gap:10px}
+.cifra .cifra-nota{display:block;margin-top:4px;font-size:.8125rem;line-height:1.35;color:var(--suave)}
+.cifras-corte{grid-column:1/-1;margin:6px 0 0;padding:6px 0}
+.inicio-lado{padding-bottom:96px}
