@@ -225,14 +225,16 @@
     limpiar(raiz);
     const h = el("h1", { tabindex: "-1" }, "Solicitud de apoyo");
     raiz.appendChild(h);
-    raiz.appendChild(el("section", { className: "tar" }, [
-      el("h2", {}, "Primero, entre a su cuenta"),
-      el("p", {}, "Así solo usted puede ver y seguir su solicitud. Crearla toma un minuto: su celular y una contraseña. El rostro es opcional."),
-      el("div", { className: "fila botones" }, [
+    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo en Cali, Pereira y Manizales."));
+    raiz.appendChild(el("section", { className: "entrada-cuenta", "aria-labelledby": "entrada-t" }, [
+      el("p", { className: "cejilla" }, "Antes de empezar"),
+      el("h2", { id: "entrada-t" }, "Entre con su cuenta"),
+      el("p", { className: "suave" }, "Así solo usted ve y sigue su solicitud. Crearla toma un minuto: celular y contraseña."),
+      el("div", { className: "entrada-acciones" }, [
         el("a", { className: "b b-si", href: "./cuenta.html?volver=registro" }, "Crear mi cuenta"),
         el("a", { className: "b", href: "./cuenta.html?modo=entrar&volver=registro" }, "Ya tengo cuenta")]),
-      el("p", { className: "suave chico" }, ["¿No tiene celular propio o no puede crear la cuenta? ",
-        el("a", { href: window.TC.whatsapp("Hola, quiero pedir el apoyo por el sismo y necesito ayuda para crear la cuenta.", true), target: "_blank", rel: "noopener" }, "Escríbanos por WhatsApp"), " y le ayudamos."])]));
+      el("p", { className: "entrada-ayuda chico" }, ["¿No puede crear la cuenta? ",
+        el("a", { className: "enlace-wa", href: window.TC.whatsapp("Hola, quiero pedir el apoyo por el sismo y necesito ayuda para crear la cuenta.", true), target: "_blank", rel: "noopener" }, "Le ayudamos por WhatsApp")])]));
     h.focus();
     const V = window.TC.voz;
     if (V && V.activo()) V.decir("Para pedir el apoyo, primero entre a su cuenta o créela. Toma un minuto.", true);
