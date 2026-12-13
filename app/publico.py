@@ -1,4 +1,103 @@
-"""Cifras públicas, CSV y reportes anónimos."""
-from fastapi import APIRouter
+"""Rutas públicas con agregados, copia de contratos y reportes anónimos."""
+import csv
+import io
+import sqlite3
+from typing import Any, Dict, List
+
+from fastapi import APIRouter, Depends, Header
+from fastapi.responses import Response
+from pydantic import BaseModel
+from pydantic import validator
+
+from app import seguridad
+from app.base import CIUDADES, ahora, obtener_conexion
+from app.fuentes import leer_copia
 
 router = APIRouter()
+GRUPOS = ("confirmados", "pendientes", "en_disputa", "resueltos")
+
+
+def _privado(numero: int):
+    return numero if numero == 0 or numero >= 5 else "menos de 5"
+
+
+def _datos(con: sqlite3.Connection) -> Dict[str, Any]:
+    ciudades = []
+    for ciudad in CIUDADES:
+        programas = con.execute("SELECT COALESCE(SUM(destinado),0),COALESCE(SUM(retirado),0),COALESCE(SUM(aprobado_sin_retirar),0),COALESCE(SUM(reserva),0),COALESCE(SUM(sin_asignar),0),COALESCE(SUM(para_informales),0) FROM programa WHERE ciudad=?", (ciudad,)).fetchone()
+        conteo = {g: con.execute("SELECT COUNT(*) FROM semaforo_entrega WHERE ciudad=? AND grupo=?", (ciudad, g)).fetchone()[0] for g in GRUPOS}
+        reportados = sum(conteo.values())
+        semaforo = {g: _privado(conteo[g]) for g in GRUPOS}
+        semaforo["reportados"] = None if any(0 < n < 5 for n in conteo.values()) else reportados
+        dinero = {"destinado": int(programas[0]), "retirado": int(programas[1]), "aprobado_sin_retirar": int(programas[2]), "reserva": int(programas[3]), "sin_asignar": int(programas[4])}
+        ciudades.append({"ciudad": ciudad, "dinero": dinero, "para_informales": int(programas[5]), "semaforo": semaforo})
+    return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades}
+
+
+@router.get("/publico/demostracion")
+def demostracion(con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    return _datos(con)
+
+
+@router.get("/publico/demostracion.csv")
+def demostracion_csv(con: sqlite3.Connection = Depends(obtener_conexion)) -> Response:
+    data = _datos(con)
+    salida = io.StringIO()
+    campos = ["ciudad", "destinado", "retirado", "aprobado_sin_retirar", "reserva", "sin_asignar", "para_informales"] + ["semaforo_" + k for k in ("reportados",) + GRUPOS] + ["actualizado_al"]
+    writer = csv.DictWriter(salida, fieldnames=campos)
+    writer.writeheader()
+    for ciudad in data["ciudades"]:
+        row = {"ciudad": ciudad["ciudad"], "actualizado_al": data["actualizado_al"], "para_informales": ciudad["para_informales"]}
+        row.update(ciudad["dinero"])
+        row.update({"semaforo_" + k: v for k, v in ciudad["semaforo"].items()})
+        writer.writerow(row)
+    return Response(salida.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": "attachment; filename=demostracion.csv"})
+
+
+class Reporte(BaseModel):
+    ciudad: str
+    tipo: str
+    descripcion: str
+
+    @validator("tipo", "descripcion")
+    def requerido(cls, valor):
+        if not valor.strip():
+            raise ValueError("Este campo es obligatorio")
+        return valor
+
+
+@router.post("/publico/reportes")
+def crear_reporte(reporte: Reporte, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
+    if reporte.ciudad.lower() not in CIUDADES:
+        raise seguridad.ErrorApp("ciudad_invalida", "Seleccione una ciudad disponible.")
+    codigo = seguridad.nuevo_codigo_consulta("RP")
+    con.execute("INSERT INTO reporte_ciudadano (codigo_hash,ciudad,tipo,descripcion,creado) VALUES (?,?,?,?,?)",
+                (seguridad.huella("reporte", codigo), reporte.ciudad.lower(), reporte.tipo[:80], reporte.descripcion[:2000], ahora()))
+    return {"codigo": codigo}
+
+
+@router.get("/publico/reporte")
+def estado_reporte(x_codigo: str = Header(default=""), con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
+    row = con.execute("SELECT estado FROM reporte_ciudadano WHERE codigo_hash=?", (seguridad.huella("reporte", x_codigo),)).fetchone() if x_codigo else None
+    if row is None:
+        raise seguridad.ErrorApp("reporte_no_encontrado", "No encontramos ese reporte.", 404)
+    return {"estado": row["estado"]}
+
+
+@router.get("/publico/contratos")
+def contratos_publicos(con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    from app import fuentes
+    filas = fuentes.leer_copia(con)
+    metadata = {}
+    if fuentes.COPIA.exists():
+        try:
+            import json
+            metadata = json.loads(fuentes.COPIA.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    fecha = metadata.get("actualizado_al") or con.execute("SELECT MAX(fecha_consulta) FROM contrato_publico").fetchone()[0]
+    resumen = {}
+    for ciudad in CIUDADES:
+        coincidencias = [f for f in filas if str(f.get("ciudad") or "").lower() == ciudad]
+        resumen[ciudad] = {"contratos": len(coincidencias), "valor": sum(int(float(f.get("valor_del_contrato") or 0)) for f in coincidencias)}
+    return {"contratos": filas, "resumen": resumen, "fuente": metadata.get("fuente", fuentes.FUENTE), "actualizado_al": fecha, "cifra_parcial": True}
