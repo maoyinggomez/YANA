@@ -84,12 +84,19 @@ class Registro(BaseModel):
 def por_retirar(con: sqlite3.Connection = Depends(obtener_conexion),
                 _: Dict[str, Any] = Depends(requiere_rol("operador"))) -> List[Dict[str, Any]]:
     actualizar_plazos(con)
-    return [dict(f) for f in con.execute(
-        "SELECT e.id, s.ciudad, p.nombre AS programa, e.valor_aprobado, e.valor_preparado, "
+    filas = con.execute(
+        "SELECT e.id, e.estado, s.ciudad, p.nombre AS programa, e.valor_aprobado, e.valor_preparado, "
         "e.lugar_preparado, e.vence, e.intentos_fallidos >= ? AS codigo_bloqueado "
         "FROM entrega e JOIN solicitud s ON s.id = e.solicitud_id "
         "JOIN programa p ON p.id = s.programa_id WHERE e.estado = 'por_retirar' ORDER BY e.id DESC",
-        (MAX_INTENTOS,))]
+        (MAX_INTENTOS,)).fetchall()
+    salida = []
+    for f in filas:
+        d = dict(f, codigo_bloqueado=bool(f["codigo_bloqueado"]))
+        valor, lugar = d.pop("valor_preparado"), d.pop("lugar_preparado")
+        d["entrega_preparada"] = None if valor is None else {"valor": valor, "lugar": lugar}
+        salida.append(d)
+    return salida
 
 
 @router.post("/operador/entregas/{entrega_id}/preparar")
