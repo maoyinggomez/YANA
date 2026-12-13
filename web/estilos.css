@@ -489,3 +489,10 @@ html.acc-contraste .barra nav a[aria-current]{color:#fff!important;background:#0
 .wa-caja p{margin:0 0 8px}
 .programa-origen{margin-top:10px;font-size:.875rem}
 .programa-origen dd{margin:2px 0 0}
+
+/* Política y términos: texto largo, fácil de leer. */
+.legal{max-width:720px;line-height:1.6}
+.legal h2{margin-top:12px}
+.legal ul{padding-left:22px;margin:0}
+.legal li{margin:6px 0}
+.legal-enlaces{margin:0}

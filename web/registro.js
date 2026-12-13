@@ -93,7 +93,8 @@
     } else if (c.casilla) {
       foco = el("input", { type: "checkbox", id: c.k, checked: v === true, "aria-describedby": describe });
       foco.addEventListener("change", () => { poner(foco.checked); marcar(""); });
-      nodo = el("div", { className: "campo" }, [el("label", { className: "acepto", htmlFor: c.k }, [foco, el("span", {}, c.t)]), error]);
+      nodo = el("div", { className: "campo" }, [el("label", { className: "acepto", htmlFor: c.k }, [foco, el("span", {}, c.t)]),
+        c.k === "autoriza" ? window.TC.enlacesLegales() : null, error]);
     } else if (c.lista) {
       foco = el("select", { id: c.k, "aria-describedby": describe }, c.lista.map((o) => el("option", { value: o[0], selected: v === o[0] }, o[1])));
       foco.addEventListener("change", () => { poner(foco.value); marcar(""); });

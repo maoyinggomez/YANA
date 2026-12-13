@@ -1,8 +1,9 @@
 /* YANA sin señal (RNF-06). Siempre pide primero la versión nueva; la copia guardada solo se usa si no hay conexión.
    Nunca guarda respuestas de /api: ahí van códigos y estados que deben estar al día. */
-const CACHE = "yana-paginas-v4";
+const CACHE = "yana-paginas-v5";
 const PAGINAS = ["/", "/index.html", "/apoyos.html", "/tablero.html", "/chat.html", "/registro.html", "/estilos.css", "/api.js",
-  "/inicio.js", "/mapa.js", "/apoyos.js", "/tablero.js", "/chat.js", "/registro.js"];
+  "/inicio.js", "/mapa.js", "/apoyos.js", "/tablero.js", "/chat.js", "/registro.js",
+  "/cuenta.html", "/cuenta.js", "/privacidad.html", "/terminos.html"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(PAGINAS.map((p) => c.add(p).catch(() => null)))).then(() => self.skipWaiting()));
