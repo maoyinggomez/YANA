@@ -1,4 +1,4 @@
-# TestimonioCo
+# YANA
 
 ## 6. Reglas para las tres IA
 

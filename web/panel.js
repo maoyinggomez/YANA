@@ -1,4 +1,4 @@
-/* TestimonioCo: bandeja de trabajo. Lista a la izquierda, una sola tarea a la derecha. */
+/* YANA: bandeja de trabajo. Lista a la izquierda, una sola tarea a la derecha. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso, millones } = window.TC;

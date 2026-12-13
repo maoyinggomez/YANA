@@ -1,4 +1,4 @@
-/* TestimonioCo: el comerciante conversa. Una pregunta a la vez. */
+/* YANA: el comerciante conversa. Una pregunta a la vez. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso } = window.TC;
