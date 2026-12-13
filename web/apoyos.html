@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apoyos entregados · YANA</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <p class="franja">Este trámite es gratis. Nadie le puede cobrar.</p>
+  <header class="barra"><div><a class="marca" href="./index.html">YANA<small>Apoyos tras el sismo · Cali, Pereira, Manizales</small></a><nav aria-label="Principal"><a href="./index.html">Mapa</a><a href="./apoyos.html" aria-current="page">Apoyos</a><a href="./tablero.html">Cuentas</a><a href="./chat.html">Mi apoyo</a><a href="./panel.html">Funcionarios</a></nav><a class="b b-si cta" href="./registro.html">Pedir apoyo</a></div></header>
+  <main id="contenido" class="directorio">
+    <div class="dir-cab">
+      <div>
+        <h1>Apoyos entregados</h1>
+        <p class="suave">Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.</p>
+      </div>
+      <form id="buscar" class="dir-buscar" role="search" novalidate>
+        <label class="solo-lector" for="q">Buscar por número de entrega o lugar</label>
+        <input id="q" type="search" placeholder="Buscar por número (#90) o lugar…" autocomplete="off">
+        <label class="solo-lector" for="ciudad">Ciudad</label>
+        <select id="ciudad"><option value="">Todas las ciudades</option><option value="pereira">Pereira</option><option value="cali">Cali</option><option value="manizales">Manizales</option></select>
+      </form>
+    </div>
+    <div id="filtros" class="fichas" role="group" aria-label="Estado del apoyo"></div>
+    <p id="cuenta" class="cuenta-res" aria-live="polite"></p>
+    <div id="lista" class="tarjetas"></div>
+    <div class="fila" style="justify-content:center"><button id="mas" type="button" class="b oculto">Ver más apoyos</button></div>
+    <p class="nota chico">Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». <a href="./tablero.html">Ver las cuentas por ciudad →</a></p>
+  </main>
+  <script src="./api.js"></script>
+  <script src="./apoyos.js"></script>
+</body>
+</html>

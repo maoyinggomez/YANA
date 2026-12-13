@@ -18,7 +18,8 @@ GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden se
 2. **Registro único de las tres ciudades:** cruza los archivos de Cali, Pereira y Manizales y avisa de posibles duplicados **antes** de aprobar. Una persona decide, siempre con motivo.
 3. **La entrega deja una prueba:** un código de un solo uso que el comerciante da cuando tiene la ayuda en la mano, o una firma con testigo.
 4. **«¿Le llegó?»:** el comerciante confirma. Si las versiones no coinciden, se abre un caso. Ni la alcaldía ni el comerciante lo cierran solos: si no hay acuerdo, decide un tercero.
-5. **Tablero público** con cifras por ciudad, sin nombres, con descarga en CSV y reporte anónimo de irregularidades.
+5. **Mapa y directorio públicos:** la portada muestra en un mapa los apoyos de cada ciudad por estado, y «Apoyos» lista cada entrega (qué, cuánto, cuándo, dónde y con qué prueba) con buscador y filtros.
+6. **Tablero público** con cifras por ciudad, sin nombres, con descarga en CSV y reporte anónimo de irregularidades.
 
 **Para el gobierno:** el funcionario honesto puede demostrar que entregó. Para la ciudadanía: cuentas que cuadran.
 

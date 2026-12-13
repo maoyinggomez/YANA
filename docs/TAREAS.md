@@ -12,8 +12,8 @@ Para no chocar, **cada uno toca solo sus archivos**.
 
 | Quién | Archivos |
 |---|---|
-| Marcos | `web/estilos.css`, `web/*.html`, `web/tablero.js`, `web/portada.js` |
-| Claude | `app/`, `tests/`, `web/api.js`, `web/registro.js`, `web/chat.js`, `web/panel.js` |
+| Marcos | `web/tablero.js`, `web/tablero.html`, y en `web/estilos.css` **solo al final del archivo** |
+| Claude | `app/`, `tests/`, `web/api.js`, `web/registro.js`, `web/chat.js`, `web/panel.js`, `web/mapa.js`, `web/inicio.js`, `web/apoyos.js`, los demás `.html` |
 
 Si alguien necesita un cambio en un archivo del otro, lo pide por el chat del equipo.
 
@@ -21,7 +21,10 @@ Si alguien necesita un cambio en un archivo del otro, lo pide por el chat del eq
 
 ## Marcos: pantallas estandarizadas
 
-### M1. Una sola cabecera y un solo pie en todas las páginas
+### M1. ✅ Hecho por Claude: cabecera estándar en todas las páginas
+Menú «Mapa · Apoyos · Cuentas · Mi apoyo · Funcionarios», botón «Pedir apoyo» y enlace «Saltar al contenido». Falta el pie común (Marcos).
+
+### M1 (antes). Una sola cabecera y un solo pie en todas las páginas
 - Hoy el chat no tiene el menú «Comerciante · Funcionarios · Cuentas» y las demás páginas sí.
 - Cabecera idéntica en `index`, `registro`, `chat`, `panel` y `tablero`: franja, logo YANA, menú y la página actual marcada.
 - Pie idéntico en todas: «Demostración. Las personas y entregas son ficticias. Los contratos y las cifras del DANE son reales.»
@@ -49,7 +52,10 @@ Si alguien necesita un cambio en un archivo del otro, lo pide por el chat del eq
 - Hoy «Cerrar sesión» cae en otra línea según el largo del correo.
 - Debe quedar en una fila: rol en negrita y correo debajo a la izquierda, «Cerrar sesión» a la derecha.
 
-### M6. Mapa
+### M6. ✅ Hecho por Claude: mapa
+Portada nueva con mapa al frente (`web/mapa.js` + `web/inicio.js`): Google con un círculo por ciudad y detalle por estado, o mapa esquemático propio si no hay clave. Capas por estado. Pendiente para Marcos: usar `YanaMapa` también en el tablero, para que haya un solo mapa.
+
+### M6 (antes). Mapa
 - Cada ciudad aparece escrita dos veces (Google y la nuestra). En `mapaGoogle` quitar `label` y dejar el punto y `title`.
 - El mapa esquemático (sin clave) es un rectángulo. Mejorarlo con la silueta de Valle, Risaralda y Caldas en SVG, sin librerías.
 
@@ -60,6 +66,9 @@ Si alguien necesita un cambio en un archivo del otro, lo pide por el chat del eq
 ---
 
 ## Claude: funciones e ingreso
+
+### C0. ✅ Directorio público de apoyos (`apoyos.html`)
+Buscador por número o lugar, filtro por ciudad y estado con conteos, tarjetas con qué, cuánto, cuándo, dónde y prueba. Sin nombres ni documentos.
 
 ### C1. Ingreso de funcionarios más seguro y estándar
 - Bloqueo temporal tras 5 intentos fallidos (mismo mensaje genérico: «Correo o contraseña incorrectos»).

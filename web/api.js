@@ -256,6 +256,12 @@
       return pedir("/publico/config", { method: "GET" });
     },
 
+    listarApoyosPublicos: function (filtro) {
+      var q = new URLSearchParams();
+      Object.keys(filtro || {}).forEach(function (k) { if (filtro[k] !== "" && filtro[k] !== undefined && filtro[k] !== null) q.set(k, filtro[k]); });
+      return pedir("/publico/apoyos?" + q.toString(), { method: "GET" });
+    },
+
     obtenerDemostracion: function () {
       return pedir("/publico/demostracion", { method: "GET" });
     },

@@ -160,3 +160,19 @@ def test_config_publica_entrega_solo_la_clave_del_mapa(cliente, monkeypatch):
     assert "secreta-croma" not in r.text
     monkeypatch.setenv("GOOGLE_MAPS_KEY", "")
     assert cliente.get("/api/publico/config").json() == {"google_maps_key": None}
+
+
+def test_directorio_de_apoyos_sin_datos_personales(cliente, con):
+    from app import importar
+    importar.cargar_ejemplos(con)
+    r = cliente.get("/api/publico/apoyos").json()
+    assert r["total"] > 20 and len(r["apoyos"]) == 24
+    texto = str(r["apoyos"])
+    for prohibido in ("FIC-", "nombre", "documento", "barrio", "telefono"):
+        assert prohibido not in texto
+    a = r["apoyos"][0]
+    assert set(a) == {"numero", "ciudad", "estado", "estado_texto", "que", "valor", "fecha", "lugar", "prueba", "prueba_texto"}
+    cali = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "estado": "en_disputa"}).json()
+    assert cali["apoyos"] and all(x["ciudad"] == "cali" and x["estado"] == "en_disputa" for x in cali["apoyos"])
+    uno = cliente.get("/api/publico/apoyos", params={"q": "#%d" % a["numero"]}).json()
+    assert [x["numero"] for x in uno["apoyos"]] == [a["numero"]]

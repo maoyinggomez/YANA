@@ -59,6 +59,33 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
     }
 
 
+ESTADOS_APOYO = {"confirmados": "Confirmó que le llegó", "pendientes": "Falta que la persona confirme",
+                 "en_disputa": "Las versiones no coinciden", "resueltos": "Revisado por un tercero"}
+PRUEBAS = {"codigo": "Código de la persona", "firma_testigo": "Firma con testigo", "ninguna": "Sin prueba"}
+APOYOS = {"capital_semilla": "Capital semilla", "insumos": "Mercancía", "arriendo": "Arriendo"}
+
+
+@router.get("/publico/apoyos")
+def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", desde: int = 0, cuantos: int = 24,
+                    con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    """Cada apoyo entregado: qué, cuánto, cuándo, dónde y con qué prueba. Sin nombre, documento, barrio ni negocio."""
+    filas = con.execute(
+        "SELECT v.entrega_id, v.ciudad, v.grupo, s.tipo_apoyo, e.valor_reportado, r.fecha, r.lugar, r.prueba "
+        "FROM semaforo_entrega v JOIN entrega e ON e.id = v.entrega_id JOIN solicitud s ON s.id = e.solicitud_id "
+        "LEFT JOIN retiro r ON r.entrega_id = e.id AND r.resultado = 'retirado' ORDER BY r.fecha DESC, v.entrega_id DESC").fetchall()
+    todos = [{"numero": f[0], "ciudad": f[1], "estado": f[2], "estado_texto": ESTADOS_APOYO[f[2]],
+              "que": APOYOS.get(f[3], "Otro apoyo"), "valor": f[4], "fecha": f[5], "lugar": f[6] or "Sin dato",
+              "prueba": f[7] or "ninguna", "prueba_texto": PRUEBAS.get(f[7] or "ninguna")} for f in filas]
+    q = q.strip().lower().lstrip("#")
+    en_ciudad = [a for a in todos if (not ciudad or a["ciudad"] == ciudad)
+                 and (not q or q == str(a["numero"]) or q in a["lugar"].lower())]
+    conteos = {g: _privado(sum(1 for a in en_ciudad if a["estado"] == g)) for g in ESTADOS_APOYO}
+    elegidos = [a for a in en_ciudad if not estado or a["estado"] == estado]
+    cuantos = max(1, min(cuantos, 60))
+    return {"total": len(elegidos), "desde": desde, "conteos": conteos, "apoyos": elegidos[desde:desde + cuantos],
+            "nota": "Sin nombres ni documentos. Cada fila es una entrega reportada por la entidad."}
+
+
 @router.get("/publico/config")
 def config_publica() -> Dict[str, Any]:
     """Solo la clave del mapa: va al navegador, por eso se restringe por dominio en Google."""
