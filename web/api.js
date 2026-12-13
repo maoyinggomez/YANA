@@ -1,4 +1,4 @@
-/* TestimonioCo - Cliente unico de API y utilidades seguras (sin innerHTML) */
+/* YANA - Cliente unico de API y utilidades seguras (sin innerHTML) */
 (function () {
   "use strict";
 
@@ -250,6 +250,10 @@
 
     obtenerIndicadores: function () {
       return pedir("/publico/indicadores", { method: "GET" });
+    },
+
+    obtenerConfigPublica: function () {
+      return pedir("/publico/config", { method: "GET" });
     },
 
     obtenerDemostracion: function () {

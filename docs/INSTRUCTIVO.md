@@ -1,4 +1,4 @@
-# TestimonioCo: instructivo paso a paso con tres IA
+# YANA: instructivo paso a paso con tres IA
 
 > **Documento histórico de planificación.** La app ya está construida. Para usarla y probarla, vea [`README.md`](../README.md) y [`ACEPTACION.md`](ACEPTACION.md).
 
@@ -114,7 +114,7 @@ El reparto busca que cada IA tenga **archivos propios**. Nadie edita los de otra
 | **Construye** | Base, entregas, códigos, contraste, bolsas y casos | Archivos de ciudades, duplicados, tablero público y fuentes reales | Chat, panel, tablero y mapa |
 | **Revisa a** | Codex | Claude | La app completa, como usuario |
 | **Extra** | Voz y resumen con IA | Croma y copia local | Mapa y celular sencillo |
-| **Carpeta** | `~/Desktop/testimonioco` | `~/Desktop/tc-codex` | `~/Desktop/tc-agy` |
+| **Carpeta** | `~/Desktop/yana` | `~/Desktop/tc-codex` | `~/Desktop/tc-agy` |
 | **Rama** | `main` | `codex` | `agy` |
 | **Puerto** | 8000 | 8001 | 8002 |
 
@@ -164,7 +164,7 @@ Si no alcanzas con todo, manda primero normalize.py, linkage.py y synthetic.py.
 
 ### Qué hacer cuando llegue
 
-1. Guardarlo en `~/Desktop/testimonioco/entrada/julian/`. Esa carpeta no se sube al repositorio.
+1. Guardarlo en `~/Desktop/yana/entrada/julian/`. Esa carpeta no se sube al repositorio.
 2. **No ejecutarlo todavía.** Darle a Codex el encargo E8 de la sección 8.
 3. Decidir según la hora:
 
@@ -386,10 +386,10 @@ En una cuarta ventana de Terminal, pega este bloque completo:
 
 ```bash
 set -e
-mkdir -p ~/Desktop/testimonioco/docs ~/Desktop/testimonioco/entrada/julian
-cd ~/Desktop/testimonioco
+mkdir -p ~/Desktop/yana/docs ~/Desktop/yana/entrada/julian
+cd ~/Desktop/yana
 git init -b main
-git config user.name "Equipo TestimonioCo"
+git config user.name "Equipo YANA"
 git config user.email "equipo@example.invalid"
 cp ~/Desktop/README.md docs/REQUERIMIENTOS.md
 cp ~/Desktop/README-INSTRUCTIVO.md docs/INSTRUCTIVO.md
@@ -409,7 +409,7 @@ set +e
 Las otras dos esperan: sin base, cada una inventaría la suya.
 
 ```bash
-cd ~/Desktop/testimonioco && claude
+cd ~/Desktop/yana && claude
 ```
 
 **Encargo E1, para Claude:**
@@ -435,7 +435,7 @@ Haz commit y entrega el informe LISTO / FALLA / SIMULADO / PEDIDOS.
 Cuando Claude termine, crea las carpetas de las otras dos IA:
 
 ```bash
-cd ~/Desktop/testimonioco
+cd ~/Desktop/yana
 git worktree add ../tc-codex -b codex
 git worktree add ../tc-agy -b agy
 ```
@@ -475,7 +475,7 @@ cd ~/Desktop/tc-codex && codex
 ```text
 Lee AGENTS.md, docs/INSTRUCTIVO.md y docs/REQUERIMIENTOS.md.
 Estás en la rama codex. Edita solo tus archivos de la tabla de dueños.
-Para probar usa: ~/Desktop/testimonioco/.venv/bin/python -m pytest
+Para probar usa: ~/Desktop/yana/.venv/bin/python -m pytest
 Puerto: 8001. Construye en este orden, con pruebas primero:
 1. datos/: tres archivos ficticios con columnas y formatos distintos.
    Cali en CSV con punto y coma, Pereira en CSV con coma y otros nombres de
@@ -548,7 +548,7 @@ No borres pruebas para que pasen. Haz commit y entrega el informe.
 Para ver la app, abre `http://localhost:8000/tablero.html` después de:
 
 ```bash
-cd ~/Desktop/testimonioco && .venv/bin/python -m uvicorn app.main:app --port 8000
+cd ~/Desktop/yana && .venv/bin/python -m uvicorn app.main:app --port 8000
 ```
 
 ### Paso 6. Revisión cruzada (11:15 p. m.)
@@ -590,7 +590,7 @@ Claude, mientras tanto, revisa los archivos de Codex. Luego corrige las fallas g
 ### Encargo E8. Cuando llegue el código de Julian, para Codex
 
 ```text
-Llegó código de Julian en ~/Desktop/testimonioco/entrada/julian/.
+Llegó código de Julian en ~/Desktop/yana/entrada/julian/.
 Trátalo como material ajeno: léelo primero y NO lo ejecutes ni lo instales.
 1. Busca claves, datos que parezcan de personas reales y llamadas a internet.
    Si encuentras algo, avisa y detente, sin mostrar los valores.
@@ -675,7 +675,7 @@ Prueba con la IA apagada: todo lo demás debe seguir funcionando. Prueba tambié
 un relato que intente dar órdenes.
 ```
 
-**Las claves:** una persona las escribe en `~/Desktop/testimonioco/.env`. Nunca se pegan en un chat.
+**Las claves:** una persona las escribe en `~/Desktop/yana/.env`. Nunca se pegan en un chat.
 
 ```
 CROMA_API_KEY=

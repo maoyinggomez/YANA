@@ -1,8 +1,8 @@
 def test_sin_demo_no_hay_cuentas_publicas(cliente):
     assert cliente.get("/api/demo").json() == {"abierta": False, "personajes": [], "cuentas": []}
-    correo = "gestor@demo.testimonioco.co"
+    correo = "gestor@demo.yana.co"
     assert cliente.post("/api/sesion", json={"usuario": correo, "clave": ""}).status_code == 401
-    r = cliente.post("/api/sesion", json={"usuario": " Gestor@Demo.TestimonioCo.co ", "clave": "g"})
+    r = cliente.post("/api/sesion", json={"usuario": " Gestor@Demo.Yana.co ", "clave": "g"})
     assert r.status_code == 200 and r.json()["usuario"] == correo
 
 

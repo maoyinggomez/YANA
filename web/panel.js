@@ -1,4 +1,4 @@
-/* TestimonioCo: bandeja de trabajo. Lista a la izquierda, una sola tarea a la derecha. */
+/* YANA: bandeja de trabajo. Lista a la izquierda, una sola tarea a la derecha. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso, millones } = window.TC;
@@ -90,13 +90,18 @@
     }
     return rol === "operador" ? { entregas: await API.listarEntregasOperador(token()) } : { casos: await API.listarCasosTercero(token()) };
   }
+  let refrescando = false;
   async function refrescar() {
-    const de = rol;
-    const d = await intentar(traer);
-    if (!d || de !== rol || !sesion) return;
-    const h = JSON.stringify(d);
-    if (h === huella) return;
-    huella = h; datos = d; pintar();
+    if (refrescando) return;
+    refrescando = true;
+    try {
+      const de = rol;
+      const d = await intentar(traer);
+      if (!d || de !== rol || !sesion) return;
+      const h = JSON.stringify(d);
+      if (h === huella) return;
+      huella = h; datos = d; pintar();
+    } finally { refrescando = false; }
   }
   setInterval(() => { if (!document.hidden && sesion && document.getElementById("zona")) refrescar(); }, 5000);
 

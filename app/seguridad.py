@@ -21,9 +21,9 @@ ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0/O ni 1/I/L
 DURACION_SESION = 12 * 3600
 # correo -> (rol, nombre visible, variable con la contraseña). Cuentas ficticias.
 USUARIOS = {
-    "gestor@demo.testimonioco.co": ("gestor", "Gestora de la alcaldía", "CLAVE_GESTOR"),
-    "operador@demo.testimonioco.co": ("operador", "Punto de entrega 07", "CLAVE_OPERADOR"),
-    "tercero@demo.testimonioco.co": ("tercero", "Tercero independiente", "CLAVE_TERCERO"),
+    "gestor@demo.yana.co": ("gestor", "Gestora de la alcaldía", "CLAVE_GESTOR"),
+    "operador@demo.yana.co": ("operador", "Punto de entrega 07", "CLAVE_OPERADOR"),
+    "tercero@demo.yana.co": ("tercero", "Tercero independiente", "CLAVE_TERCERO"),
 }
 CUENTA = {datos[0]: correo for correo, datos in USUARIOS.items()}  # rol -> correo
 QUE_HACE = {"gestor": "Aprueba solicitudes y responde reclamos.",

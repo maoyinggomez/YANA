@@ -12,7 +12,7 @@ def entorno(monkeypatch, tmp_path):
         "HMAC_KEY": "solo-para-pruebas", "CIFRADO_KEY": Fernet.generate_key().decode(),
         "CLAVE_GESTOR": "g", "CLAVE_OPERADOR": "o", "CLAVE_TERCERO": "t",
         "DB_PATH": str(tmp_path / "prueba.db"), "CARGAR_EJEMPLOS": "0",
-        "ANTHROPIC_API_KEY": "", "CROMA_API_KEY": "",
+        "ANTHROPIC_API_KEY": "", "CROMA_API_KEY": "", "GOOGLE_MAPS_KEY": "",
     }
     for nombre, valor in valores.items():
         monkeypatch.setenv(nombre, valor)

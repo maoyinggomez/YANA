@@ -1,10 +1,10 @@
-/* TestimonioCo: solicitud de apoyo con formulario estándar en 3 pasos. */
+/* YANA: solicitud de apoyo con formulario estándar en 3 pasos.
+   El borrador vive solo en memoria: no se guardan datos personales en el celular. */
 (function () {
   "use strict";
   const { el, limpiar, nuevaClaveIdempotencia, aviso } = window.TC;
   const API = window.API;
   const raiz = document.getElementById("registro");
-  const K = "tc_formulario";
 
   const TIPOS_DOC = [["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería"], ["PPT", "Permiso por Protección Temporal (PPT)"], ["TI", "Tarjeta de identidad"]];
   const CIUDADES = [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]];
@@ -38,9 +38,8 @@
     v = v.trim().toUpperCase().replace(/\s/g, "");
     return new RegExp("^\\d{" + n + "}$").test(v) ? "FIC-" + v : v;
   }
-  const leer = () => { try { return JSON.parse(localStorage.getItem(K)) || null; } catch (_) { return null; } };
-  const borrador = leer() || { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
-  const guardar = () => { try { localStorage.setItem(K, JSON.stringify(borrador)); } catch (_) {} };
+  const borrador = { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
+  const guardar = () => {};
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
 
   const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -163,7 +162,7 @@
       const r = await API.crearSolicitud({ autoriza: true, tipo_documento: d.tipo_documento, documento: d.documento, telefono: d.telefono,
         nombre: (d.nombres + " " + d.apellidos).trim(), ciudad: d.ciudad, barrio: d.barrio, tipo_negocio: d.tipo_negocio,
         perdida: d.perdida, tipo_apoyo: d.tipo_apoyo, clave_idempotencia: borrador.clave });
-      try { localStorage.removeItem(K); localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
+      try { localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
       listo(r.codigo);
     } catch (e) { aviso(e.mensaje, true); boton.disabled = false; boton.textContent = "Enviar solicitud"; }
   }

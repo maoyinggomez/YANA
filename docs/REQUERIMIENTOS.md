@@ -1,4 +1,4 @@
-# TestimonioCo
+# YANA
 
 **Seguir cada apoyo hasta la mano del comerciante informal, con pruebas de los dos lados.**
 
@@ -36,7 +36,7 @@
 
 ## 1. Resumen
 
-Hoy la entidad dice que entregó la ayuda. Con TestimonioCo:
+Hoy la entidad dice que entregó la ayuda. Con YANA:
 
 1. El comerciante informal se registra desde un chat sencillo y sabe en qué va su solicitud.
 2. La app cruza los registros de Manizales, Pereira y Cali, y avisa si hay duplicados **antes** de aprobar.
@@ -81,7 +81,7 @@ Consulta del 12 de diciembre de 2026. Cómo leer estas cifras:
 
 ### Los problemas
 
-| Problema planteado | Cómo lo soluciona TestimonioCo | Cómo se demuestra | Req. |
+| Problema planteado | Cómo lo soluciona YANA | Cómo se demuestra | Req. |
 |---|---|---|---|
 | **No se sabe quién recibe, cuánto, cuándo y con qué resultado** | Cada entrega guarda valor, fecha, lugar, operador, prueba y resultado. La persona ve lo suyo; la ciudadanía, totales | Una entrega nueva cambia el historial y el tablero | RF6, RF7, RF10 |
 | **Informales fuera de los registros** | Registro sin exigir matrícula mercantil, cuenta bancaria ni historial de crédito. Quien no aparece en un censo entra a revisión, no se rechaza | Rosa no está en ningún archivo y logra registrarse | RF1, RF4 |
@@ -93,7 +93,7 @@ Consulta del 12 de diciembre de 2026. Cómo leer estas cifras:
 
 ### Lo que la entidad espera ver
 
-| Solución de referencia del reto | En TestimonioCo |
+| Solución de referencia del reto | En YANA |
 |---|---|
 | Tablero público agregado por ciudad: qué, cuánto, cuándo y dónde | Tablero y mapa, con tabla y descarga CSV |
 | Registro único que cruce tres ciudades y fuentes de ayuda | Formato común, cruce y alertas |
@@ -334,7 +334,7 @@ El comerciante ve lo suyo; la entidad, su programa, y la ciudadanía, solo total
 
 Fuentes en la sección 16. La cifra de 7.210 es de la Cámara de Comercio; la del reto es 7.263.
 
-### Cómo lo maneja TestimonioCo
+### Cómo lo maneja YANA
 
 **La app no decide el reparto.** La entidad define y publica las reglas; la app las aplica igual para todos y muestra las cuentas.
 
@@ -488,7 +488,7 @@ $limit  = 5000
 
 ### Mapa
 
-Dibujo SVG dentro de la página, sin Google Maps ni servicios externos.
+Dibujo SVG dentro de la página. **Desde el 12 de diciembre** se usa además Google Maps si hay `GOOGLE_MAPS_KEY` y carga; si no, queda el SVG. Google ve la IP de quien abre el mapa, y la clave llega al navegador: se restringe por dominio.
 
 | Vista | Qué muestra al tocar una ciudad |
 |---|---|
@@ -535,7 +535,7 @@ flowchart LR
 | pytest | Pruebas automáticas | Demuestra que las reglas funcionan |
 
 ```
-testimonioco/
+yana/
 ├── README.md
 ├── .env.example        # nombres de las claves, sin valores
 ├── requirements.txt
@@ -679,7 +679,7 @@ La construcción no espera el código de Julian. Si llega y pasa las pruebas, se
 
 **El apoyo no cuenta como confirmado hasta que el comerciante dice si le llegó, y ninguna de las dos partes puede cerrar sola una disputa.**
 
-| Herramienta | Qué hace | Qué suma TestimonioCo |
+| Herramienta | Qué hace | Qué suma YANA |
 |---|---|---|
 | [ALMA, de afrus](https://www.afrus.ai/es/alma-ia) | IA que contacta donantes por WhatsApp, correo y voz | Escucha a quien **recibe**, no a quien dona |
 | [ArcGIS, de Esri](https://www.esri.co/es-co/arcgis/inicio) | Mapas y análisis profesionales; muestra dónde se asignan fondos | Verifica si el apoyo llegó |
@@ -723,7 +723,7 @@ Una persona del equipo presenta y la app real se ve en pantalla. Si algo no func
 | 13 a 35 s | Chat y panel | «Esta es una demostración. Rosa se registra y recibe un código. La app cruza tres ciudades y avisa si hay duplicados; una persona decide. Rosa consulta en qué va.» |
 | 35 a 55 s | «¿Le llegó?» y caso de Rosa | «La entidad reporta un millón, pero sin código de entrega. Rosa responde: me llegó la mitad y me cobraron. Se abre un caso y la entidad debe probarlo.» |
 | 55 a 70 s | Caso de Carlos | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada.» |
-| 70 a 90 s | Tablero y equipo | «La ciudadanía ve cuánto se destinó, se retiró y está en disputa, sin nombres. No basta con entregar la ayuda. Hay que demostrar que llegó. TestimonioCo.» |
+| 70 a 90 s | Tablero y equipo | «La ciudadanía ve cuánto se destinó, se retiró y está en disputa, sin nombres. No basta con entregar la ayuda. Hay que demostrar que llegó. YANA.» |
 
 - [ ] Video de 1 a 1,5 minutos.
 - [ ] Publicación en LinkedIn o X, etiquetando a Croma y Colombia Tech.
@@ -744,5 +744,23 @@ Una persona del equipo presenta y la app real se ve en pantalla. Si algo no func
 2. Conseguir las claves de Croma y Claude, y ponerlas solo en `.env`.
 3. Asignar pantallas, mapa, voz y video.
 4. Elegir dónde se publica la app.
-5. Confirmar el nombre: TestimonioCo o TestimonioCol.
+5. Confirmar el nombre: YANA o YANAl.
 6. Abrir en SECOP el expediente del contrato de Pereira antes de citarlo.
+
+## 20. Agregados del 12 de diciembre de 2026
+
+Construye solo Claude Code. Cada punto se marca listo cuando pasa su prueba.
+
+| Req. | Agregado | Prioridad | Se acepta cuando |
+|---|---|---|---|
+| RF15 | **Accesibilidad**: letra grande, alto contraste, foco visible, etiquetas para lector de pantalla | A | Las tres pantallas se usan solo con teclado y lector |
+| RF16 | **Voz**: dictar respuestas y escuchar los mensajes (voz del navegador, sin servicios externos) | B | Rosa registra su solicitud hablando; si el navegador no sirve, quedan los botones |
+| RF17 | **Ingreso (login)** del comerciante con su código de consulta y del personal con usuario y clave | A | Sin ingreso no se ve nada propio |
+| RF18 | **Segundo factor**: código de 6 dígitos de un solo uso para el personal. Verificación facial queda como simulada y así se dice | B | El personal no entra sin el segundo código |
+| RF19 | **Barra de estado de la entrega**: recibida, aprobada, código listo, retirada, confirmada | A | La barra cambia al avanzar la solicitud |
+| RF20 | **Botón de ayuda** siempre visible: explica la pantalla y ofrece hablar con una persona | A | El botón está en las tres pantallas |
+| RF21 | **Mapa** SVG de las tres ciudades (sección 10) | B | Tocar una ciudad muestra sus cifras y su tabla |
+| RF22 | **Croma** como fuente principal de contratos, con datos.gov.co de respaldo | B | **Hecho:** `app/fuentes.py`, 4 pruebas. Falta mostrar la plataforma (SECOP I o II) |
+| RF23 | **Solicitar ayuda** desde el chat, con código de consulta (RF1) | A | Rosa termina y recibe su código |
+
+**Límite del segundo factor:** el reconocimiento facial real exige un servicio externo y datos biométricos. En la demostración sería simulado, y la pantalla lo dirá.

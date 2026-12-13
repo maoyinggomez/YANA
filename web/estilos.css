@@ -183,6 +183,105 @@ details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20
 .guia ol a:hover,.guia ol a:focus-visible{border-color:var(--marca);outline:none}
 .guia ol span{color:var(--suave)}
 .meta{display:grid;gap:6px;align-content:start;padding:14px;border-radius:10px;background:var(--fondo)}
+/* YANA · dirección visual editorial / brutalismo amable */
+:root{
+  --tinta:#211e1a;--suave:#6a6259;--linea:#c9beb0;--fondo:#f3eee5;--papel:#fffdf8;
+  --marca:#c94e36;--marca-osc:#29231f;--marca-cl:#f3dfd6;
+  --disputa:#b44725;--disputa-cl:#f8e2d7;--bien:#356b50;--bien-cl:#e2eee4;--ojo:#785510;--ojo-cl:#f5ebc9;
+  --r:4px;--sombra:4px 4px 0 rgba(33,30,26,.13);
+}
+body{background-color:var(--fondo);background-image:radial-gradient(rgba(65,49,35,.09) .65px,transparent .65px);background-size:7px 7px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif}
+h1{font-weight:500;letter-spacing:-.035em}
+h2{font-weight:500;letter-spacing:-.025em}
+.franja{background:var(--marca);font-size:.88rem;letter-spacing:.035em;text-transform:uppercase;padding:7px 14px}
+.barra{background:rgba(255,253,248,.96);border-bottom:2px solid var(--tinta)}
+.barra>div{max-width:1280px;padding:8px 24px}
+.marca{font-family:Georgia,"Times New Roman",serif;font-size:1.35rem;color:var(--tinta);letter-spacing:-.06em}
+.marca::before{content:"Y";display:grid;place-items:center;width:32px;height:32px;margin-right:9px;background:var(--marca);color:#fffdf8;font:700 1rem/1 system-ui,sans-serif;letter-spacing:0;transform:rotate(-4deg)}
+.barra nav a{border-radius:2px;color:var(--tinta);font-size:.93rem}
+.barra nav a:hover{background:#efe6da}.barra nav a[aria-current]{background:var(--tinta);color:var(--papel)}
+.b{border:2px solid var(--tinta);border-radius:2px;background:var(--papel);font-weight:700;box-shadow:2px 2px 0 var(--tinta);transition:transform .14s ease,box-shadow .14s ease}
+.b:hover{border-color:var(--tinta);transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--tinta)}
+.b:active{transform:translate(2px,2px);box-shadow:none}
+.b-si,.b-si:visited{background:var(--marca);border-color:var(--tinta);color:#fffdf8;box-shadow:3px 3px 0 var(--tinta)}
+.b-si:hover{background:#b4432e;border-color:var(--tinta)}
+.b-texto,.b-texto:visited{border-color:transparent;background:transparent;color:var(--tinta);box-shadow:none}
+.b-texto:hover{background:#eee5d9;box-shadow:none}
+.campo input,.campo select,.campo textarea,.entrada input,.relato textarea{border:2px solid var(--tinta);border-radius:2px;background:var(--papel)}
+.ficha{border:2px solid var(--tinta);border-radius:2px;background:var(--papel);box-shadow:2px 2px 0 rgba(33,30,26,.12)}
+.ficha[aria-pressed=true]{background:var(--marca-cl);border-color:var(--tinta)}
+.nota,.et{border-radius:2px}
+.aviso{border:2px solid var(--tinta);border-radius:2px;box-shadow:4px 4px 0 rgba(33,30,26,.25)}
+.portada{max-width:1280px;grid-template-columns:minmax(0,1.6fr) minmax(250px,.7fr);align-items:center;gap:36px;padding:clamp(34px,7vw,90px) 24px 76px}
+.portada>header{position:relative;max-width:800px!important;padding-left:22px;border-left:5px solid var(--marca)}
+.portada>header::before{content:"UNA CUENTA PÚBLICA, PERSONA A PERSONA";font:700 .75rem/1.2 system-ui,sans-serif;letter-spacing:.12em;color:var(--marca);order:-1}
+.portada h1{font-size:clamp(3rem,8vw,6.8rem);line-height:.98;max-width:12ch}
+.portada header p{font-size:clamp(1.05rem,2vw,1.3rem);max-width:48ch}
+.portada header p.chico{font-size:1rem}
+.recorrido{padding:22px;background:var(--papel);border:2px solid var(--tinta);box-shadow:5px 5px 0 var(--marca);transform:rotate(1deg)}
+.recorrido>.et{background:transparent;color:var(--marca);padding:0;letter-spacing:.12em}
+.recorrido ol{list-style:none;padding:12px 0 4px;display:grid}
+.recorrido li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--linea)}
+.recorrido li b{font:700 .8rem/1 system-ui,sans-serif;color:var(--marca)}
+.recorrido li span{font:1.12rem/1.2 Georgia,"Times New Roman",serif}
+.recorrido p{padding-top:12px;border-top:1px solid var(--tinta);font-size:.9rem;color:var(--suave)}
+.puertas{gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.puertas,.portada>p:last-child{grid-column:1/-1}
+.puerta{position:relative;min-height:230px;padding:22px;border:2px solid var(--tinta);border-radius:2px;box-shadow:5px 5px 0 var(--tinta);transition:transform .16s ease,box-shadow .16s ease}
+.puerta::before{content:"01";font:700 .77rem/1 system-ui,sans-serif;letter-spacing:.12em;color:var(--marca)}
+.puerta:nth-child(2)::before{content:"02"}.puerta:nth-child(3)::before{content:"03"}
+.puerta:hover{border-color:var(--tinta);transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--tinta)}
+.puerta b{font-family:Georgia,"Times New Roman",serif;font-size:1.55rem;font-weight:500;line-height:1.05}
+.puerta-1{background:var(--marca);color:#fffdf8}.puerta-1::before{color:#ffd5a9}.puerta-1:hover{border-color:var(--tinta)}
+.portada>p:last-child{border-top:1px solid var(--linea);padding-top:16px;font-size:.9rem}
+.chat-pagina{background:var(--fondo)}
+.chat{border-left:2px solid var(--tinta);border-right:2px solid var(--tinta);background:#eee7dc;max-width:620px}
+.chat-cab{border-bottom:2px solid var(--tinta);background:var(--papel);padding:10px 16px}
+.chat-cab .cara{border-radius:2px;background:var(--marca);transform:rotate(-3deg)}
+.hilo{padding:20px 16px}
+.glo{border:1.5px solid var(--tinta);border-radius:3px;box-shadow:2px 2px 0 rgba(33,30,26,.12)}
+.yo{background:var(--tinta);color:var(--papel);border-color:var(--tinta);border-radius:3px}
+.tar,.detalle,.caja,.ingreso form{border:2px solid var(--tinta);border-radius:2px;box-shadow:4px 4px 0 rgba(33,30,26,.14)}
+.pie{border-top:2px solid var(--tinta);background:var(--papel)}
+.codigo{border:2px dashed var(--tinta);border-radius:2px;background:#f5e3ce;color:var(--tinta)}
+.roles{border:2px solid var(--tinta);border-radius:2px;background:#e8dfd3}
+.roles button{border-radius:0;color:var(--tinta)}
+.roles [aria-pressed=true]{background:var(--marca);color:#fffdf8;box-shadow:none}
+.mesa{max-width:1280px}
+.item{border:1.5px solid var(--tinta);border-radius:2px;box-shadow:2px 2px 0 rgba(33,30,26,.1)}
+.item[aria-current=true]{border-color:var(--marca);box-shadow:3px 3px 0 var(--marca)}
+.lote{border:2px solid var(--tinta);border-radius:2px;background:var(--marca-cl)}
+.tablero{max-width:1280px}
+.tablero>.cab{padding:14px;border:2px solid var(--tinta);background:var(--papel);box-shadow:3px 3px 0 rgba(33,30,26,.13)}
+.caja{background:var(--papel)}
+.destacado{border:2px solid var(--tinta);border-radius:2px;background:var(--tinta);box-shadow:5px 5px 0 var(--marca)}
+.tira{border:1px solid var(--tinta);border-radius:2px}
+.contrato{border-color:var(--tinta)}
+dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba(33,30,26,.35);background:var(--papel)}
+@media(max-width:800px){.portada{grid-template-columns:1fr}.recorrido{transform:none}.puertas{grid-template-columns:1fr}.puerta{min-height:175px}.portada{padding-left:18px;padding-right:18px}}
+@media(max-width:520px){.barra>div{padding:5px 12px}.barra nav a{font-size:.85rem}.chat{border-left:0;border-right:0}.portada h1{font-size:clamp(2.8rem,15vw,4.5rem)}.portada>header{padding-left:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.guia{grid-column:2;background:var(--papel);border:2px solid var(--tinta);border-radius:2px;box-shadow:5px 5px 0 var(--marca)}
+.guia a{border-color:var(--linea);border-radius:2px}.guia a::before{border-radius:2px;background:var(--marca);transform:rotate(-3deg)}
+@media(max-width:800px){.guia{grid-column:1}}
+
+/* Mapa esquemático */
+.mapa-cuerpo{display:grid;gap:16px;grid-template-columns:minmax(0,320px) 1fr;align-items:start}
+.mapa-svg{width:100%;height:auto;max-height:420px}
+.mapa-fondo{fill:var(--marca-cl);stroke:var(--linea)}
+.mapa-punto{fill:var(--disputa);stroke:var(--disputa);stroke-width:2}
+.mapa-punto.vacio{fill:var(--papel);stroke:var(--suave);stroke-dasharray:4 3}
+.mapa-ciudad{cursor:pointer;outline:none}
+.mapa-ciudad:focus-visible .mapa-punto,.mapa-ciudad.sel .mapa-punto{stroke:var(--tinta);stroke-width:4}
+.mapa-texto{font:700 15px system-ui,sans-serif;fill:var(--tinta)}
+.mapa-panel{min-height:120px}
+@media (max-width:640px){.mapa-cuerpo{grid-template-columns:1fr}}
+.mapa-google{width:100%;height:420px;border-radius:12px;overflow:hidden}
+@media (max-width:640px){.mapa-google{height:320px}}
+@media (min-width:641px){.mapa-cuerpo:has(.mapa-google){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+
 #personajes{display:grid;gap:10px}
 .atajo{display:grid;gap:4px;padding:14px;border-radius:10px;background:var(--marca);color:#fff;text-decoration:none;min-height:56px}
 .atajo b{color:#fff;font-size:1.05rem}.atajo span{color:#d6e8ea}.atajo:hover{background:var(--marca-osc)}.atajo:focus-visible{outline:3px solid #e0a100}
@@ -212,3 +311,16 @@ details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20
 .avance{display:grid;gap:6px}.avance p{margin:0}
 .avance-barra{height:10px;border-radius:5px;background:#d5dfe1;overflow:hidden}
 .avance-barra span{display:block;height:100%;background:var(--marca);border-radius:5px}
+/* Formulario e ingreso con el estilo YANA */
+.formulario form{border:2px solid var(--tinta);border-radius:2px;box-shadow:4px 4px 0 rgba(33,30,26,.14)}
+.opcion{border:2px solid var(--tinta);border-radius:2px;background:var(--papel)}
+.opcion:has(input:checked){background:var(--marca-cl);box-shadow:3px 3px 0 var(--marca)}
+.cuenta{border:1.5px solid var(--tinta);border-radius:2px;background:var(--papel)}
+.avance-barra{border:1.5px solid var(--tinta);border-radius:2px;background:var(--papel)}
+.avance-barra span{border-radius:0}
+.error{color:#9b2c12}
+/* Contraste AA (4,5:1) con el color de marca */
+:root{--marca:#b5432d}
+.b-si:hover{background:#9a3824}
+.atajo span{color:#fff3ea}
+.puerta-1 .suave{color:#fff3ea}

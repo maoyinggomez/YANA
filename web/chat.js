@@ -1,4 +1,4 @@
-/* TestimonioCo: el comerciante conversa. Una pregunta a la vez. */
+/* YANA: el comerciante conversa. Una pregunta a la vez. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso } = window.TC;
@@ -7,7 +7,6 @@
   const pie = document.getElementById("pie");
   const sub = document.getElementById("sub");
   const cambiar = document.getElementById("cambiar");
-  const K_BORRADOR = "tc_formulario";
   const K_CODIGO = "tc_ultimo_codigo";
 
   const guardado = {
@@ -93,10 +92,8 @@
     sub.textContent = "Asistente del apoyo";
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
     bot("¿Qué quiere hacer?");
-    const b = guardado.leer(K_BORRADOR);
-    const sigue = b && b.datos && (b.paso > 0 || b.datos.documento);
     acciones(opciones([
-      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => { location.href = "./registro.html"; }, "b-si"),
+      boton("Pedir un apoyo", () => { location.href = "./registro.html"; }, "b-si"),
       boton("Ver cómo va el mío", pedirCodigo)
     ], true));
   }
@@ -117,7 +114,7 @@
 
 
   /* ---------- mi apoyo: se actualiza solo ---------- */
-  let codigo = null, reloj = null, huella = "", contando = false;
+  let codigo = null, reloj = null, huella = "", contando = false, actualizando = false;
   function detener() { clearInterval(reloj); reloj = null; codigo = null; huella = ""; contando = false; }
   function abrirApoyo(c) {
     detener();
@@ -128,23 +125,27 @@
     reloj = setInterval(() => { if (!document.hidden) actualizar(); }, 4000);
   }
   async function actualizar() {
+    if (!codigo || actualizando) return;
+    actualizando = true;
     const pedido = codigo;
-    let d;
-    try { d = await API.consultarMiApoyo(pedido); } catch (e) {
+    try {
+      let d;
+      try { d = await API.consultarMiApoyo(pedido); } catch (e) {
+        if (pedido !== codigo) return;
+        if (e.estado === 404) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
+        sub.textContent = "Sin conexión. Reintentando…";
+        if (!huella) { limpiar(hilo); bot(e.mensaje); }
+        return;
+      }
       if (pedido !== codigo) return;
-      if (e.estado === 404) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
-      sub.textContent = "Sin conexión. Reintentando…";
-      if (!huella) { limpiar(hilo); bot(e.mensaje); }
-      return;
-    }
-    if (pedido !== codigo) return;
-    sub.textContent = "Código " + codigo;
-    const nueva = JSON.stringify(d);
-    if (nueva === huella) return;
-    if (contando && d.preguntar_llegada) return; // no interrumpir a quien está respondiendo
-    contando = false;
-    huella = nueva;
-    pintar(d);
+      sub.textContent = "Código " + codigo;
+      const nueva = JSON.stringify(d);
+      if (nueva === huella) return;
+      if (contando && d.preguntar_llegada) return;
+      contando = false;
+      huella = nueva;
+      pintar(d);
+    } finally { actualizando = false; }
   }
 
   function pasos(d) {
