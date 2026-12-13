@@ -164,6 +164,17 @@
       });
     },
 
+    /* Registro único en CSV, sin nombres ni documentos: para compartir con otras entidades. */
+    descargarRegistroUnico: function (token) {
+      return fetch(BASE_API + "/gestor/registro-unico.csv", { headers: headersAuth(token) }).then(function (res) {
+        if (!res.ok) throw crearErrorApi("http_" + res.status, "No se pudo descargar el registro.", res.status);
+        return res.blob();
+      }).then(function (blob) {
+        var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "registro_unico.csv";
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      });
+    },
+
     consolidadoGestor: function (token) {
       return pedir("/gestor/consolidado", { method: "GET", headers: headersAuth(token) });
     },

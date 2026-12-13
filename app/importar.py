@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import Response
 
 from app import base, seguridad
 
@@ -132,6 +133,34 @@ async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any]
     return {"filas": importadas, "errores": errores}
 
 
+@router.get("/gestor/registro-unico.csv")
+def registro_unico_csv(usuario: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")),
+                       con: sqlite3.Connection = Depends(base.obtener_conexion)) -> Response:
+    """Registro único de las tres ciudades para compartir con otras entidades (interoperable).
+
+    Una fila por persona, con un identificador seudónimo (parte de su huella HMAC):
+    sin nombre, documento ni celular. Dice de qué fuentes viene y cómo es su negocio.
+    """
+    filas = con.execute(
+        "WITH reg AS (SELECT p.documento_hmac AS d, rf.ciudad AS ciudad, rf.fuente AS fuente, rf.tipo_negocio AS negocio, "
+        "NULL AS forma, NULL AS hogar, NULL AS estado FROM registro_fuente rf JOIN persona p ON p.id = rf.persona_id "
+        "UNION ALL SELECT p.documento_hmac, s.ciudad, 'registro por chat', s.tipo_negocio, s.forma_venta, s.personas_hogar, s.estado "
+        "FROM solicitud s JOIN persona p ON p.id = s.persona_id) "
+        "SELECT d, GROUP_CONCAT(DISTINCT ciudad), GROUP_CONCAT(DISTINCT fuente), MAX(negocio), MAX(forma), MAX(hogar), MAX(estado) "
+        "FROM reg GROUP BY d ORDER BY d").fetchall()
+    salida = io.StringIO()
+    w = csv.writer(salida)
+    w.writerow(["id_seudonimo", "ciudades", "fuentes", "actividad", "forma_venta", "personas_hogar", "estado_solicitud", "en_varias_fuentes"])
+    for f in filas:
+        fuentes = sorted(set((f[2] or "").split(",")))
+        w.writerow(["YN-" + f[0][:10].upper(), f[1], " | ".join(fuentes), f[3] or "", f[4] or "", f[5] or "", f[6] or "sin solicitud",
+                    "si" if len(fuentes) > 1 else "no"])
+    with base.transaccion(con):
+        base.anotar(con, usuario["usuario"], "registro_unico_descargado", "registro_unico", "%d personas" % len(filas))
+    return Response(salida.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": "attachment; filename=registro_unico.csv"})
+
+
 @router.get("/gestor/consolidado")
 def consolidado(_: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")),
                 con: sqlite3.Connection = Depends(base.obtener_conexion)) -> Dict[str, Any]:
@@ -227,7 +256,8 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
             autoriza=True, nombre=nombre, documento=documento, telefono="FIC-%07d" % (5000000 + numero),
             ciudad=ciudad, barrio="Centro", tipo_negocio=("comidas", "ropa", "bebidas")[numero % 3],
             perdida="puesto", tipo_apoyo="capital_semilla", clave_idempotencia="ejemplo-%d" % numero,
-            enfoque=_enfoque_ficticio(numero)), con=con)
+            enfoque=_enfoque_ficticio(numero), forma_venta=("ambulante", "estacionario", "estacionario", "tienda")[numero % 4],
+            personas_hogar=("1", "2_3", "2_3", "4_5", "4_5", "6_mas")[numero % 6]), con=con)
         return con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
 
     with base.transaccion(con):
@@ -302,6 +332,7 @@ def _crear_personajes(con: sqlite3.Connection, entregas: Any, seguridad: Any, so
         codigo = solicitudes.registrar(solicitudes.Nueva(
             autoriza=True, nombre=nombre, documento=doc, telefono="FIC-3" + doc[-6:], ciudad=ciudad,
             barrio="Centro", tipo_negocio=negocio, perdida="puesto", tipo_apoyo="capital_semilla",
+            forma_venta="estacionario" if nombre == "Rosa" else "ambulante", personas_hogar="4_5",
             clave_idempotencia="personaje-" + nombre.lower()), con=con)["codigo"]
         sid = con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
         eid = solicitudes.decidir(sid, solicitudes.Decision(

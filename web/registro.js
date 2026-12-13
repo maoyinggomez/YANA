@@ -17,6 +17,8 @@
     ["etnia", "¿Se reconoce como parte de una comunidad étnica?", [["indigena", "Indígena"], ["afro", "Negra, afrocolombiana, raizal o palenquera"], ["rrom", "Rrom (gitana)"], ["ninguna", "Ninguna"]]],
     ["discapacidad", "¿Tiene alguna discapacidad?", [["si", "Sí"], ["no", "No"]]],
     ["rural", "¿Vive o trabaja en zona rural?", [["si", "Sí"], ["no", "No"]]]];
+  const FORMAS = [["ambulante", "Caminando, de un lado a otro"], ["estacionario", "En un puesto fijo en la calle"], ["tienda", "En una tienda o local pequeño"]];
+  const HOGAR = [["1", "Solo yo"], ["2_3", "2 o 3 personas"], ["4_5", "4 o 5 personas"], ["6_mas", "6 o más"]];
   const APOYOS = [["capital_semilla", "Dinero para volver a empezar"], ["insumos", "Mercancía"], ["arriendo", "Pago del arriendo"]];
 
   /* Cada campo: id, etiqueta, tipo, ayuda y regla. La regla devuelve el error o "". */
@@ -35,7 +37,9 @@
       { k: "ciudad", t: "¿En qué ciudad trabaja?", opciones: CIUDADES, regla: (v) => (v ? "" : "Elija la ciudad.") },
       { k: "barrio", t: "Barrio o sector donde trabaja", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba el barrio o sector.") },
       { k: "tipo_negocio", t: "¿Qué vende?", opciones: NEGOCIOS, regla: (v) => (v ? "" : "Elija qué vende.") },
-      { k: "perdida", t: "¿Qué perdió con el sismo?", opciones: PERDIDAS, regla: (v) => (v ? "" : "Elija qué perdió.") }] },
+      { k: "perdida", t: "¿Qué perdió con el sismo?", opciones: PERDIDAS, regla: (v) => (v ? "" : "Elija qué perdió.") },
+      { k: "forma_venta", t: "¿Cómo vende?", opciones: FORMAS, regla: (v) => (v ? "" : "Elija cómo vende.") },
+      { k: "personas_hogar", t: "¿Cuántas personas viven de este negocio, contándolo a usted?", opciones: HOGAR, regla: (v) => (v ? "" : "Elija cuántas personas.") }] },
     { titulo: "Sobre usted (opcional)", nota: "Puede dejar sin responder las que quiera. Estas preguntas no cambian la decisión sobre su apoyo: sirven para saber si las ayudas llegan a mujeres, jóvenes, comunidades étnicas, personas con discapacidad y zonas rurales. Se guardan protegidas y solo se publican totales de 5 personas o más.",
       campos: ENFOQUE.map((e) => ({ k: "enf_" + e[0], t: e[1], opciones: e[2], regla: () => "" })) },
     { titulo: "Apoyo y autorización", campos: [
@@ -128,7 +132,8 @@
   function resumen() {
     const d = borrador.datos;
     const filas = [["Documento", textoDe(TODOS[0], d.tipo_documento) + " " + d.documento], ["Nombre", d.nombres + " " + d.apellidos], ["Celular", d.telefono],
-      ["Ciudad", textoDe(PASOS[1].campos[0], d.ciudad)], ["Barrio", d.barrio], ["Vende", textoDe(PASOS[1].campos[2], d.tipo_negocio)], ["Perdió", textoDe(PASOS[1].campos[3], d.perdida)]];
+      ["Ciudad", textoDe(PASOS[1].campos[0], d.ciudad)], ["Barrio", d.barrio], ["Vende", textoDe(PASOS[1].campos[2], d.tipo_negocio)], ["Perdió", textoDe(PASOS[1].campos[3], d.perdida)],
+      ["Cómo vende", textoDe(PASOS[1].campos[4], d.forma_venta)], ["Viven del negocio", textoDe(PASOS[1].campos[5], d.personas_hogar)]];
     return el("section", { className: "resumen", "aria-label": "Revise sus datos" }, [el("h2", {}, "Revise sus datos"),
       el("dl", { className: "datos" }, filas.map((f) => el("div", {}, [el("dt", {}, f[0]), el("dd", {}, f[1] || "Sin dato")])))]);
   }
@@ -178,6 +183,7 @@
       const r = await API.crearSolicitud({ autoriza: true, tipo_documento: d.tipo_documento, documento: d.documento, telefono: d.telefono,
         nombre: (d.nombres + " " + d.apellidos).trim(), ciudad: d.ciudad, barrio: d.barrio, tipo_negocio: d.tipo_negocio,
         perdida: d.perdida, tipo_apoyo: d.tipo_apoyo, clave_idempotencia: borrador.clave,
+        forma_venta: d.forma_venta, personas_hogar: d.personas_hogar,
         enfoque: ENFOQUE.reduce((o, e) => { o[e[0]] = d["enf_" + e[0]] || "no_dice"; return o; }, {}) });
       try { localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
       listo(r.codigo);

@@ -292,3 +292,44 @@ def test_comerciante_fuera_de_registros_queda_identificado(cliente, con):
     assert mio["registro_unico_desde"] and "registro único" in mio["pasaporte"][0]["texto"]
     despues = cliente.get("/api/publico/demostracion").json()["metricas"]["registro_unico"]["nuevas_fuera_de_archivos"]
     assert isinstance(despues, int) and despues >= 5 and (not isinstance(antes, int) or despues == antes + 1)
+
+
+def test_a_quien_llega_forma_de_venta_y_familias(cliente, con):
+    """A quién afecta: ambulantes, puestos fijos y tenderos, y cuántas personas viven del negocio."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    base = {"autoriza": True, "nombre": "Vende Prueba", "ciudad": "manizales", "tipo_negocio": "comidas",
+            "tipo_apoyo": "insumos"}
+    ok = cliente.post("/api/solicitudes", json=dict(base, documento="FIC-000951", telefono="FIC-3000951",
+                                                     clave_idempotencia="forma-venta-1", forma_venta="ambulante", personas_hogar="6_mas"))
+    assert ok.status_code == 201, ok.text
+    assert cliente.post("/api/solicitudes", json=dict(base, documento="FIC-000952", telefono="FIC-3000952",
+                                                       clave_idempotencia="forma-venta-2", forma_venta="otra")).status_code == 422
+    fila = con.execute("SELECT forma_venta, personas_hogar FROM solicitud WHERE clave_idempotencia = 'forma-venta-1'").fetchone()
+    assert tuple(fila) == ("ambulante", "6_mas")
+    q = cliente.get("/api/publico/demostracion").json()["metricas"]["a_quien_llega"]
+    assert [g["clave"] for g in q["formas"]] == ["ambulante", "estacionario", "tienda"]
+    for g in q["formas"]:
+        for k in ("solicitudes", "aprobadas", "confirmadas"):
+            assert g[k] == 0 or g[k] == "menos de 5" or g[k] >= 5
+    assert isinstance(q["familias"]["personas_que_dependen_al_menos"], int) and q["familias"]["personas_que_dependen_al_menos"] >= 6
+
+
+def test_descargas_csv_publica_y_registro_unico_sin_datos_personales(cliente, con, sesion):
+    """Metas del reto: entregas consultables en CSV y un registro único interoperable, sin datos personales."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    pub = cliente.get("/api/publico/apoyos.csv?ciudad=cali")
+    assert pub.status_code == 200 and pub.text.splitlines()[0].startswith("numero,ciudad,estado_texto,que,valor,fecha,lugar")
+    filas = pub.text.strip().splitlines()[1:]
+    assert len(filas) == cliente.get("/api/publico/apoyos?ciudad=cali").json()["total"] and all(",cali," in f for f in filas)
+    assert cliente.get("/api/gestor/registro-unico.csv").status_code in (401, 403)
+    assert cliente.get("/api/gestor/registro-unico.csv", headers=sesion("operador")).status_code == 403
+    reg = cliente.get("/api/gestor/registro-unico.csv", headers=sesion("gestor"))
+    assert reg.status_code == 200
+    lineas = reg.text.strip().splitlines()
+    assert lineas[0].startswith("id_seudonimo,ciudades,fuentes") and len(lineas) > 100
+    assert any(",si" in l for l in lineas[1:])  # personas en más de una fuente
+    for texto in (pub.text, reg.text):
+        assert "FIC-" not in texto and "Alma" not in texto and "Luz" not in texto
+    assert con.execute("SELECT 1 FROM bitacora WHERE accion = 'registro_unico_descargado'").fetchone()

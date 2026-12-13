@@ -132,6 +132,7 @@
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
     if (d.metricas) vista.appendChild(metas(d.metricas));
+    if (d.metricas && d.metricas.a_quien_llega) vista.appendChild(aQuien(d.metricas.a_quien_llega));
     if (d.metricas && d.metricas.enfoque_diferencial) vista.appendChild(enfoque(d.metricas.enfoque_diferencial));
     vista.appendChild(mapa("Mapa de entregas por revisar", "Registros de prueba. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
       const s = c.semaforo, ok = ["reportados", "pendientes", "en_disputa"].every((k) => typeof s[k] === "number") && s.reportados > 0;
@@ -167,15 +168,33 @@
           r.nuevas_fuera_de_archivos !== undefined ? el("p", { className: "chico" }, [el("b", {}, formatoCifraPublica(r.nuevas_fuera_de_archivos)), " no estaban en ningún archivo de las alcaldías y ahora están identificadas."]) : null,
           el("p", { className: "chico" }, r.por_ciudad.map((c) => etiquetaCiudad(c.ciudad) + ": " + formatoCifraPublica(c.personas)).join(" · ")),
           el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta."),
+          el("p", { className: "chico" }, "Cada persona queda caracterizada: qué vende, cómo vende (ambulante, puesto fijo o tienda), qué perdió, cuántas personas viven del negocio y, si quiere, el enfoque diferencial."),
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir con las alcaldías. "), "Referencia del reto: en Cali hay 7.263 unidades productivas afectadas."])]),
         el("div", { className: "meta" }, [
           el("p", { className: "suave" }, "2. Apoyos que cualquiera puede consultar"),
           el("p", { className: "grande num" }, porcentaje(a.consultables, a.reportados)),
           el("p", { className: "chico" }, "Tienen qué, cuánto, cuándo y dónde."),
           el("p", { className: "chico" }, [el("b", {}, porcentaje(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."]),
-          el("p", { className: "chico" }, [el("b", {}, "Meta: por definir. "), "No inventamos metas: se comparan cuando la entidad las publique."])])]),
+          el("p", { className: "chico" }, [el("b", {}, "Meta: por definir. "), "No inventamos metas: se comparan cuando la entidad las publique."]),
+          el("p", { className: "chico" }, [el("b", {}, "Línea base: "), "hoy no hay medición. Se fija con la primera carga real de entregas de cada alcaldía y desde ahí YANA la mide todos los días."]),
+          el("p", { className: "chico" }, el("a", { href: "/api/publico/apoyos.csv", download: "apoyos_publicos.csv" }, "Descargar todas las entregas (CSV)"))])]),
       m.complementarios ? el("p", { className: "chico" }, "Otros indicadores: " + formatoCifraPublica(m.complementarios.duplicados_revisados) + " de " + formatoCifraPublica(m.complementarios.duplicados_detectados) + " posibles duplicados ya revisados · " + formatoCifraPublica(m.complementarios.reportes_con_estado_actualizado) + " de " + formatoCifraPublica(m.complementarios.reportes_recibidos) + " reportes ciudadanos con respuesta o en revisión.") : null,
       el("p", { className: "suave chico" }, "Lo observado sale de los registros de YANA, que aún son de prueba.")]);
+  }
+
+  /* A quién afecta: ambulantes, puestos fijos, tenderos y sus familias. Solo totales. */
+  function aQuien(q) {
+    const celda = (g, k) => el("td", { className: "num" }, formatoCifraPublica(g[k]));
+    const f = q.familias;
+    return el("section", { className: "caja", id: "a-quien" }, [
+      el("h2", {}, "¿A quién le llega?"),
+      el("p", { className: "suave" }, "Comerciantes registrados según cómo venden, y las familias que viven de esos negocios."),
+      el("div", { className: "tabla", tabindex: "0", role: "region", "aria-label": "Comerciantes según cómo venden" }, el("table", {}, [
+        el("thead", {}, el("tr", {}, ["Cómo vende", "Solicitudes", "Aprobadas", "Confirmaron que les llegó"].map((t) => el("th", { scope: "col" }, t)))),
+        el("tbody", {}, q.formas.map((g) => el("tr", {}, [el("th", { scope: "row" }, g.grupo), celda(g, "solicitudes"), celda(g, "aprobadas"), celda(g, "confirmadas")])))])),
+      el("p", {}, [el("b", { className: "num" }, typeof f.personas_que_dependen_al_menos === "number" ? "Al menos " + formatoCifraPublica(f.personas_que_dependen_al_menos) : "Sin dato suficiente"),
+        " personas viven de los negocios registrados. ", el("b", {}, formatoCifraPublica(f.negocios_de_4_o_mas_personas)), " negocios sostienen a 4 personas o más."]),
+      el("p", { className: "suave chico" }, "Lo dice cada comerciante al registrarse. Grupos de menos de 5 se ocultan. Con datos de prueba.")]);
   }
 
   /* Enfoque diferencial: ¿llegan los apoyos a quienes más lo necesitan? Solo totales. */

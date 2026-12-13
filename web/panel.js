@@ -154,7 +154,8 @@
     if (seccion === "consolidado") {
       const c = datos.consolidado, conProblemas = (x) => (x.ultima_carga && x.ultima_carga.errores.length) || x.incompletos || x.repetidos_en_la_misma_fuente || x.repetidos_en_otras_fuentes;
       const resumen = el("p", { className: "nota" + (c.alertas_sin_revisar ? " nota-ojo" : " nota-bien") }, c.alertas_sin_revisar ? c.alertas_sin_revisar + " posibles duplicados esperan revisión en Solicitudes." : "No hay posibles duplicados sin revisar.");
-      return { arriba: [cab, resumen], antes: filtros, vacio: "No hay fuentes cargadas aquí.", invita: "Elija una fuente para ver su fecha de corte y las filas con problemas.",
+      const bajar = boton("Descargar registro único (CSV)", async () => { try { await API.descargarRegistroUnico(token()); aviso("Descargado. No trae nombres, documentos ni celulares."); } catch (e) { aviso(e.mensaje, true); } }, "b-texto");
+      return { arriba: [cab, resumen, el("div", { className: "fila" }, [bajar, el("span", { className: "suave chico" }, "Una fila por persona, con un identificador seudónimo. Sirve para cruzar con otras entidades.")])], antes: filtros, vacio: "No hay fuentes cargadas aquí.", invita: "Elija una fuente para ver su fecha de corte y las filas con problemas.",
         items: c.fuentes.filter(aqui).map((x, i) => ({ id: "f" + i, dato: x, titulo: x.fuente, sub: etiquetaCiudad(x.ciudad) + " · " + x.registros + " registros · corte " + (x.corte_hasta || "sin fecha"), et: conProblemas(x) ? el("span", { className: "et et-ojo" }, "Revisar") : el("span", { className: "et et-bien" }, "Completa") })),
         detalle: fuenteConsolidada };
     }
@@ -187,7 +188,8 @@
     return [
       el("div", {}, [el("h2", {}, s.nombre), el("p", { className: "suave" }, "Solicitud " + s.id + " · " + formatoFecha(s.creada))]),
       s.alertas.length ? el("div", { className: "nota nota-ojo" }, [el("b", {}, "Puede ser un duplicado. Revise antes de decidir."), el("ul", { style: "padding-left:20px" }, s.alertas.map((a) => el("li", {}, a.motivo)))]) : el("p", { className: "nota nota-bien" }, "No encontramos duplicados en las tres ciudades."),
-      el("dl", { className: "datos" }, [["Vende", decir(s.tipo_negocio)], ["Perdió", decir(s.perdida)], ["Necesita", decir(s.tipo_apoyo)], ["Lugar", (s.barrio ? s.barrio + ", " : "") + etiquetaCiudad(s.ciudad)]].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
+      el("dl", { className: "datos" }, [["Vende", decir(s.tipo_negocio)], ["Cómo vende", ({ ambulante: "Ambulante", estacionario: "Puesto fijo", tienda: "Tienda o local" })[s.forma_venta] || "Sin dato"],
+        ["Viven del negocio", ({ "1": "1 persona", "2_3": "2 o 3", "4_5": "4 o 5", "6_mas": "6 o más" })[s.personas_hogar] || "Sin dato"], ["Perdió", decir(s.perdida)], ["Necesita", decir(s.tipo_apoyo)], ["Lugar", (s.barrio ? s.barrio + ", " : "") + etiquetaCiudad(s.ciudad)]].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
       s.en_censo ? null : el("p", { className: "suave" }, "Nueva en el registro único: no estaba en los archivos de la ciudad. Eso no es motivo de rechazo."),
       el("div", { className: "paso" }, [
         programas.length > 1 ? campo("programa", "Programa", sel) : null,

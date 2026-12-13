@@ -84,7 +84,9 @@ CREATE TABLE IF NOT EXISTS solicitud (
   creada TEXT NOT NULL,
   decidida TEXT,
   decidida_por TEXT,
-  enfoque_cifrado TEXT               -- respuestas opcionales de enfoque diferencial (JSON cifrado)
+  enfoque_cifrado TEXT,              -- respuestas opcionales de enfoque diferencial (JSON cifrado)
+  forma_venta TEXT,                  -- ambulante, estacionario o tienda
+  personas_hogar TEXT                -- cuántas personas viven del negocio: 1, 2_3, 4_5, 6_mas
 );
 
 CREATE TABLE IF NOT EXISTS alerta_duplicado (
@@ -263,6 +265,9 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(solicitud)")}
     if "enfoque_cifrado" not in columnas:  # bases creadas antes del enfoque diferencial
         con.execute("ALTER TABLE solicitud ADD COLUMN enfoque_cifrado TEXT")
+    for nueva in ("forma_venta", "personas_hogar"):  # bases creadas antes de caracterizar el negocio
+        if nueva not in columnas:
+            con.execute("ALTER TABLE solicitud ADD COLUMN %s TEXT" % nueva)
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(entrega)")}
     if "payload_hmac" not in columnas:
         con.execute("ALTER TABLE entrega ADD COLUMN payload_hmac TEXT")

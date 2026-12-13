@@ -44,6 +44,9 @@ class Nueva(BaseModel):
     tipo_apoyo: str = Field(min_length=1, max_length=60)
     clave_idempotencia: str = Field(min_length=8, max_length=100)
     enfoque: Optional[Enfoque] = None
+    # A quién afecta: cómo vende y cuántas personas viven del negocio (no son datos sensibles).
+    forma_venta: Optional[Literal["ambulante", "estacionario", "tienda"]] = None
+    personas_hogar: Optional[Literal["1", "2_3", "4_5", "6_mas"]] = None
 
     @field_validator("telefono")
     @classmethod
@@ -141,10 +144,11 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
         codigo = nuevo_codigo_consulta()
         solicitud_id = con.execute(
             "INSERT INTO solicitud (persona_id, codigo_hash, codigo_cifrado, ciudad, barrio, tipo_negocio, "
-            "perdida, tipo_apoyo, clave_idempotencia, creada, enfoque_cifrado) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "perdida, tipo_apoyo, clave_idempotencia, creada, enfoque_cifrado, forma_venta, personas_hogar) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (persona_id, huella("consulta", codigo), cifrar(codigo), datos.ciudad, datos.barrio,
              datos.tipo_negocio, datos.perdida, datos.tipo_apoyo, datos.clave_idempotencia, ahora(),
-             _enfoque_cifrado(datos.enfoque))).lastrowid
+             _enfoque_cifrado(datos.enfoque), datos.forma_venta, datos.personas_hogar)).lastrowid
         alertas = _guardar_alertas(con, solicitud_id)
         en_censo = con.execute("SELECT %s FROM persona p WHERE p.id = ?" % EN_CENSO, (persona_id,)).fetchone()[0]
         # Con alerta o fuera del censo, la mira una persona. Nunca se rechaza aquí.
@@ -232,6 +236,7 @@ def lista(con: sqlite3.Connection = Depends(obtener_conexion),
           _: Dict[str, Any] = Depends(requiere_rol("gestor"))) -> List[Dict[str, Any]]:
     filas = con.execute(
         "SELECT s.id, p.nombre_ficticio AS nombre, s.ciudad, s.barrio, s.tipo_negocio, s.perdida, "
+        "s.forma_venta, s.personas_hogar, "
         "s.tipo_apoyo, s.estado, s.motivo, s.creada, %s AS en_censo "
         "FROM solicitud s JOIN persona p ON p.id = s.persona_id "
         "ORDER BY s.estado IN ('aprobada','no_aprobada'), s.id DESC" % EN_CENSO).fetchall()
