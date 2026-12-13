@@ -677,3 +677,13 @@ body:not(.chat-pagina) main{padding-bottom:24px}
   .barra .ctas{grid-column:3;justify-self:end}
   .barra nav{grid-column:1/-1}
 }
+
+/* Menú: texto simple en una línea; el cuadro redondeado aparece solo en la página actual y al pasar el cursor. */
+.barra nav a{white-space:nowrap;border-bottom:0!important;border-radius:12px!important}
+@media(min-width:961px){
+  .barra nav{align-items:center;gap:4px}
+  .barra nav a{min-height:44px;padding:0 14px;align-self:center}
+}
+.barra nav a:not([aria-current]){background:transparent}
+.barra nav a:not([aria-current]):hover{background:var(--tinta);color:var(--papel)}
+.barra nav a[aria-current]{background:var(--tinta);color:var(--papel)}
