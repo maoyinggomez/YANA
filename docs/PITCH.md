@@ -1,0 +1,53 @@
+# Cómo explicar TestimonioCo en 1 minuto
+
+## La idea en una frase
+
+**Hoy la alcaldía dice «entregué». Con TestimonioCo, el apoyo solo cuenta cuando el comerciante dice «me llegó».**
+
+Si alguien recuerda una sola cosa, que sea esa.
+
+## En tres frases (para cualquier persona)
+
+1. El vendedor informal pide el apoyo desde el celular, con botones, sin cuenta bancaria ni matrícula.
+2. Cuando recibe la plata, entrega un código y la app le pregunta: **«¿Le llegó?»**.
+3. Si las dos versiones no coinciden, se abre un caso que no cierra ni la alcaldía ni el vendedor: decide un tercero. La ciudadanía ve los totales, sin nombres.
+
+## Lo que NO hay que explicar en el pitch
+
+HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso va al repositorio. En el video solo cabe una historia.
+
+## Guion del video (75 a 90 segundos)
+
+| Seg. | Pantalla | Se dice |
+|---|---|---|
+| 0–12 | Tablero → **Datos reales** (el $0 grande) | «Hay 642 contratos por el sismo. Solo uno menciona a los vendedores informales, y en datos abiertos vale cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
+| 12–30 | **Chat** → «Pedir un apoyo» | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular, solo con botones. Recibe un código para ver en qué va.» |
+| 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
+| 40–60 | **Chat** → «¿Le llegó?» → «Solo una parte» | «La alcaldía reporta un millón. Rosa dice: me llegó la mitad y me cobraron. Se abre un caso y la alcaldía tiene que probarlo.» |
+| 60–72 | **Panel** (tercero): «Entrega comprobada» | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada. La app es justa con los dos.» |
+| 72–90 | **Tablero** → Demostración | «La ciudadanía ve cuánto se destinó, cuánto llegó y cuánto está en disputa, sin nombres. No basta con entregar la ayuda: hay que demostrar que llegó. TestimonioCo.» |
+
+Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita del video. Que se vea la app real, no diapositivas.
+
+## Cómo responde a cada criterio del jurado
+
+| Criterio | Qué mostrar (una línea) |
+|---|---|
+| Impacto 30 % | Rosa no estaba en ningún registro; ahora tiene código y sabe en qué va |
+| Técnica 25 % | Tres archivos de ciudad distintos → un registro; alerta de duplicado; contratos reales de datos.gov.co |
+| Innovación 20 % | La prueba de entrega la tiene el comerciante, no la entidad |
+| Viabilidad 15 % | Página liviana, botones grandes, cero datos reales, sin librerías pesadas |
+| Pitch 10 % | Una historia: Rosa. Un giro: Carlos |
+
+## Preguntas probables del jurado
+
+- **¿Y si el comerciante miente?** Reclamar no da otro pago. Si su código se usó, hay prueba: el caso de Carlos.
+- **¿Y si la alcaldía miente?** Sin código ni firma con testigo, la alcaldía debe probar la entrega. Es el caso de Rosa.
+- **¿Qué hace la IA?** Entiende una nota de voz («me llegó la mitad») y la convierte en datos que la persona confirma. **No decide nada**: el contraste usa reglas fijas.
+- **¿Datos personales?** Son ficticios (`FIC-000123`). Los documentos se guardan como huella, no tal cual. El tablero oculta los grupos de menos de 5.
+- **¿Por qué no WhatsApp?** El chat web funciona igual en un celular sencillo. WhatsApp es el siguiente paso, con el mismo flujo.
+- **¿Cómo lo adopta el Estado?** Piloto en una ciudad y un programa. La alcaldía opera y la personería hace de tercero.
+
+## Palabras que NO decir
+
+«Detecta fraude», «somos los únicos», «no les pagaron», «conectado con la alcaldía». Decir mejor: «en disputa», «no encontramos otra plataforma que haga esto», «en datos abiertos aparece en $0», «lista para recibir los datos reales».
