@@ -687,3 +687,11 @@ body:not(.chat-pagina) main{padding-bottom:24px}
 .barra nav a:not([aria-current]){background:transparent}
 .barra nav a:not([aria-current]):hover{background:var(--tinta);color:var(--papel)}
 .barra nav a[aria-current]{background:var(--tinta);color:var(--papel)}
+
+/* «Crear cuenta» (de Marcos) vuelve a la barra, como enlace junto a «Pedir apoyo». */
+.barra .cta-sec{display:inline-flex!important;white-space:nowrap}
+@media(max-width:600px){
+  .barra>div{grid-template-columns:auto 1fr}
+  .barra .marca{grid-column:1;justify-self:start}
+  .barra .ctas{grid-column:2;justify-self:end}
+}
