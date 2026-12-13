@@ -54,6 +54,8 @@
   function esPrueba(v, n) { return new RegExp("^FIC-\\d{" + n + "}$").test(v); }
   let modoPrueba = null;  // el botón de prueba solo aparece si la app corre en modo de prueba (DEMO_ABIERTA)
   const borrador = { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
+  /* Lo que la persona ya le contó al asistente (chat.html) llega respondido. */
+  try { Object.assign(borrador.datos, JSON.parse(sessionStorage.getItem("yana_borrador")) || {}); } catch (_) {}
   const guardar = () => {};
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
 
