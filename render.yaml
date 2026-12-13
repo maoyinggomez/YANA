@@ -16,3 +16,5 @@ services:
         value: /tmp/testimonioco.db
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: GOOGLE_MAPS_KEY  # opcional: sin ella se ve el mapa esquemático
+        sync: false
