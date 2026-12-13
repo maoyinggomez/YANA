@@ -39,6 +39,7 @@
 
   var datosRealesCache = null;
   var datosDemoCache = null;
+  var contratosVisibles = 20;
 
   function mostrarMensaje(contenedor, tipo, texto) {
     limpiar(contenedor);
@@ -118,7 +119,7 @@
     }
 
     var tbody = el("tbody");
-    var limite = Math.min(filtrados.length, 100);
+    var limite = Math.min(filtrados.length, contratosVisibles);
     for (var k = 0; k < limite; k++) {
       var item = filtrados[k];
       var valorItem = item.valor !== undefined ? item.valor : item.valor_del_contrato;
@@ -129,7 +130,7 @@
         el("td", {}, window.TC.formatoFecha(item.fecha_firma || item.fecha_de_firma)),
         el("td", {}, window.TC.formatoPesos(valorItem)),
         el("td", {}, item.estado || item.estado_contrato || "Sin dato"),
-        el("td", {}, item.objeto || item.objeto_del_contrato || "Sin dato")
+        el("td", {}, celdaObjeto(item.objeto || item.objeto_del_contrato))
       ]));
     }
 
@@ -149,10 +150,25 @@
     tablaRealesCont.appendChild(tabla);
 
     if (filtrados.length > limite) {
-      tablaRealesCont.appendChild(el("p", { className: "ayuda", style: "padding:0.75rem" },
-        "Mostrando " + limite + " de " + filtrados.length + " contratos."
-      ));
+      tablaRealesCont.appendChild(el("p", { className: "ayuda", style: "padding:0.75rem" }, [
+        "Mostrando " + limite + " de " + filtrados.length + " contratos. ",
+        el("button", {
+          type: "button",
+          className: "btn btn-secundario",
+          onClick: function () { contratosVisibles += 20; dibujarDatosReales(); }
+        }, "Ver 20 más")
+      ]));
     }
+  }
+
+  /* Texto corto; el objeto completo se abre al tocarlo */
+  function celdaObjeto(texto) {
+    var limpio = String(texto || "Sin dato").replace(/\s+/g, " ").trim();
+    if (limpio.length <= 110) return limpio;
+    return el("details", {}, [
+      el("summary", {}, limpio.slice(0, 100) + "…"),
+      el("p", {}, limpio)
+    ]);
   }
 
   function calcularResumenReales(contratos) {
@@ -424,7 +440,10 @@
   /* Eventos iniciales */
   tabReales.addEventListener("click", function () { cambiarPestana("reales"); });
   tabDemo.addEventListener("click", function () { cambiarPestana("demo"); });
-  filtroCiudadReales.addEventListener("change", dibujarDatosReales);
+  filtroCiudadReales.addEventListener("change", function () {
+    contratosVisibles = 20;
+    dibujarDatosReales();
+  });
   filtroCiudadDemo.addEventListener("change", dibujarDemostracion);
   btnRefrescarDemo.addEventListener("click", cargarDemostracion);
   btnDescargarCsv.addEventListener("click", descargarCsv);

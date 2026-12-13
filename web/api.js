@@ -327,7 +327,8 @@
 
   function formatoFecha(iso) {
     if (!iso) return "Sin fecha";
-    var d = new Date(iso);
+    /* Una fecha sin hora se lee en hora local; si no, se corre un día */
+    var d = new Date(String(iso).length === 10 ? iso + "T00:00:00" : iso);
     if (isNaN(d.getTime())) return String(iso);
     var meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     var dia = d.getDate();
