@@ -3,6 +3,10 @@
 El navegador convierte el rostro en 128 números; la foto nunca llega aquí. Esos números son
 un dato sensible (Ley 1581): se piden con autorización aparte, se guardan cifrados y se borran
 con la cuenta. Límite: no detecta una foto puesta frente a la cámara, por eso nunca va sin contraseña.
+
+El rostro es opcional (Ley 1581: nadie está obligado a dar datos sensibles). Sin rostro se entra
+con celular y contraseña, también desde un celular sin cámara buena. En la demostración no se
+guardan caras reales: solo se acepta el «rostro de prueba» que el servidor saca del celular ficticio.
 """
 import base64
 import binascii
@@ -14,7 +18,7 @@ import re
 import secrets
 import sqlite3
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field, field_validator
@@ -33,7 +37,7 @@ VUELTAS = 600000
 class Ingreso(BaseModel):
     telefono: str = Field(min_length=7, max_length=20)
     clave: str = Field(min_length=8, max_length=100)
-    rostro: List[float] = Field(min_length=128, max_length=128)
+    rostro: Optional[List[float]] = Field(default=None, min_length=128, max_length=128)
 
     @field_validator("telefono")
     @classmethod
@@ -46,8 +50,8 @@ class Ingreso(BaseModel):
 
     @field_validator("rostro")
     @classmethod
-    def _numeros(cls, v: List[float]) -> List[float]:
-        if not all(math.isfinite(x) and abs(x) <= 2 for x in v):
+    def _numeros(cls, v: Optional[List[float]]) -> Optional[List[float]]:
+        if v is not None and not all(math.isfinite(x) and abs(x) <= 2 for x in v):
             raise ValueError("No pudimos leer el rostro.")
         return v
 
@@ -55,7 +59,13 @@ class Ingreso(BaseModel):
 class Nueva(Ingreso):
     nombre: str = Field(min_length=2, max_length=80)
     autoriza: bool
-    autoriza_rostro: bool
+    autoriza_rostro: bool = False
+
+
+def rostro_de_prueba(telefono: str) -> List[float]:
+    """128 números ficticios que salen del celular de prueba: misma entrada, mismo «rostro»."""
+    crudo = b"".join(hashlib.sha256(("rostro-prueba:%s:%d" % (telefono, i)).encode()).digest() for i in range(4))
+    return [round((b - 127.5) / 637.5, 4) for b in crudo[:128]]
 
 
 def _hash_clave(clave: str, sal: str) -> str:
@@ -85,10 +95,14 @@ def cuenta_actual(authorization: str = Header(default=""),
 
 @router.post("/cuentas", status_code=201)
 def crear(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
-    if not (datos.autoriza and datos.autoriza_rostro):
-        raise ErrorApp("sin_autorizacion", "Necesitamos sus dos autorizaciones para crear la cuenta.", 422)
+    if not datos.autoriza:
+        raise ErrorApp("sin_autorizacion", "Necesitamos su autorización para crear la cuenta.", 422)
+    if datos.rostro is not None and not datos.autoriza_rostro:
+        raise ErrorApp("sin_autorizacion", "Para guardar su rostro necesitamos esa autorización aparte.", 422)
     if demo_abierta() and not es_ficticio("FIC-000000", datos.telefono):
         raise ErrorApp("solo_ficticios", "En la demostración use un celular 300 000 ####.", 422)
+    if demo_abierta() and datos.rostro is not None and math.dist(datos.rostro, rostro_de_prueba(datos.telefono)) > 1e-6:
+        raise ErrorApp("solo_ficticios", "En la demostración no guardamos caras reales. Use el rostro de prueba.", 422)
     nombre = " ".join(datos.nombre.split())
     sal = secrets.token_hex(16)
     clave_hash = _hash_clave(datos.clave, sal)
@@ -99,7 +113,7 @@ def crear(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion)) -> 
         cuenta_id = con.execute(
             "INSERT INTO cuenta (telefono_hmac, nombre_cifrado, clave_sal, clave_hash, rostro_cifrado, creada) "
             "VALUES (?,?,?,?,?,?)",
-            (telefono, cifrar(nombre), sal, clave_hash, cifrar(json.dumps(datos.rostro)), ahora())).lastrowid
+            (telefono, cifrar(nombre), sal, clave_hash, cifrar(json.dumps(datos.rostro)), ahora())).lastrowid  # sin rostro: «null» cifrado
     return {"token": _token(cuenta_id), "nombre": nombre}
 
 
@@ -114,13 +128,23 @@ def entrar(datos: Ingreso, request: Request, con: sqlite3.Connection = Depends(o
     fila = con.execute("SELECT * FROM cuenta WHERE telefono_hmac = ?", (telefono,)).fetchone()
     # Sin cuenta también se calcula el hash: la demora no revela qué celulares existen.
     calculado = _hash_clave(datos.clave, fila["clave_sal"] if fila else "00" * 16)
+    guardado = json.loads(descifrar(fila["rostro_cifrado"])) if fila else None
     bien = (fila is not None and hmac.compare_digest(calculado, fila["clave_hash"])
-            and math.dist(datos.rostro, json.loads(descifrar(fila["rostro_cifrado"]))) <= DISTANCIA_MAXIMA)
+            and (guardado is None or (datos.rostro is not None and math.dist(datos.rostro, guardado) <= DISTANCIA_MAXIMA)))
     if not bien:
         _contar_intento(por_cuenta)
         _contar_intento(por_ip)
         raise ErrorApp("ingreso_invalido", "El celular, la contraseña o el rostro no coinciden.", 401)
     return {"token": _token(fila["id"]), "nombre": descifrar(fila["nombre_cifrado"])}
+
+
+@router.get("/cuentas/rostro-prueba")
+def rostro_prueba(telefono: str) -> Dict[str, Any]:
+    """Solo en la demostración y solo para celulares ficticios: un rostro inventado, sin cámara ni descarga."""
+    numero = re.sub(r"^57(?=3\d{9}$)", "", re.sub(r"\D", "", telefono))
+    if not demo_abierta() or not es_ficticio("FIC-000000", numero):
+        raise ErrorApp("no_disponible", "El rostro de prueba solo existe en la demostración, con celular 300 000 ####.", 404)
+    return {"rostro": rostro_de_prueba(numero)}
 
 
 @router.get("/cuentas/yo")

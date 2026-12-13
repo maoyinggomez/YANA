@@ -49,7 +49,7 @@ def test_limite_de_intentos(cliente):
 
 
 @pytest.mark.parametrize("cambio", [{"autoriza": False}, {"autoriza_rostro": False}, {"clave": "corta"},
-                                    {"rostro": [0.1] * 5}, {"rostro": None}, {"telefono": "123"}])
+                                    {"rostro": [0.1] * 5}, {"telefono": "123"}])
 def test_datos_que_se_rechazan(cliente, cambio):
     assert crear(cliente, **cambio).status_code == 422
 
@@ -83,3 +83,29 @@ def test_la_sesion_de_comerciante_no_sirve_de_funcionario(cliente):
 def test_en_demostracion_solo_celulares_ficticios(cliente, monkeypatch):
     monkeypatch.setenv("DEMO_ABIERTA", "1")
     assert crear(cliente, telefono="3101234567").status_code == 422
+
+
+def test_el_rostro_es_opcional(cliente):
+    """Ley 1581: nadie está obligado a dar un dato sensible. Sin rostro se entra con celular y contraseña."""
+    r = crear(cliente, rostro=None, autoriza_rostro=False)
+    assert r.status_code == 201
+    assert entrar(cliente, rostro=None).status_code == 200
+
+
+def test_si_guardo_rostro_lo_pide_al_entrar(cliente):
+    crear(cliente)
+    assert entrar(cliente, rostro=None).status_code == 401
+
+
+def test_en_demostracion_no_se_guardan_caras_reales(cliente, monkeypatch):
+    monkeypatch.setenv("DEMO_ABIERTA", "1")
+    assert crear(cliente).status_code == 422  # un rostro cualquiera, como el de una cámara
+    prueba = cliente.get("/api/cuentas/rostro-prueba", params={"telefono": "300 000 1234"}).json()["rostro"]
+    assert crear(cliente, rostro=prueba).status_code == 201
+    assert entrar(cliente, rostro=prueba).status_code == 200
+    assert cliente.get("/api/cuentas/rostro-prueba", params={"telefono": "3101234567"}).status_code == 404
+
+
+def test_rostro_de_prueba_no_existe_fuera_de_la_demostracion(cliente, monkeypatch):
+    monkeypatch.delenv("DEMO_ABIERTA", raising=False)
+    assert cliente.get("/api/cuentas/rostro-prueba", params={"telefono": "3000001234"}).status_code == 404

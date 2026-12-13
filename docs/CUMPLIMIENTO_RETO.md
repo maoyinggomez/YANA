@@ -3,13 +3,13 @@
 Revisión, línea por línea, de los requisitos del reto (MinTIC, GovTech 2026) contra lo que hace YANA hoy.
 Estado: ✅ cumple · 🟡 cumple en parte (se explica qué falta) · ⛔ no aplica en el hackathon.
 
-Cómo se verificó: 123 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
+Cómo se verificó: 143 pruebas automáticas (Python 3.11 y 3.9), revisión de accesibilidad WCAG 2 A/AA sin fallas en todas las páginas y en el panel, recorrido completo en el navegador con base nueva y prueba sin conexión.
 
 ## Requerimientos funcionales
 
 | Req. | Qué pide | Estado | Dónde está |
 |---|---|---|---|
-| RF-01 | Registro por canal sencillo (web liviana o mensajería) | 🟡 | Web liviana (`registro.html`) y chat (`chat.html`), con nota de voz. WhatsApp: el código se guarda en WhatsApp con un toque; no hay bot de WhatsApp porque el reto dice que no hay integraciones habilitadas. |
+| RF-01 | Registro por canal sencillo (web liviana o mensajería) | 🟡 | Web liviana (`registro.html`) y chat (`chat.html`), con nota de voz. WhatsApp sin integración (enlaces wa.me): línea de atención, «avisarle a otro comerciante», compartir una entrega, aviso del gestor a la persona y guardar el código. No hay bot porque el reto dice que no hay integraciones habilitadas. |
 | RF-02 | Celular de gama baja y conectividad limitada | ✅ | Sin librerías ni frameworks (≈216 KB todo el frontend). Las páginas abren sin señal y avisan; el formulario conserva lo escrito y no duplica si se envía otra vez (clave de idempotencia). |
 | RF-03 | Asociar a Manizales, Pereira o Cali | ✅ | Campo ciudad obligatorio; la base solo acepta esas tres. |
 | RF-04 | Información mínima; datos ficticios | ✅ | Documento, celular, nombre, ciudad, barrio, negocio, pérdida y apoyo. Acepta formato real y lo protege: documento solo como huella HMAC; nombre y celular cifrados. Demo con números que no existen (`0000…`, `300 000 …`, `FIC-…`). |
@@ -55,7 +55,7 @@ Cómo se verificó: 123 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | Meta 1: registro único e interoperable | ✅ | Cruce de las tres ciudades y del chat; cada persona caracterizada. El gestor descarga el registro único en CSV, una fila por persona con un identificador seudónimo, sin nombre, documento ni celular; la descarga queda en la bitácora. Meta numérica por definir con la entidad. |
 | Meta 2: apoyos consultables públicamente | ✅ | Porcentaje de entregas con qué, cuánto, cuándo y dónde, y de las confirmadas por quien recibe. Línea base: se fija con la primera carga real de cada alcaldía. Meta por definir con la entidad. |
 | Enfoque diferencial (MinTIC) | ✅ | Paso opcional en el registro (género, edad, etnia, discapacidad, zona rural), cifrado y sin efecto en la decisión; tabla por grupo en «Cuentas», solo totales de 5 o más. Ver [`APROPIACION_TIC.md`](APROPIACION_TIC.md). |
-| RNF-08 Canal familiar | 🟡 | Web liviana y chat; WhatsApp solo para guardar el código (ver RF-01). |
+| RNF-08 Canal familiar | ✅ | Web liviana y chat; WhatsApp como puerta de entrada y para avisar y compartir (ver RF-01). |
 | RNF-09 Interoperabilidad CSV y JSON | ✅ | Carga de CSV (`;` o `,`) y JSON con columnas distintas por ciudad. |
 | RNF-10 Calidad de datos | ✅ | Filas rechazadas, incompletos, repetidos y fechas de corte a la vista (RF-29); comparación en vivo con datos.gov.co. |
 | RNF-11 Acceso interno restringido | ✅ | Sesión con rol; un rol no hereda de otro. |
@@ -100,3 +100,11 @@ Cómo se verificó: 123 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 | NEG-10 | ✅ | Sin bot de WhatsApp: web liviana y chat; el código se guarda en WhatsApp con un toque. |
 | EDGE-08 | ✅ | Un valor desconocido se muestra como «Sin valor reportado», nunca como 0. |
 | EDGE-02, 03, 07, 09, 13, 14 | 🟡 | Dependen de reglas que el reto deja por definir (unidad de elegibilidad, compatibilidad entre programas, entregas por partes, reversiones, traslados, cierre de programas). |
+
+## Agregado el 13-12-2026
+
+| Tema | Estado | Cómo |
+|---|---|---|
+| Quién da el apoyo y cómo llega | ✅ | Cada programa dice quién lo da (alcaldía, gobernación, nación, privado) y cómo llega (billetera digital sin cuenta bancaria, efectivo, transferencia, en especie). En Cuentas, en cada entrega pública y en el CSV. |
+| Formación TIC (MinTIC) | ✅ | Al terminar el registro, invitación opcional a aprender a vender por WhatsApp, cobrar con el celular o llevar las cuentas. |
+| Cuenta con rostro sin datos reales | ✅ | El rostro es opcional (Ley 1581). En la demostración el servidor rechaza caras reales y solo acepta un «rostro de prueba» inventado a partir del celular ficticio; no se descarga la librería facial. Fuera de la demo, la cámara solo se descarga (8 MB) si la persona la elige. |

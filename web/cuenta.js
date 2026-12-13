@@ -8,7 +8,8 @@
   const K_SESION = "yana_cuenta";
   const MODELOS = "./vendor/face/model";
 
-  let modo = "crear", rostro = null, camara = null, libreria = null;
+  let modo = "crear", rostro = null, camara = null, libreria = null, demo = false;
+  let leerCelular = () => "";
 
   const sesion = {
     leer() { try { return sessionStorage.getItem(K_SESION); } catch (_) { return null; } },
@@ -41,8 +42,20 @@
   function pasoRostro() {
     const video = el("video", { playsinline: "", "aria-label": "Imagen de su cámara", className: "oculto", style: "width:100%;max-width:360px;border-radius:12px;transform:scaleX(-1)" });
     video.muted = true;
-    const estado = el("p", { className: "nota", role: "status" }, "Póngase de frente, con buena luz y sin gafas oscuras.");
-    const boton = el("button", { type: "button", className: "b", onclick: tocar }, "Abrir la cámara");
+    const estado = el("p", { className: "nota", role: "status" }, demo ? "Sin rostro por ahora." : "Póngase de frente, con buena luz y sin gafas oscuras.");
+    const boton = el("button", { type: "button", className: "b", onclick: tocar }, "Usar mi cámara");
+    const peso = el("p", { className: "suave chico" }, "La cámara descarga unos 8 MB la primera vez. Mejor con wifi.");
+    /* Demostración: nunca se captura una cara real. El servidor da un rostro inventado para el celular de prueba. */
+    const prueba = el("button", { type: "button", className: "b", onclick: async () => {
+      const tel = leerCelular();
+      if (!/^300000\d{4}$/.test(tel)) { aviso("Primero escriba un celular de prueba: 300 000 ####.", true); return; }
+      try { rostro = (await API.rostroPrueba(tel)).rostro; estado.textContent = "✓ Rostro de prueba listo. No se usó la cámara."; }
+      catch (e) { aviso(e.mensaje, true); }
+    } }, "Usar rostro de prueba");
+    const quitar = el("button", { type: "button", className: "b b-texto", onclick: () => {
+      apagar(); video.classList.add("oculto"); rostro = null; boton.textContent = "Usar mi cámara";
+      estado.textContent = "Sin rostro. Entrará con celular y contraseña.";
+    } }, "Seguir sin rostro");
 
     async function tocar() {
       boton.disabled = true;
@@ -71,11 +84,15 @@
         }
       } catch (_) {
         apagar(); video.classList.add("oculto");
-        boton.textContent = "Abrir la cámara";
+        boton.textContent = "Usar mi cámara";
         estado.textContent = "No pudimos usar la cámara. Revise el permiso e intente.";
       } finally { boton.disabled = false; }
     }
-    return el("fieldset", { className: "campo" }, [el("legend", {}, "Verificación facial"), estado, video, boton]);
+    return el("fieldset", { className: "campo" }, [el("legend", {}, "Verificación facial (opcional)"),
+      el("p", { className: "suave chico" }, "Si no la usa, entra con su celular y su contraseña. Funciona igual."),
+      estado, video,
+      demo ? el("p", { className: "nota chico" }, "Demostración: no usamos caras reales. Toque «Usar rostro de prueba».") : null,
+      el("div", { className: "fila botones" }, demo ? [prueba, quitar] : [boton, quitar]), demo ? null : peso]);
   }
 
   function campo(id, texto, extra) {
@@ -94,7 +111,8 @@
     const celular = campo("telefono", "Celular", { type: "tel", autocomplete: "tel-national", maxlength: "20" });
     const clave = campo("clave", "Contraseña (mínimo 8 letras o números)", { type: "password", autocomplete: crear ? "new-password" : "current-password", maxlength: "100" });
     const datos = casilla("Autorizo el tratamiento de mis datos para mi cuenta (Ley 1581).");
-    const cara = casilla("Autorizo usar mi rostro, un dato sensible, solo para entrar. Puedo borrarlo.");
+    const cara = casilla("Si uso mi rostro: autorizo usarlo, un dato sensible, solo para entrar. Puedo borrarlo.");
+    leerCelular = () => celular.entrada.value.replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
     const enviar = el("button", { type: "submit", className: "b b-si" }, crear ? "Crear cuenta" : "Entrar");
     const f = el("form", { noValidate: true }, [
       crear ? nombre.nodo : null, celular.nodo, clave.nodo,
@@ -111,14 +129,14 @@
       const falla = crear && nombre.entrada.value.trim().length < 2 ? "Escriba su nombre."
         : !/^3\d{9}$/.test(tel) ? "El celular tiene 10 dígitos y empieza por 3."
           : clave.entrada.value.length < 8 ? "La contraseña necesita al menos 8 caracteres."
-            : crear && !(datos.entrada.checked && cara.entrada.checked) ? "Marque las dos autorizaciones."
-              : !rostro ? "Falta verificar su rostro." : "";
+            : crear && !datos.entrada.checked ? "Marque la autorización de sus datos."
+              : crear && rostro && !cara.entrada.checked ? "Marque la autorización del rostro, o toque «Seguir sin rostro»." : "";
       if (falla) { aviso(falla, true); return; }
       enviar.disabled = true;
       const envio = { telefono: tel, clave: clave.entrada.value, rostro: rostro };
       try {
         const r = crear
-          ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: true }))
+          ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: !!rostro && cara.entrada.checked }))
           : await API.entrarCuenta(envio);
         sesion.poner(r.token);
         dentro(r.nombre);
@@ -126,7 +144,7 @@
     });
 
     pintar(crear ? "Crear cuenta" : "Entrar a mi cuenta", [
-      el("p", { className: "suave" }, "Con su celular, una contraseña y su rostro."),
+      el("p", { className: "suave" }, "Con su celular y una contraseña. El rostro es opcional."),
       el("p", { className: "nota" }, "La cuenta es opcional. Puede pedir el apoyo sin ella."), f]);
   }
 
@@ -158,6 +176,11 @@
     [h].concat(nodos).forEach((n) => raiz.appendChild(n));
   }
 
-  if (sesion.leer()) API.miCuenta(sesion.leer()).then((c) => dentro(c.nombre)).catch(() => { sesion.quitar(); formulario(); });
-  else formulario();
+  /* ¿Es la demostración? Si el servidor da rostro de prueba para un celular ficticio, sí. */
+  async function arrancar() {
+    try { await API.rostroPrueba("3000000000"); demo = true; } catch (_) { demo = false; }
+    if (sesion.leer()) API.miCuenta(sesion.leer()).then((c) => dentro(c.nombre)).catch(() => { sesion.quitar(); formulario(); });
+    else formulario();
+  }
+  arrancar();
 })();
