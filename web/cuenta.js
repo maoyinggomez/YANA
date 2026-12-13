@@ -41,7 +41,7 @@
   }
   window.addEventListener("pagehide", apagar);
 
-  function pasoRostro() {
+  function pasoRostro(paraRecuperar) {
     const video = el("video", { playsinline: "", "aria-label": "Imagen de su cámara", className: "oculto", style: "width:100%;max-width:360px;border-radius:12px;transform:scaleX(-1)" });
     video.muted = true;
     const estado = el("p", { className: "nota", role: "status" }, demo ? "Demostración: no usamos caras reales." : "Póngase de frente, con buena luz y sin gafas oscuras.");
@@ -51,7 +51,7 @@
     const prueba = el("button", { type: "button", className: "b", onclick: async () => {
       const tel = leerCelular();
       if (!/^300000\d{4}$/.test(tel)) { aviso("Primero escriba un celular de prueba: 300 000 ####.", true); return; }
-      try { rostro = (await API.rostroPrueba(tel)).rostro; estado.textContent = "✓ Rostro de prueba listo. No se usó la cámara."; }
+      try { rostro = (await API.rostroPrueba(tel)).rostro; estado.textContent = "✓ Rostro de prueba listo."; }
       catch (e) { aviso(e.mensaje, true); }
     } }, "Usar rostro de prueba");
 
@@ -77,7 +77,7 @@
             rostro = Array.from(caras[0].descriptor);
             apagar(); video.classList.add("oculto");
             boton.textContent = "Volver a capturar";
-            estado.textContent = "✓ Rostro capturado. La foto no se guarda.";
+            estado.textContent = "✓ Rostro capturado.";
           }
         }
       } catch (_) {
@@ -86,8 +86,8 @@
         estado.textContent = "No pudimos usar la cámara. Revise el permiso e intente.";
       } finally { boton.disabled = false; }
     }
-    return el("fieldset", { className: "campo rostro-paso" }, [el("legend", {}, "Verificación facial (opcional)"),
-      el("p", { className: "suave chico" }, "Si no la usa, entra con su celular y su contraseña."),
+    return el("fieldset", { className: "campo rostro-paso" }, [el("legend", {}, paraRecuperar ? "Verifique que es usted" : "Verificación facial (opcional)"),
+      el("p", { className: "suave chico" }, paraRecuperar ? "Mire a la cámara. Lo comparamos con el rostro que guardó." : "Si no la usa, entra con su celular y su contraseña."),
       estado, video, demo ? prueba : boton]);
   }
 
@@ -103,7 +103,36 @@
     return { entrada: entrada, nodo: el("label", { className: "acepto" }, [entrada, el("span", {}, texto)]) };
   }
 
+  /* Olvidó la contraseña: celular + su rostro → contraseña nueva. Solo si guardó su rostro. */
+  function recuperar() {
+    apagar(); rostro = null;
+    const celular = campo("telefono", "Celular", { type: "tel", autocomplete: "tel-national", maxlength: "20" });
+    const clave = campo("clave", "Contraseña nueva (mínimo 8 letras o números)", { type: "password", autocomplete: "new-password", maxlength: "100" });
+    leerCelular = () => celular.entrada.value.replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
+    const enviar = el("button", { type: "submit", className: "b b-si" }, "Cambiar contraseña");
+    const f = el("form", { noValidate: true }, [celular.nodo, pasoRostro(true), clave.nodo,
+      el("div", { className: "fila botones" }, [
+        el("button", { type: "button", className: "b b-texto", onclick: () => { modo = "entrar"; formulario(); } }, "Volver"), enviar])]);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const tel = leerCelular();
+      const falla = !/^3\d{9}$/.test(tel) ? "El celular tiene 10 dígitos y empieza por 3."
+        : !rostro ? "Primero verifique su rostro." : clave.entrada.value.length < 8 ? "La contraseña nueva necesita al menos 8 caracteres." : "";
+      if (falla) { aviso(falla, true); return; }
+      enviar.disabled = true;
+      try {
+        const r = await API.recuperarCuenta({ telefono: tel, rostro: rostro, clave_nueva: clave.entrada.value });
+        sesion.poner(r.token); aviso("Listo. Cambiamos su contraseña.");
+        if (volver) { location.href = volver; return; }
+        dentro(r.nombre);
+      } catch (e) { aviso(e.mensaje, true); enviar.disabled = false; }
+    });
+    pintar("Recuperar mi contraseña", [
+      el("p", { className: "suave" }, "Con su rostro, si lo guardó al crear la cuenta. Si no lo guardó, le ayudamos por WhatsApp."), f]);
+  }
+
   function formulario() {
+    if (modo === "recuperar") { recuperar(); return; }
     apagar(); rostro = null;
     const crear = modo === "crear";
     const nombre = campo("nombre", "Nombre y apellidos", { autocomplete: "name", maxlength: "80" });
@@ -120,7 +149,8 @@
       el("div", { className: "fila botones" }, [
         el("button", { type: "button", className: "b b-texto", onclick: () => { modo = crear ? "entrar" : "crear"; formulario(); } },
           crear ? "Ya tengo cuenta" : "Quiero crear una cuenta"),
-        enviar])]);
+        enviar]),
+      crear ? null : el("p", { className: "olvido" }, el("button", { type: "button", className: "enlace-info boton-enlace", onclick: () => { modo = "recuperar"; formulario(); } }, "¿Olvidó su contraseña? Recupérela con su rostro"))]);
 
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();

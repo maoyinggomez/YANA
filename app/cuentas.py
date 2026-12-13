@@ -138,6 +138,39 @@ def entrar(datos: Ingreso, request: Request, con: sqlite3.Connection = Depends(o
     return {"token": _token(fila["id"]), "nombre": descifrar(fila["nombre_cifrado"])}
 
 
+class Recuperar(BaseModel):
+    telefono: str = Field(min_length=7, max_length=20)
+    rostro: List[float] = Field(min_length=128, max_length=128)
+    clave_nueva: str = Field(min_length=8, max_length=100)
+
+    _celular = field_validator("telefono")(Ingreso._celular.__func__)
+    _numeros = field_validator("rostro")(Ingreso._numeros.__func__)
+
+
+@router.post("/cuentas/recuperar")
+def recuperar(datos: Recuperar, request: Request, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
+    """Olvidó la contraseña: si la cuenta guardó rostro y coincide, pone una contraseña nueva.
+
+    Mismo límite de intentos que al entrar y la misma respuesta si el celular no existe o no tiene rostro.
+    """
+    telefono = huella("telefono", datos.telefono)
+    ip = request.client.host if request.client else "desconocido"
+    por_cuenta = _clave_intentos("cuenta:" + telefono)
+    por_ip = _clave_intentos("cuenta-ip:" + ip)
+    if _limitado(por_cuenta, MAX_INTENTOS_INGRESO) or _limitado(por_ip, MAX_INTENTOS_IP):
+        raise ErrorApp("demasiados_intentos", "Espere unos minutos antes de intentar otra vez.", 429)
+    fila = con.execute("SELECT * FROM cuenta WHERE telefono_hmac = ?", (telefono,)).fetchone()
+    guardado = json.loads(descifrar(fila["rostro_cifrado"])) if fila else None
+    if guardado is None or math.dist(datos.rostro, guardado) > DISTANCIA_MAXIMA:
+        _contar_intento(por_cuenta)
+        _contar_intento(por_ip)
+        raise ErrorApp("recuperar_invalido", "No pudimos verificar su rostro con ese celular. Si no guardó su rostro, escríbanos por WhatsApp.", 401)
+    sal = secrets.token_hex(16)
+    with transaccion(con):
+        con.execute("UPDATE cuenta SET clave_sal = ?, clave_hash = ? WHERE id = ?", (sal, _hash_clave(datos.clave_nueva, sal), fila["id"]))
+    return {"token": _token(fila["id"]), "nombre": descifrar(fila["nombre_cifrado"])}
+
+
 @router.get("/cuentas/rostro-prueba")
 def rostro_prueba(telefono: str) -> Dict[str, Any]:
     """Solo en la demostración y solo para celulares ficticios: un rostro inventado, sin cámara ni descarga."""

@@ -109,3 +109,25 @@ def test_en_demostracion_no_se_guardan_caras_reales(cliente, monkeypatch):
 def test_rostro_de_prueba_no_existe_fuera_de_la_demostracion(cliente, monkeypatch):
     monkeypatch.delenv("DEMO_ABIERTA", raising=False)
     assert cliente.get("/api/cuentas/rostro-prueba", params={"telefono": "3000001234"}).status_code == 404
+
+
+def test_recuperar_la_clave_con_el_rostro(cliente):
+    crear(cliente)
+    r = cliente.post("/api/cuentas/recuperar", json={"telefono": "3000001234", "rostro": [0.11] * 128, "clave_nueva": "Nueva-2026"})
+    assert r.status_code == 200 and r.json()["nombre"] == "Luz Marina Ospina"
+    assert entrar(cliente, clave="Nueva-2026").status_code == 200
+    assert entrar(cliente).status_code == 401  # la vieja ya no sirve
+
+
+@pytest.mark.parametrize("cambio", [{"rostro": OTRO}, {"telefono": "3000009999"}])
+def test_recuperar_no_deja_con_otro_rostro_ni_otro_celular(cliente, cambio):
+    crear(cliente)
+    datos = dict({"telefono": "3000001234", "rostro": ROSTRO, "clave_nueva": "Nueva-2026"}, **cambio)
+    assert cliente.post("/api/cuentas/recuperar", json=datos).status_code == 401
+    assert entrar(cliente).status_code == 200  # la clave sigue igual
+
+
+def test_sin_rostro_guardado_no_se_recupera_con_rostro(cliente):
+    crear(cliente, rostro=None, autoriza_rostro=False)
+    r = cliente.post("/api/cuentas/recuperar", json={"telefono": "3000001234", "rostro": ROSTRO, "clave_nueva": "Nueva-2026"})
+    assert r.status_code == 401
