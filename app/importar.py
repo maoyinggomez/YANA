@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 
 from app import base, seguridad
@@ -23,10 +23,13 @@ ALIASES = {
     "tipo_negocio": ("actividad", "negocio", "actividad_comercial", "actividad comercial", "tipo negocio"),
     "tipo_apoyo": ("ayuda", "programa", "linea", "tipo apoyo"),
     "fecha_corte": ("corte", "fecha registro", "fecha_corte", "fecha corte", "fecha"),
+    "id_origen": ("id", "id_registro", "id registro", "id fuente", "id_fuente", "consecutivo", "radicado"),
 }
+PROPOSITO = "Registro único y seguimiento de apoyos tras el sismo"
 
 
 def _normalizar_fila(row: Dict[str, Any], fuente: str, numero: int) -> Dict[str, str]:
+    """Valida una fila. Los motivos de error nunca repiten el valor recibido (puede ser un dato personal)."""
     if not isinstance(row, dict):
         raise ValueError("La fila debe ser un objeto")
     lowered = {str(k).strip().lower(): v for k, v in row.items() if k is not None}
@@ -36,15 +39,23 @@ def _normalizar_fila(row: Dict[str, Any], fuente: str, numero: int) -> Dict[str,
         out[destino] = str(val).strip() if val is not None else ""
     out["ciudad"] = out["ciudad"].lower()
     out["fuente"] = fuente
-    out["referencia"] = "%s:%s" % (fuente, numero)
+    out["fila"] = str(numero)
     obligatorios = ("documento", "nombre", "telefono", "ciudad", "tipo_negocio", "tipo_apoyo", "fecha_corte")
     if any(not out[x] for x in obligatorios):
         raise ValueError("Faltan campos obligatorios")
     out["documento"], out["telefono"] = _documento(out["documento"]), _celular(out["telefono"])
     if not out["documento"] or not out["telefono"]:
         raise ValueError("Documento o celular con formato inválido")
+    if seguridad.demo_abierta() and not seguridad.es_ficticio(out["documento"], out["telefono"]):
+        raise ValueError("En la demostración solo se aceptan datos ficticios")
     if out["ciudad"] not in base.CIUDADES:
         raise ValueError("Ciudad no reconocida")
+    try:
+        datetime.strptime(out["fecha_corte"][:10], "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Fecha de corte inválida: use AAAA-MM-DD")
+    out["fecha_corte"] = out["fecha_corte"][:10]
+    out["id_origen"] = re.sub(r"[^\w\-]", "", out.get("id_origen", ""))[:60]
     return out
 
 
@@ -65,21 +76,16 @@ def _celular(valor: str) -> str:
     return limpio if re.fullmatch(r"3\d{9}", limpio) else ""
 
 
-def anotar_carga(con: sqlite3.Connection, fuente: str, por: str, leidas: int, importadas: int,
-                 errores: List[Dict[str, Any]]) -> None:
-    con.execute("INSERT INTO carga_fuente (fuente, cargado, por, leidas, importadas, errores) VALUES (?,?,?,?,?,?)",
-                (fuente, base.ahora(), por, leidas, importadas,
-                 json.dumps([{"fila": e["fila"], "motivo": e["motivo"]} for e in errores], ensure_ascii=False)))
-
-
 def _leer_contenido(contenido: bytes, fuente: str) -> Tuple[List[Dict[str, str]], List[Dict[str, Any]]]:
     filas: List[Dict[str, str]] = []
     errores: List[Dict[str, Any]] = []
     try:
         if Path(fuente).suffix.lower() == ".json":
             raw = json.loads(contenido.decode("utf-8-sig"))
-            if not isinstance(raw, list):
-                raw = raw.get("filas", []) if isinstance(raw, dict) else []
+            if isinstance(raw, dict) and isinstance(raw.get("filas"), list):
+                raw = raw["filas"]
+            elif not isinstance(raw, list):  # antes se volvía una carga vacía sin avisar
+                raise ValueError("el JSON debe ser una lista de filas o un objeto con la lista «filas»")
         else:
             texto = contenido.decode("utf-8-sig")
             dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=";,")
@@ -89,7 +95,11 @@ def _leer_contenido(contenido: bytes, fuente: str) -> Tuple[List[Dict[str, str]]
                 filas.append(_normalizar_fila(row, fuente, n))
             except (TypeError, ValueError) as exc:
                 errores.append({"fila": n, "fuente": fuente, "motivo": str(exc)})
-    except (OSError, ValueError, UnicodeDecodeError, json.JSONDecodeError, csv.Error) as exc:
+    except json.JSONDecodeError as exc:
+        errores.append({"fila": None, "fuente": fuente, "motivo": "No se pudo leer el archivo: JSON mal formado (línea %d)" % exc.lineno})
+    except UnicodeDecodeError:
+        errores.append({"fila": None, "fuente": fuente, "motivo": "No se pudo leer el archivo: guárdelo en UTF-8"})
+    except (OSError, ValueError, csv.Error) as exc:
         errores.append({"fila": None, "fuente": fuente, "motivo": "No se pudo leer el archivo: %s" % exc})
     return filas, errores
 
@@ -102,22 +112,147 @@ def cargar_archivo(ruta: str) -> Tuple[List[Dict[str, str]], List[Dict[str, Any]
         return [], [{"fila": None, "fuente": path.name, "motivo": "No se pudo leer el archivo: %s" % exc}]
 
 
-def importar_filas(con: sqlite3.Connection, filas: List[Dict[str, str]]) -> int:
-    cantidad = 0
+CAMPOS_PUBLICOS = ("ciudad", "tipo_negocio", "tipo_apoyo", "fecha_corte")
+
+
+def _referencia(f: Dict[str, str]) -> str:
+    """ID estable del registro de origen. Con ID propio de la fuente, ese; si no, la huella del documento.
+    No depende del nombre del archivo ni del número de fila: reenviar o corregir no duplica."""
+    if f.get("id_origen"):
+        return "%s:id:%s" % (f["ciudad"], f["id_origen"])
+    return "%s:doc:%s" % (f["ciudad"], seguridad.huella("documento", f["documento"])[:24])
+
+
+def _huella_fila(f: Dict[str, str]) -> str:
+    cuerpo = {k: f[k] for k in ("documento", "nombre", "telefono") + CAMPOS_PUBLICOS}
+    return seguridad.huella_exacta("fila_fuente", json.dumps(cuerpo, sort_keys=True, ensure_ascii=False))
+
+
+def analizar(con: sqlite3.Connection, filas: List[Dict[str, str]],
+             errores: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Primer paso de la carga: clasifica cada fila sin escribir nada.
+
+    nueva: el registro de origen no existía. sin_cambios: mismo ID y mismo contenido.
+    corregida: mismo ID y contenido distinto (queda como nueva versión). Un ID repetido
+    dentro del mismo archivo es un error: no se elige una fila a ciegas.
+    """
+    errores = list(errores)
+    vistos: Dict[str, str] = {}
+    plan: List[Dict[str, Any]] = []
+    for f in filas:
+        ref = _referencia(f)
+        if ref in vistos:
+            errores.append({"fila": int(f["fila"]), "fuente": f["fuente"],
+                            "motivo": "Registro repetido en el archivo (también en la fila %s)" % vistos[ref]})
+            continue
+        vistos[ref] = f["fila"]
+        previo = con.execute("SELECT id, persona_id, huella_contenido, version, " + ", ".join(CAMPOS_PUBLICOS) +
+                             " FROM registro_fuente WHERE referencia = ? ORDER BY id LIMIT 1", (ref,)).fetchone()
+        huella_fila = _huella_fila(f)
+        if previo is None:
+            accion = "nueva"
+        elif previo["huella_contenido"] == huella_fila:
+            accion = "sin_cambios"
+        elif previo["huella_contenido"] is None and all((previo[c] or "") == f[c] for c in CAMPOS_PUBLICOS):
+            accion = "sin_cambios"  # registro de antes del versionado: solo se le completa la huella
+        else:
+            accion = "corregida"
+        plan.append({"accion": accion, "fila": f, "referencia": ref, "huella": huella_fila, "previo": previo})
+    errores.sort(key=lambda e: (e["fila"] is not None, e["fila"] or 0))
+    cuenta = {k: sum(1 for p in plan if p["accion"] == k) for k in ("nueva", "sin_cambios", "corregida")}
+    return {"plan": plan, "errores": errores, "nuevas": cuenta["nueva"], "sin_cambios": cuenta["sin_cambios"],
+            "corregidas": cuenta["corregida"], "leidas": len(filas) + len(errores) - sum(1 for e in errores if e["fila"] is None)}
+
+
+def aplicar(con: sqlite3.Connection, analisis: Dict[str, Any], fuente: str, por: str,
+            autoriza_referencia: str, proposito: str) -> Dict[str, Any]:
+    """Escribe la carga: personas, registros, versiones, resumen y bitácora, todo en una sola transacción."""
+    ahora = base.ahora()
+    with base.transaccion(con):
+        carga_id = con.execute(
+            "INSERT INTO carga_fuente (fuente, cargado, por, leidas, importadas, errores, nuevas, sin_cambios, corregidas, "
+            "autoriza_referencia, proposito) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (fuente, ahora, por, analisis["leidas"], analisis["nuevas"] + analisis["corregidas"],
+             json.dumps([{"fila": e["fila"], "motivo": e["motivo"]} for e in analisis["errores"]], ensure_ascii=False),
+             analisis["nuevas"], analisis["sin_cambios"], analisis["corregidas"], autoriza_referencia, proposito)).lastrowid
+        for p in analisis["plan"]:
+            f = p["fila"]
+            if p["accion"] == "sin_cambios":
+                if p["previo"]["huella_contenido"] is None:
+                    con.execute("UPDATE registro_fuente SET huella_contenido = ? WHERE id = ?", (p["huella"], p["previo"]["id"]))
+                continue
+            datos_persona = (seguridad.cifrar(f["nombre"]), seguridad.huella("documento", f["documento"]),
+                             seguridad.huella("telefono", f["telefono"]))
+            if p["accion"] == "nueva":
+                # El nombre va cifrado; documento y celular, solo como huella. La autorización está en la carga.
+                persona_id = con.execute("INSERT INTO persona (nombre_ficticio, documento_hmac, telefono_hmac, autorizacion_fecha) "
+                                         "VALUES (?,?,?,NULL)", datos_persona).lastrowid
+                registro_id = con.execute(
+                    "INSERT INTO registro_fuente (persona_id, fuente, ciudad, tipo_negocio, tipo_apoyo, fecha_corte, referencia, "
+                    "huella_contenido, version, carga_id, actualizado) VALUES (?,?,?,?,?,?,?,?,1,?,?)",
+                    (persona_id, fuente, f["ciudad"], f["tipo_negocio"], f["tipo_apoyo"], f["fecha_corte"], p["referencia"],
+                     p["huella"], carga_id, ahora)).lastrowid
+                version, cambios = 1, ["registro nuevo"]
+            else:
+                previo = p["previo"]
+                persona = con.execute("SELECT documento_hmac, telefono_hmac, nombre_ficticio FROM persona WHERE id = ?",
+                                      (previo["persona_id"],)).fetchone()
+                cambios = [c for c in CAMPOS_PUBLICOS if (previo[c] or "") != f[c]]
+                if persona["documento_hmac"] != datos_persona[1]:
+                    cambios.append("documento")
+                if persona["telefono_hmac"] != datos_persona[2]:
+                    cambios.append("celular")
+                if seguridad.nombre_legible(persona["nombre_ficticio"]) != f["nombre"]:
+                    cambios.append("nombre")
+                con.execute("UPDATE persona SET nombre_ficticio = ?, documento_hmac = ?, telefono_hmac = ? WHERE id = ?",
+                            datos_persona + (previo["persona_id"],))
+                version = (previo["version"] or 1) + 1
+                con.execute("UPDATE registro_fuente SET fuente = ?, ciudad = ?, tipo_negocio = ?, tipo_apoyo = ?, fecha_corte = ?, "
+                            "huella_contenido = ?, version = ?, carga_id = ?, actualizado = ? WHERE id = ?",
+                            (fuente, f["ciudad"], f["tipo_negocio"], f["tipo_apoyo"], f["fecha_corte"], p["huella"], version,
+                             carga_id, ahora, previo["id"]))
+                registro_id = previo["id"]
+            con.execute("INSERT INTO registro_version (registro_id, version, huella_contenido, carga_id, fecha, cambios) "
+                        "VALUES (?,?,?,?,?,?)", (registro_id, version, p["huella"], carga_id, ahora,
+                                                 json.dumps(cambios or ["formato"], ensure_ascii=False)))
+        base.anotar(con, por, "fuente_cargada", "carga:%d" % carga_id,
+                    "%d nuevas, %d corregidas, %d sin cambios, %d con error" % (
+                        analisis["nuevas"], analisis["corregidas"], analisis["sin_cambios"], len(analisis["errores"])))
+    return {"carga_id": carga_id}
+
+
+def resumen_carga(analisis: Dict[str, Any]) -> Dict[str, Any]:
+    return {"leidas": analisis["leidas"], "nuevas": analisis["nuevas"], "sin_cambios": analisis["sin_cambios"],
+            "corregidas": analisis["corregidas"], "filas": analisis["nuevas"] + analisis["corregidas"],
+            "errores": [{"fila": e["fila"], "motivo": e["motivo"]} for e in analisis["errores"]]}
+
+
+def importar_filas(con: sqlite3.Connection, filas: List[Dict[str, str]], fuente: str = "", por: str = "sistema",
+                   autoriza_referencia: str = "Datos ficticios de prueba", proposito: str = PROPOSITO) -> int:
+    """Atajo para pruebas y ejemplos: analiza y aplica. Devuelve cuántos registros nuevos o corregidos quedaron."""
+    analisis = analizar(con, filas, [])
+    aplicar(con, analisis, fuente or (filas[0]["fuente"] if filas else "sin_fuente"), por, autoriza_referencia, proposito)
+    return analisis["nuevas"] + analisis["corregidas"]
+
+
+def proteger_nombres(con: sqlite3.Connection) -> int:
+    """Bases creadas antes de cifrar las cargas: cifra los nombres que quedaron en claro."""
+    filas = con.execute("SELECT id, nombre_ficticio FROM persona WHERE nombre_ficticio NOT LIKE 'gAAAA%'").fetchall()
     with base.transaccion(con):
         for f in filas:
-            if con.execute("SELECT 1 FROM registro_fuente WHERE fuente=? AND referencia=?", (f["fuente"], f["referencia"])).fetchone():
-                continue
-            persona_id = con.execute("INSERT INTO persona (nombre_ficticio, documento_hmac, telefono_hmac, autorizacion_fecha) VALUES (?,?,?,?)",
-                                     (f["nombre"], seguridad.huella("documento", f["documento"]), seguridad.huella("telefono", f["telefono"]), f["fecha_corte"])).lastrowid
-            con.execute("INSERT INTO registro_fuente (persona_id, fuente, ciudad, tipo_negocio, tipo_apoyo, fecha_corte, referencia) VALUES (?,?,?,?,?,?,?)",
-                        (persona_id, f["fuente"], f["ciudad"], f["tipo_negocio"], f["tipo_apoyo"], f["fecha_corte"], f["referencia"]))
-            cantidad += 1
-    return cantidad
+            con.execute("UPDATE persona SET nombre_ficticio = ? WHERE id = ?", (seguridad.cifrar(f["nombre_ficticio"]), f["id"]))
+    return len(filas)
 
 
 @router.post("/gestor/fuentes")
-async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")), con: sqlite3.Connection = Depends(base.obtener_conexion)):
+async def cargar_fuente(archivo: UploadFile = File(...), confirmar: bool = Form(False),
+                        autoriza_referencia: str = Form(""), proposito: str = Form(PROPOSITO),
+                        usuario: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")),
+                        con: sqlite3.Connection = Depends(base.obtener_conexion)):
+    """Analizar → vista previa → confirmar. Sin confirmar no se escribe nada.
+
+    Para confirmar hay que decir qué autoriza el uso de los datos (convenio, acta o resolución) y para qué.
+    """
     nombre = Path(archivo.filename or "").name
     extension = Path(nombre).suffix.lower()
     if extension not in (".csv", ".json"):
@@ -126,11 +261,15 @@ async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any]
     if len(contenido) > 1024 * 1024:
         raise seguridad.ErrorApp("archivo_grande", "El archivo supera 1 MB.", 400)
     filas, errores = _leer_contenido(contenido, nombre)
-    importadas = importar_filas(con, filas)
-    with base.transaccion(con):
-        anotar_carga(con, nombre, usuario["usuario"], len(filas) + len(errores), importadas, errores)
-        base.anotar(con, usuario["usuario"], "fuente_cargada", "fuente:%s" % nombre[:60])
-    return {"filas": importadas, "errores": errores}
+    analisis = analizar(con, filas, errores)
+    salida = resumen_carga(analisis)
+    if not confirmar:
+        return dict(salida, vista_previa=True)
+    autoriza_referencia, proposito = autoriza_referencia.strip()[:120], (proposito.strip() or PROPOSITO)[:200]
+    if len(autoriza_referencia) < 3:
+        raise seguridad.ErrorApp("sin_autorizacion", "Escriba qué autoriza usar estos datos: convenio, acta o resolución.", 422)
+    aplicar(con, analisis, nombre, usuario["usuario"], autoriza_referencia, proposito)
+    return dict(salida, vista_previa=False)
 
 
 @router.get("/gestor/registro-unico.csv")
@@ -177,7 +316,8 @@ def consolidado(_: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")),
         d["repetidos_en_la_misma_fuente"] = con.execute(
             "SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) AS n FROM registro_fuente rf JOIN persona p ON p.id = rf.persona_id "
             "WHERE rf.fuente = ? AND rf.ciudad = ? GROUP BY p.documento_hmac HAVING n > 1)", (f["fuente"], f["ciudad"])).fetchone()[0]
-        carga = con.execute("SELECT cargado, por, leidas, importadas, errores FROM carga_fuente WHERE fuente = ? ORDER BY id DESC LIMIT 1",
+        carga = con.execute("SELECT cargado, por, leidas, importadas, errores, nuevas, corregidas, sin_cambios, autoriza_referencia, proposito "
+                            "FROM carga_fuente WHERE fuente = ? ORDER BY id DESC LIMIT 1",
                             (f["fuente"],)).fetchone()
         d["ultima_carga"] = dict(carga, errores=json.loads(carga["errores"])) if carga else None
         fuentes.append(d)
@@ -263,7 +403,7 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
     with base.transaccion(con):
         for nombre in ("cali.csv", "pereira.csv", "manizales.json"):
             filas, errores = cargar_archivo(str(RAIZ / "datos" / nombre))
-            anotar_carga(con, nombre, "carga de ejemplo", len(filas) + len(errores), importar_filas(con, filas), errores)
+            aplicar(con, analizar(con, filas, errores), nombre, "carga de ejemplo", "Datos ficticios de prueba", PROPOSITO)
         for ciudad in base.CIUDADES:
             programa = con.execute(
                 "INSERT INTO programa (ciudad, nombre, reglas, fecha_limite, para_informales, destinado, "

@@ -10,6 +10,8 @@ from typing import Any, Dict, List
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.datos_abiertos import entero
+
 from fastapi import APIRouter, Depends
 
 from app.base import RAIZ, ZONA, ahora, obtener_conexion, transaccion
@@ -212,16 +214,9 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
                   objeto_del_contrato=resumir_objeto(f.get("objeto_del_contrato"))) for f in filas]
     permitidas = []
     for fila in filas:
-        valor = fila.get("valor_del_contrato")
-        if valor is not None and str(valor).strip() != "":
-            try:
-                valor = int(float(valor))
-            except (TypeError, ValueError):
-                valor = None
+        valor = entero(fila.get("valor_del_contrato"))  # pesos enteros, sin float; 0 es válido
+        fila["valor_del_contrato"] = valor
         permitidas.append((str(fila.get("id_contrato") or ""), fila.get("nombre_entidad"), fila.get("ciudad"), fila.get("fecha_de_firma"), valor, fila.get("estado_contrato"), fila.get("objeto_del_contrato"), fila.get("fuente") or fuente, fecha))
-    with transaccion(con):
-        con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
-        con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
     destino = destino or COPIA
     destino.parent.mkdir(parents=True, exist_ok=True)
     copia_filas = []
@@ -233,8 +228,16 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
     if informe:
         copia["informe"] = informe
     copia["contratos"] = copia_filas
+    # La base manda: la copia JSON sale del mismo lote y solo se publica si la base confirmó. Así no quedan distintas.
     temporal = destino.with_suffix(".tmp")  # se escribe aparte y se cambia de una vez: nunca se lee a medias
     temporal.write_text(json.dumps(copia, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        with transaccion(con):
+            con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
+            con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
+    except BaseException:
+        temporal.unlink(missing_ok=True)
+        raise
     temporal.replace(destino)
     return len(permitidas)
 

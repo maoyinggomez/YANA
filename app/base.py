@@ -47,8 +47,22 @@ CREATE TABLE IF NOT EXISTS registro_fuente (
   tipo_negocio TEXT,
   tipo_apoyo TEXT,
   fecha_corte TEXT,
-  referencia TEXT NOT NULL,
+  referencia TEXT NOT NULL,          -- ID estable del origen: ciudad + ID de la fuente o huella del documento
+  huella_contenido TEXT,             -- HMAC del contenido de la fila: detecta reenvíos idénticos y correcciones
+  version INTEGER NOT NULL DEFAULT 1,
+  carga_id INTEGER,                  -- última carga que lo creó o corrigió
+  actualizado TEXT,
   UNIQUE (fuente, referencia)
+);
+
+CREATE TABLE IF NOT EXISTS registro_version (  -- cada versión de una fila de origen, sin datos personales
+  id INTEGER PRIMARY KEY,
+  registro_id INTEGER NOT NULL REFERENCES registro_fuente(id),
+  version INTEGER NOT NULL,
+  huella_contenido TEXT NOT NULL,
+  carga_id INTEGER,
+  fecha TEXT NOT NULL,
+  cambios TEXT NOT NULL              -- lista JSON de campos que cambiaron (nunca sus valores personales)
 );
 
 CREATE TABLE IF NOT EXISTS programa (
@@ -169,7 +183,10 @@ CREATE TABLE IF NOT EXISTS carga_fuente (  -- cada archivo cargado y sus filas r
   por TEXT NOT NULL,
   leidas INTEGER NOT NULL,
   importadas INTEGER NOT NULL,
-  errores TEXT NOT NULL                -- lista JSON: fila y motivo, sin datos personales
+  errores TEXT NOT NULL,               -- lista JSON: fila y motivo, sin datos personales
+  nuevas INTEGER, sin_cambios INTEGER, corregidas INTEGER,
+  autoriza_referencia TEXT,           -- convenio, acta o resolución que autoriza usar los datos
+  proposito TEXT                      -- para qué se autorizó
 );
 
 CREATE TABLE IF NOT EXISTS reporte_ciudadano (
@@ -262,6 +279,19 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     for nueva in ("respuesta", "actualizado", "clave_idempotencia", "codigo_cifrado"):  # bases creadas antes de la gestión de reportes
         if nueva not in columnas:
             con.execute("ALTER TABLE reporte_ciudadano ADD COLUMN %s TEXT" % nueva)
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(registro_fuente)")}
+    for nueva, tipo in (("huella_contenido", "TEXT"), ("version", "INTEGER NOT NULL DEFAULT 1"), ("carga_id", "INTEGER"), ("actualizado", "TEXT")):
+        if nueva not in columnas:  # bases creadas antes del versionado de cargas
+            con.execute("ALTER TABLE registro_fuente ADD COLUMN %s %s" % (nueva, tipo))
+    # Referencias viejas («archivo:fila») pasan a la estable («ciudad:doc:huella»): reenviar el archivo ya no duplica.
+    con.execute("UPDATE OR IGNORE registro_fuente SET referencia = ciudad || ':doc:' || "
+                "(SELECT substr(p.documento_hmac, 1, 24) FROM persona p WHERE p.id = registro_fuente.persona_id) "
+                "WHERE referencia NOT LIKE '%:doc:%' AND referencia NOT LIKE '%:id:%'")
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(carga_fuente)")}
+    for nueva, tipo in (("nuevas", "INTEGER"), ("sin_cambios", "INTEGER"), ("corregidas", "INTEGER"),
+                        ("autoriza_referencia", "TEXT"), ("proposito", "TEXT")):
+        if nueva not in columnas:
+            con.execute("ALTER TABLE carga_fuente ADD COLUMN %s %s" % (nueva, tipo))
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(solicitud)")}
     if "enfoque_cifrado" not in columnas:  # bases creadas antes del enfoque diferencial
         con.execute("ALTER TABLE solicitud ADD COLUMN enfoque_cifrado TEXT")

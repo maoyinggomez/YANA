@@ -206,9 +206,13 @@
       });
     },
 
-    cargarFuenteGestor: function (token, archivo) {
+    /* Sin «confirmar» solo devuelve la vista previa; para guardar hay que decir qué autoriza usar los datos. */
+    cargarFuenteGestor: function (token, archivo, confirmar, autoriza, proposito) {
       var form = new FormData();
       form.append("archivo", archivo);
+      form.append("confirmar", confirmar ? "true" : "false");
+      if (autoriza) form.append("autoriza_referencia", autoriza);
+      if (proposito) form.append("proposito", proposito);
       return pedir("/gestor/fuentes", {
         method: "POST",
         headers: headersAuth(token),
