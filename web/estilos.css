@@ -498,12 +498,12 @@ html.acc-contraste .barra nav a[aria-current]{color:#fff!important;background:#0
 .legal-enlaces{margin:0}
 
 /* Portada: leyenda plegable, cifras con su aclaración y espacio para el botón Ayuda. */
-.leyenda details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
-.leyenda details>summary::-webkit-details-marker{display:none}
-.leyenda details>summary::after{content:"Ocultar";font-size:.8125rem;font-weight:600;text-decoration:underline}
-.leyenda details:not([open])>summary::after{content:"Ver"}
-.leyenda details[open]>summary{margin-bottom:8px}
-.leyenda details{display:grid;gap:10px}
+#leyenda-plegable>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+#leyenda-plegable>summary::-webkit-details-marker{display:none}
+#leyenda-plegable>summary::after{content:"Ocultar";font-size:.8125rem;font-weight:600;text-decoration:underline}
+#leyenda-plegable:not([open])>summary::after{content:"Ver"}
+#leyenda-plegable[open]>summary{margin-bottom:8px}
+#leyenda-plegable{display:grid;gap:10px}
 .cifra .cifra-nota{display:block;margin-top:4px;font-size:.8125rem;line-height:1.35;color:var(--suave)}
 .cifras-corte{grid-column:1/-1;margin:6px 0 0;padding:6px 0}
 .inicio-lado{padding-bottom:96px}
@@ -534,6 +534,27 @@ html.acc-contraste .cta-sec{color:#000}
 .leyenda .capa-radio{border-radius:12px;padding:6px 8px;transition:background .15s}
 .leyenda .capa-radio:hover{background:rgba(255,255,255,.55)}
 .leyenda .capa-radio:has(input:checked){background:rgba(255,255,255,.8);box-shadow:0 1px 4px rgba(33,30,26,.12)}
-.leyenda details>summary::after{padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.7);text-decoration:none;border:1px solid rgba(33,30,26,.15)}
+#leyenda-plegable>summary::after{padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.7);text-decoration:none;border:1px solid rgba(33,30,26,.15)}
 html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border:2px solid #000}
 @media(max-width:720px){.leyenda{border-radius:0;border-width:0 0 1px;box-shadow:none}}
+
+/* Capas del mapa: ancho estable en escritorio con scroll propio; hoja inferior plegable en tableta y celular. */
+.leyenda{width:400px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);overflow:auto;overscroll-behavior:contain}
+.leyenda h3{white-space:nowrap}
+.ley-resumen{margin:0;color:var(--tinta)}
+.como-leer{border-top:1px solid rgba(33,30,26,.12);padding-top:8px}
+.como-leer>summary{cursor:pointer;font-weight:600;font-size:.875rem;min-height:32px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.como-leer ul{margin:6px 0 0;padding-left:18px;display:grid;gap:6px;line-height:1.45}
+/* Vidrio más opaco: se siente sobre el mapa, pero el texto no compite con el fondo. */
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .leyenda,.ficha-flotante{background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(255,250,242,.86));-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%)}
+}
+@media(max-width:960px){
+  .leyenda{position:absolute;top:auto;right:0;bottom:0;left:0;width:auto;max-width:none;max-height:70%;margin:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-radius:20px 20px 0 0;border:1px solid rgba(255,255,255,.7);border-bottom:0;box-shadow:0 -8px 24px rgba(33,30,26,.18)}
+  #leyenda-plegable>summary::before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:rgba(33,30,26,.25)}
+  #leyenda-plegable>summary{padding-top:8px;position:relative}
+  #leyenda-plegable>summary::before{top:-4px}
+  #leyenda-plegable>summary{justify-content:flex-start;gap:12px}  /* «Ver» junto al título: el botón Ayuda queda a la derecha y no lo tapa */
+  .ficha-flotante{top:12px;bottom:auto}
+}
