@@ -6,7 +6,7 @@
   const ESTADOS = [["", "Todos"], ["confirmados", "Confirmó que le llegó"], ["pendientes", "Falta que confirme"], ["en_disputa", "Versiones no coinciden"], ["resueltos", "Revisado por un tercero"]];
   const POR_PAGINA = 24;
   const url = new URLSearchParams(location.search);
-  const f = { vista: url.get("vista") === "contratos" ? "contratos" : "", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
+  const f = { vista: url.get("vista") === "entregas" ? "entregas" : "contratos", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
   let contratos = null, fuenteContratos = "SECOP Integrado de datos.gov.co", actualizadoContratos = "";
   let desde = 0, total = 0, pedido = 0;
   const lista = document.getElementById("lista"), cuenta = document.getElementById("cuenta"), mas = document.getElementById("mas");
@@ -88,19 +88,20 @@
       el("li", {}, [el("b", { className: "num" }, "− " + n(repetidos)), " repetidos: el mismo contrato en otra fuente (" + n(inf.repetidos_entre_fuentes) + ") o publicado dos veces (" + n(inf.repetidos_en_la_misma_fuente) + ")"]),
       el("li", {}, [el("b", { className: "num" }, "= " + n(inf.contratos_unicos)), " contratos únicos. " + n(inf.valores_distintos_entre_fuentes) + " tienen un valor distinto según la fuente: se muestran los dos."])]));
     const vivo = el("div", { className: "en-vivo", "aria-live": "polite" });
-    const boton = el("button", { type: "button", className: "b chico" }, "Comparar en vivo con datos.gov.co");
+    const boton = el("button", { type: "button", className: "b chico" }, "Volver a comparar con datos.gov.co");
     boton.addEventListener("click", async () => {
       boton.disabled = true; limpiar(vivo); vivo.appendChild(el("p", { className: "suave" }, "Consultando al portal…"));
       let r;
       try { r = await API.contarContratosEnVivo(); } catch (e) { r = { en_vivo: false, motivo: e.mensaje }; }
       limpiar(vivo); boton.disabled = false;
-      if (!r.en_vivo) { vivo.appendChild(el("p", {}, "El portal no respondió ahora. Se sigue mostrando la copia guardada. " + (r.motivo || ""))); return; }
+      if (!r.en_vivo) { vivo.appendChild(el("p", { className: "aviso-vivo" }, "datos.gov.co no respondió ahora; se muestra la última copia. " + (r.motivo || ""))); return; }
       const copia = {}; (contratos || []).forEach((c) => { copia[c.ciudad] = (copia[c.ciudad] || 0) + 1; });
-      vivo.appendChild(el("p", {}, ["Hoy datos.gov.co reporta ", el("b", { className: "num" }, n(r.total)), " contratos distintos en SECOP I y II (respondió en " + String(r.segundos).replace(".", ",") + " s, sin descargar la base). YANA tiene " + n(inf.contratos_unicos) + " porque suma los que solo aparecen en SECOP Integrado."]));
+      vivo.appendChild(el("p", { className: "ok-vivo" }, ["● En vivo: datos.gov.co reporta hoy ", el("b", { className: "num" }, n(r.total)), " contratos distintos en SECOP I y II (respondió en " + String(r.segundos).replace(".", ",") + " s, sin descargar la base). YANA tiene " + n(inf.contratos_unicos) + " porque suma los que solo aparecen en SECOP Integrado."]));
       vivo.appendChild(el("ul", {}, r.ciudades.map((c) => el("li", {}, c.ciudad + ": " + n(c.secop_ii + c.secop_i) + " en el portal, " + n(copia[c.ciudad] || 0) + " en YANA" + (c.ultima_firma ? ". Última firma: " + c.ultima_firma : "") + "."))));
     });
-    caja.appendChild(el("div", { className: "fila" }, [boton]));
     caja.appendChild(vivo);
+    caja.appendChild(el("div", { className: "fila" }, [boton]));
+    boton.click();  // se compara solo al abrir; el botón la repite
     caja.appendChild(el("details", {}, [el("summary", {}, "Ver las fuentes"), el("ul", {}, leidas.map((k) => el("li", {}, k + ": " + n(inf.leidos_por_fuente[k]) + " registros")))]));
   }
 
@@ -108,15 +109,15 @@
     const c = f.vista === "contratos";
     document.querySelectorAll("#vistas .vista").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.vista === "contratos") === c)));
     document.querySelector("h1").textContent = c ? "Contratos que mencionan sismo o terremoto" : "Apoyos entregados";
-    document.querySelector(".dir-cab .suave").textContent = c ? "Resultados de una búsqueda parcial por palabras en los objetos de SECOP. No son el listado de ayudas ni de beneficiarios. Fuente: " + fuenteContratos + (actualizadoContratos ? ". Copia actualizada: " + actualizadoContratos : "") + "." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
+    document.querySelector(".dir-cab .suave").textContent = c ? "Resultados de una búsqueda parcial por palabras en los objetos de SECOP. No son el listado de ayudas ni de beneficiarios. Fuente: " + fuenteContratos + (actualizadoContratos ? ". Copia actualizada: " + actualizadoContratos.replace(/\.$/, "") : "") + "." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
     q.placeholder = c ? "Buscar por entidad, objeto o número…" : "Buscar por número (#90) o lugar…";
     document.querySelector('label[for="q"]').textContent = c ? "Buscar por entidad, objeto o número de contrato" : "Buscar por número de entrega o lugar";
     document.getElementById("filtros").setAttribute("aria-label", c ? "Tipo de contrato" : "Estado del apoyo");
     document.getElementById("integracion").classList.toggle("oculto", !c);
-    document.getElementById("nota-dir").firstChild.textContent = c ? "Coincidencias textuales en contratos públicos. No muestran por sí solas qué ayuda recibió cada persona. " : "Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». ";
+    document.getElementById("nota-dir").firstChild.textContent = c ? "Coincidencias textuales en contratos públicos. No muestran por sí solas qué ayuda recibió cada persona. " : "Registros de prueba hasta que una alcaldía use YANA. Los grupos de menos de 5 se muestran como «menos de 5». ";
   }
   document.querySelectorAll("#vistas .vista").forEach((b) => b.addEventListener("click", () => {
-    const v = b.dataset.vista === "contratos" ? "contratos" : "";
+    const v = b.dataset.vista === "contratos" ? "contratos" : "entregas";
     if (v === f.vista) return;
     f.vista = v; f.estado = ""; f.q = ""; q.value = ""; vistas(); cargar(true);
   }));

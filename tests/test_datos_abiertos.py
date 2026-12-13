@@ -146,3 +146,37 @@ def test_ungrd_con_datos_suma_por_ciudad(monkeypatch, cliente):
     monkeypatch.setattr(en_vivo, "urlopen", abrir)
     r = cliente.get("/api/publico/en-vivo/ungrd").json()
     assert r["publicado"] and r["ciudades"][0]["ciudad"] == "Pereira" and r["ciudades"][0]["valor"] == 2500000
+
+
+def test_la_app_se_actualiza_sola_en_una_copia_aparte(monkeypatch, con, cliente):
+    from app import fuentes
+    base = [{"id_contrato": "secop_ii:VIEJO", "ciudad": "Pereira", "valor_del_contrato": 1, "objeto_del_contrato": "sismo"}]
+    fuentes.guardar_contratos(con, base)
+    assert fuentes.copia_vigente() == fuentes.COPIA
+    nuevo = [dict(_r("secop_ii:NUEVO", d.SECOP_II), fuentes=["SECOP II (datos.gov.co)"], plataforma="SECOP II")]
+    monkeypatch.setattr(d, "integrar", lambda clave_croma=None: {"contratos": nuevo, "informe": {"contratos_unicos": 1}})
+    assert fuentes.refrescar(con) == 1
+    assert fuentes.copia_vigente() == fuentes.COPIA_VIVA
+    r = cliente.get("/api/publico/contratos").json()
+    assert [c["id_contrato"] for c in r["contratos"]][0] == "secop_ii:NUEVO" and r["integracion"]["contratos_unicos"] == 1
+    assert json.loads(fuentes.COPIA.read_text(encoding="utf-8"))["contratos"][0]["id_contrato"] == "secop_ii:VIEJO"  # la del repositorio no se toca
+
+
+def test_si_el_portal_falla_la_copia_viva_no_se_toca(monkeypatch, con):
+    import pytest
+    from app import fuentes
+    def caido(clave_croma=None):
+        raise OSError("sin red")
+    monkeypatch.setattr(d, "integrar", caido)
+    with pytest.raises(OSError):
+        fuentes.refrescar(con)
+    assert not fuentes.COPIA_VIVA.exists()
+
+
+def test_las_consultas_https_usan_certificados_de_certifi():
+    import ssl
+    import certifi
+    import app.base
+    contexto = ssl._create_default_https_context()
+    assert contexto.verify_mode == ssl.CERT_REQUIRED and contexto.check_hostname
+    assert len(contexto.get_ca_certs()) >= len(ssl.create_default_context(cafile=certifi.where()).get_ca_certs())

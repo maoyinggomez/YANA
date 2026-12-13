@@ -1,5 +1,8 @@
 """Enciende la app: rutas en /api y pantallas de web/ en la raíz."""
+import logging
 import os
+import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -14,6 +17,7 @@ from app import (bolsas, casos, contraste, croma, duplicados, en_vivo, entregas,
 from app.base import RAIZ, conectar, crear_tablas
 
 seguridad.cargar_env()
+registro = logging.getLogger("uvicorn.error")  # sale en la misma consola del servidor
 
 
 @asynccontextmanager
@@ -28,7 +32,26 @@ async def ciclo(_: FastAPI):
                 importar.cargar_personajes(con)
     finally:
         con.close()
+    if os.environ.get("ACTUALIZAR_DATOS", "1") != "0":
+        threading.Thread(target=_actualizar_siempre, name="yana-datos", daemon=True).start()
     yield
+
+
+CADA = 6 * 3600  # segundos entre actualizaciones de los contratos
+
+
+def _actualizar_siempre() -> None:
+    """Al arrancar y cada 6 horas: contratos al día desde datos.gov.co. Si el portal falla, se sigue con la copia."""
+    while True:
+        con = conectar()
+        try:
+            n = fuentes.refrescar(con)
+            registro.info("Contratos actualizados desde datos.gov.co: %d", n)
+        except Exception as e:  # una falla del portal nunca tumba la app
+            registro.warning("No se pudieron actualizar los contratos: %s", e)
+        finally:
+            con.close()
+        time.sleep(CADA)
 
 
 app = FastAPI(title="YANA", lifespan=ciclo)

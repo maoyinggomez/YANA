@@ -148,10 +148,11 @@ def contratos_publicos(con: sqlite3.Connection = Depends(obtener_conexion)) -> D
     from app import fuentes
     filas = fuentes.leer_copia(con)
     metadata = {}
-    if fuentes.COPIA.exists():
+    copia = fuentes.copia_vigente()
+    if copia.exists():
         try:
             import json
-            metadata = json.loads(fuentes.COPIA.read_text(encoding="utf-8"))
+            metadata = json.loads(copia.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
     fecha = metadata.get("actualizado_al") or con.execute("SELECT MAX(fecha_consulta) FROM contrato_publico").fetchone()[0]

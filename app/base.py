@@ -1,12 +1,28 @@
 """Base de datos: tablas, conexión, transacciones y bitácora de solo inserción."""
 import os
 import sqlite3
+import ssl
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator, Optional
 
 RAIZ = Path(__file__).resolve().parent.parent
+
+
+def _contexto_https():
+    """Certificados del sistema más los de certifi (viene en requirements).
+    En algunos Mac, Python no trae certificados y toda consulta a datos.gov.co falla."""
+    contexto = ssl.create_default_context()
+    try:
+        import certifi
+        contexto.load_verify_locations(certifi.where())
+    except (ImportError, OSError, ssl.SSLError):
+        pass
+    return contexto
+
+
+ssl._create_default_https_context = _contexto_https
 ZONA = timezone(timedelta(hours=-5))  # Colombia no cambia de hora
 CIUDADES = ("cali", "pereira", "manizales")
 

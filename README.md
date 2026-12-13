@@ -58,6 +58,7 @@ python -m venv .venv
 ```
 
 - Para la IA, agregue `ANTHROPIC_API_KEY` en `.env`.
+- **Los contratos se actualizan solos**: al arrancar y cada 6 horas, la app vuelve a unir las fuentes de datos.gov.co y guarda `datos/vivo/contratos.json` (no va al repositorio). Si el portal falla, sigue con la última copia. Para apagarlo: `ACTUALIZAR_DATOS=0`.
 - Para actualizar contratos desde la API oficial de datos.gov.co, ejecute `.venv/bin/python -m app.fuentes --solo-datos-abiertos` (sin clave). Une las cuatro fuentes y quita duplicados (`app/datos_abiertos.py`); cada contrato guarda las fuentes donde aparece y su enlace oficial. La tasa GEIH de informalidad se toma del boletín oficial DANE; desempleo y el detalle del contrato de Pereira se refrescan vía Croma con `.venv/bin/python -m app.croma` y `CROMA_API_KEY`.
 - Pruebas: `.venv/bin/python -m pytest`. Resultados de aceptación en [`docs/ACEPTACION.md`](docs/ACEPTACION.md).
 - Publicación: `render.yaml` (Render, plan gratuito, con `DEMO_ABIERTA=1`).

@@ -15,7 +15,8 @@ from fastapi import APIRouter, Depends
 from app.base import RAIZ, ZONA, ahora, obtener_conexion, transaccion
 
 router = APIRouter()
-COPIA = RAIZ / "datos" / "contratos_datos_gov.json"
+COPIA = RAIZ / "datos" / "contratos_datos_gov.json"  # copia de base, va en el repositorio
+COPIA_VIVA = RAIZ / "datos" / "vivo" / "contratos.json"  # la que la app actualiza sola; no va al repositorio
 FUENTE = "datos.gov.co: rpmr-utcd (SECOP Integrado)"
 FUENTE_SECOP_II = "datos.gov.co: jbjy-vk9h (SECOP II)"
 FUENTE_CROMA = "Croma: SECOP I y II"
@@ -202,7 +203,7 @@ def conservar(filas: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None,
-                      informe: Dict[str, Any] = None) -> int:
+                      informe: Dict[str, Any] = None, destino: Path = None) -> int:
     if not filas:
         return 0  # una respuesta vacía no borra la copia anterior
     fecha = fecha_consulta or ahora()
@@ -221,7 +222,8 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
     with transaccion(con):
         con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
         con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
-    COPIA.parent.mkdir(exist_ok=True)
+    destino = destino or COPIA
+    destino.parent.mkdir(parents=True, exist_ok=True)
     copia_filas = []
     for fila in filas:
         copia = {k: fila.get(k) for k in COLUMNAS_JSON + EXTRA if k in COLUMNAS or k in fila}
@@ -231,7 +233,9 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
     if informe:
         copia["informe"] = informe
     copia["contratos"] = copia_filas
-    COPIA.write_text(json.dumps(copia, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporal = destino.with_suffix(".tmp")  # se escribe aparte y se cambia de una vez: nunca se lee a medias
+    temporal.write_text(json.dumps(copia, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporal.replace(destino)
     return len(permitidas)
 
 
@@ -268,16 +272,37 @@ def actualizar_copia(con: sqlite3.Connection, solo_datos_abiertos: bool = False)
     return 0
 
 
+def copia_vigente() -> Path:
+    """La copia que la app actualizó sola, si existe y se puede leer; si no, la del repositorio."""
+    try:
+        if json.loads(COPIA_VIVA.read_text(encoding="utf-8")).get("contratos"):
+            return COPIA_VIVA
+    except (OSError, ValueError):
+        pass
+    return COPIA
+
+
 def leer_copia(con: sqlite3.Connection) -> List[Dict[str, Any]]:
-    if COPIA.exists():
+    copia = copia_vigente()
+    if copia.exists():
         try:
-            data = json.loads(COPIA.read_text(encoding="utf-8"))
+            data = json.loads(copia.read_text(encoding="utf-8"))
             filas = data.get("contratos", [])
             if filas:
                 return filas
         except (OSError, ValueError):
             pass
     return [dict(fila) for fila in con.execute("SELECT id_contrato,entidad AS nombre_entidad,ciudad,fecha_firma AS fecha_de_firma,valor AS valor_del_contrato,estado AS estado_contrato,objeto AS objeto_del_contrato FROM contrato_publico ORDER BY id_contrato")]
+
+
+def refrescar(con: sqlite3.Connection) -> int:
+    """Lo que hace la app sola: vuelve a unir las fuentes de datos.gov.co y guarda la copia viva.
+    Si el portal falla, no toca nada y se sigue con la copia anterior."""
+    from app import datos_abiertos
+    r = datos_abiertos.integrar(clave_croma="")
+    if not r["contratos"]:
+        return 0
+    return guardar_contratos(con, r["contratos"], fuente=FUENTE_INTEGRADA, informe=r["informe"], destino=COPIA_VIVA)
 
 
 

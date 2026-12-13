@@ -1,4 +1,4 @@
-/* YANA: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
+/* YANA: primero la respuesta, después el detalle. Datos oficiales y registros de YANA nunca se mezclan. */
 (function () {
   "use strict";
   const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones } = window.TC;
@@ -7,7 +7,7 @@
   const bDemo = document.getElementById("v-demo"), bReal = document.getElementById("v-real"), dlg = document.getElementById("dlg");
   const SEM = [["confirmados", "Confirmó que le llegó", "c-bien"], ["pendientes", "Falta que responda", "c-pend"], ["en_disputa", "En disputa", "c-disp"], ["resueltos", "Caso cerrado", "c-res"]];
   const DIN = [["retirado", "Entregado, según la entidad", "c-ret"], ["aprobado_sin_retirar", "Aprobado, sin retirar", "c-apr"], ["reserva", "Reserva para reclamos", "c-rsv"], ["sin_asignar", "Sin asignar", "c-sin"]];
-  let modo = location.hash === "#reales" ? "real" : "demo", reales = null, dane = null, ciudad = "", texto = "", cuantos = 10, huella = "";
+  let modo = /^#(entregas|demostracion)$/.test(location.hash) ? "demo" : "real", reales = null, dane = null, ciudad = "", texto = "", cuantos = 10, huella = "";
 
   function boton(t, f, clase) { const b = el("button", { type: "button", className: "b " + (clase || "") }, t); b.addEventListener("click", f); return b; }
   function tira(partes, etiqueta) {
@@ -19,7 +19,7 @@
   function cambiar(m) {
     modo = m; huella = "";
     bDemo.setAttribute("aria-pressed", String(m === "demo")); bReal.setAttribute("aria-pressed", String(m === "real"));
-    history.replaceState(null, "", m === "real" ? "#reales" : "#demostracion");
+    history.replaceState(null, "", m === "real" ? "#reales" : "#entregas");
     limpiar(vista); vista.appendChild(el("p", { className: "vacio" }, "Cargando…"));
     if (m === "demo") demo(); else real();
   }
@@ -109,7 +109,7 @@
     return el("section", { className: "caja mapa" }, [el("h2", {}, titulo), cuerpo, pie]);
   }
 
-  /* ---------- demostración ---------- */
+  /* ---------- entregas registradas en YANA ---------- */
   let demoEnCurso = false;
   async function demo() {
     if (demoEnCurso) return;
@@ -128,11 +128,11 @@
     const abierta = vista.querySelector("details[open]") !== null;
     limpiar(vista);
     vista.appendChild(el("header", { className: "titular" }, [
-      el("span", { className: "et et-ojo sello" }, "Datos ficticios, para mostrar cómo funciona"),
+      el("span", { className: "et et-ojo sello" }, "Registros de prueba: aún ninguna alcaldía carga entregas reales"),
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
     if (d.metricas) vista.appendChild(metas(d.metricas));
-    vista.appendChild(mapa("Mapa de entregas por revisar", "Datos ficticios. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
+    vista.appendChild(mapa("Mapa de entregas por revisar", "Registros de prueba. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
       const s = c.semaforo, ok = ["reportados", "pendientes", "en_disputa"].every((k) => typeof s[k] === "number") && s.reportados > 0;
       return { ciudad: c.ciudad, fuerza: ok ? (s.pendientes + s.en_disputa) / s.reportados : null,
         lineas: [["Entregas reportadas", formatoCifraPublica(s.reportados)]].concat(SEM.map((x) => [x[1], formatoCifraPublica(s[x[0]])]), [["Dinero destinado", millones(c.dinero.destinado)]]) };

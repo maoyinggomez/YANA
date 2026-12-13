@@ -1,4 +1,4 @@
-/* YANA: portada. Muestra SECOP (datos.gov.co, 4 fuentes sin duplicados) y cifras oficiales del DANE; las entregas ficticias son una capa aparte. */
+/* YANA: portada. Muestra SECOP (datos.gov.co, 4 fuentes sin duplicados) y cifras oficiales del DANE; las entregas registradas en YANA son una capa aparte. */
 (function () {
   "use strict";
   const { el, limpiar, etiquetaCiudad, formatoPesos } = window.TC;
@@ -51,12 +51,12 @@
           enlace: "./tablero.html#reales", textoEnlace: "Ver la serie completa" });
       });
     } },
-    { id: "entregas", nombre: "Entregas de la demostración", fuente: "ficticias", real: false, puntos: () => {
+    { id: "entregas", nombre: "Entregas registradas en YANA", fuente: "registros de prueba", real: false, puntos: () => {
       const d = datos.demo; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const s = x.semaforo, n = (k) => (typeof s[k] === "number" ? s[k] : "menos de 5");
         return Object.assign(base(x.ciudad), { rotulo: s.reportados === null ? "—" : String(s.reportados), tam: (s.reportados || 0) / 35, color: "#3d4c57",
-          titulo: etiquetaCiudad(x.ciudad) + ": entregas de la demostración (ficticias)",
+          titulo: etiquetaCiudad(x.ciudad) + ": entregas registradas en YANA (prueba)",
           lineas: ["Confirmó que le llegó: " + n("confirmados") + ".", "Falta que confirme: " + n("pendientes") + ".", "Versiones no coinciden: " + n("en_disputa") + ".", "Revisado por un tercero: " + n("resueltos") + "."],
           enlace: "./apoyos.html?vista=entregas&ciudad=" + x.ciudad, textoEnlace: "Ver las entregas" });
       });
@@ -67,9 +67,9 @@
   function leyenda() {
     const caja = document.getElementById("capas");
     limpiar(caja);
-    caja.appendChild(el("p", { className: "cejilla" }, "Datos reales"));
+    caja.appendChild(el("p", { className: "cejilla" }, "Datos oficiales"));
     CAPAS.forEach((c, i) => {
-      if (!c.real && CAPAS[i - 1].real) caja.appendChild(el("p", { className: "cejilla", style: "margin-top:6px" }, "Demostración"));
+      if (!c.real && CAPAS[i - 1].real) caja.appendChild(el("p", { className: "cejilla", style: "margin-top:6px" }, "Registrado en YANA"));
       const r = el("input", { type: "radio", name: "capa", id: "capa-" + c.id, checked: c === capa });
       r.addEventListener("change", () => { capa = c; ficha.classList.add("oculto"); control.poner(c.puntos()); nota(); });
       caja.appendChild(el("label", { className: "capa capa-radio", htmlFor: "capa-" + c.id }, [r, el("span", {}, [c.nombre, el("small", {}, c.fuente)])]));
@@ -106,7 +106,7 @@
     leyenda(); nota();
   }
 
-  /* Atajos de la demostración: Rosa y Carlos, listos en «¿Le llegó?». */
+  /* Atajos de prueba: Rosa y Carlos, listos en «¿Le llegó?». */
   API.estadoDemo().then((d) => {
     if (!d.abierta || !d.personajes || !d.personajes.length) return;
     const caja = document.getElementById("personajes");
