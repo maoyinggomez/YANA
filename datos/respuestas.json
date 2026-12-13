@@ -1,0 +1,1 @@
+{"duplicados_documento":[["cali.csv","pereira.csv","FIC-000101"]],"errores_digitacion":[{"archivo":"cali.csv","documento":"FIC-00011","correccion":"FIC-000111"}],"filas_danadas":[{"archivo":"manizales.json","fila":25}],"filas_validas_por_archivo":{"cali.csv":23,"pereira.csv":24,"manizales.json":24}}
