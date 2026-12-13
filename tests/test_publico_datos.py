@@ -124,3 +124,15 @@ def test_rosa_no_esta_en_ningun_registro(cliente, con, sesion):
     lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
     rosa = [s for s in lista if s["nombre"] == "Rosa"][0]
     assert rosa["alertas"] == [] and rosa["en_censo"] is False and rosa["apta_lote"]
+
+
+def test_contratos_dicen_su_plataforma_y_si_vienen_de_croma(cliente, con, monkeypatch, tmp_path):
+    from app import fuentes
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "no.json")
+    filas = [{"id_contrato": "secop_i:1", "ciudad": "Cali"}, {"id_contrato": "secop_ii:2", "ciudad": "Cali"},
+             {"id_contrato": "CO1.PCCNTR.3", "ciudad": "Cali"}]
+    fuentes.guardar_contratos(con, filas, fuente=fuentes.FUENTE_CROMA)
+    d = cliente.get("/api/publico/contratos").json()
+    assert d["origen"] == "croma"
+    assert sorted(c["plataforma"] for c in d["contratos"]) == ["SECOP I", "SECOP II", "SECOP II"]
+    assert d["por_plataforma"] == {"SECOP I": 1, "SECOP II": 2}

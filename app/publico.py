@@ -100,4 +100,10 @@ def contratos_publicos(con: sqlite3.Connection = Depends(obtener_conexion)) -> D
     for ciudad in CIUDADES:
         coincidencias = [f for f in filas if str(f.get("ciudad") or "").lower() == ciudad]
         resumen.append({"ciudad": ciudad, "contratos": len(coincidencias), "valor": sum(int(float(f.get("valor_del_contrato") or 0)) for f in coincidencias)})
-    return {"contratos": filas, "resumen": resumen, "fuente": metadata.get("fuente", fuentes.FUENTE), "actualizado_al": fecha, "cifra_parcial": True}
+    por_plataforma: Dict[str, int] = {}
+    for f in filas:
+        f["plataforma"] = "SECOP I" if str(f.get("id_contrato") or "").startswith("secop_i:") else "SECOP II"
+        por_plataforma[f["plataforma"]] = por_plataforma.get(f["plataforma"], 0) + 1
+    fuente = metadata.get("fuente") or fuentes.FUENTE
+    return {"contratos": filas, "resumen": resumen, "fuente": fuente, "origen": "croma" if "Croma" in fuente else "datos_gov",
+            "por_plataforma": por_plataforma, "actualizado_al": fecha, "cifra_parcial": True}
