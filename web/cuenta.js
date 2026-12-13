@@ -150,7 +150,8 @@
         el("button", { type: "button", className: "b b-texto", onclick: () => { modo = crear ? "entrar" : "crear"; formulario(); } },
           crear ? "Ya tengo cuenta" : "Quiero crear una cuenta"),
         enviar]),
-      crear ? null : el("p", { className: "olvido" }, el("button", { type: "button", className: "enlace-info boton-enlace", onclick: () => { modo = "recuperar"; formulario(); } }, "¿Olvidó su contraseña? Recupérela con su rostro"))]);
+      crear ? null : el("p", { className: "olvido" }, el("button", { type: "button", className: "enlace-info boton-enlace", onclick: () => { modo = "recuperar"; formulario(); } }, "¿Olvidó su contraseña? Recupérela con su rostro")),
+      crear ? null : el("p", { className: "acceso-funcionarios chico" }, ["¿Trabaja en la alcaldía? ", el("a", { className: "enlace-info", href: "./panel.html" }, "Entrada para funcionarios")])]);
 
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();

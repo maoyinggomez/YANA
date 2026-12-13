@@ -806,3 +806,5 @@ h2,h3,h4{font-weight:700}
 @media(max-width:860px){.inicio-hero{grid-template-columns:1fr}.hero-pasos{grid-template-columns:1fr}.inicio-hero .lado-acciones{grid-template-columns:1fr}}
 .hero-pasos li p{margin:0}
 .inicio-hero h1{max-width:none}
+@media(max-width:600px){.barra nav{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}.barra nav::-webkit-scrollbar{display:none}.barra nav a{flex:0 0 auto}}
+.acceso-funcionarios{text-align:center;margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(33,30,26,.12)}
