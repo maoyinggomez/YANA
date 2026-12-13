@@ -10,7 +10,7 @@
   const CIUDADES = [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]];
   const NEGOCIOS = [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]];
   const PERDIDAS = [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]];
-  /* Enfoque diferencial: todo opcional y con «Prefiero no decir» marcado de entrada. */
+  /* Enfoque diferencial: todo opcional; lo que no se responde se envía como «no_dice». */
   const ENFOQUE = [
     ["genero", "¿Usted es…?", [["mujer", "Mujer"], ["hombre", "Hombre"], ["otro", "Otra identidad"]]],
     ["edad", "¿Qué edad tiene?", [["joven", "De 18 a 28 años"], ["adulto", "De 29 a 59 años"], ["mayor", "60 años o más"]]],
@@ -36,8 +36,8 @@
       { k: "barrio", t: "Barrio o sector donde trabaja", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba el barrio o sector.") },
       { k: "tipo_negocio", t: "¿Qué vende?", opciones: NEGOCIOS, regla: (v) => (v ? "" : "Elija qué vende.") },
       { k: "perdida", t: "¿Qué perdió con el sismo?", opciones: PERDIDAS, regla: (v) => (v ? "" : "Elija qué perdió.") }] },
-    { titulo: "Sobre usted (opcional)", nota: "Puede dejar todo en «Prefiero no decir». Estas preguntas no cambian la decisión sobre su apoyo: sirven para saber si las ayudas llegan a mujeres, jóvenes, comunidades étnicas, personas con discapacidad y zonas rurales. Se guardan protegidas y solo se publican totales de 5 personas o más.",
-      campos: ENFOQUE.map((e) => ({ k: "enf_" + e[0], t: e[1], lista: [["no_dice", "Prefiero no decir"]].concat(e[2]), regla: () => "" })) },
+    { titulo: "Sobre usted (opcional)", nota: "Puede dejar sin responder las que quiera. Estas preguntas no cambian la decisión sobre su apoyo: sirven para saber si las ayudas llegan a mujeres, jóvenes, comunidades étnicas, personas con discapacidad y zonas rurales. Se guardan protegidas y solo se publican totales de 5 personas o más.",
+      campos: ENFOQUE.map((e) => ({ k: "enf_" + e[0], t: e[1], opciones: e[2], regla: () => "" })) },
     { titulo: "Apoyo y autorización", campos: [
       { k: "tipo_apoyo", t: "¿Qué necesita para volver a trabajar?", opciones: APOYOS, regla: (v) => (v ? "" : "Elija qué necesita.") },
       { k: "autoriza", t: "Autorizo el tratamiento de mis datos para este apoyo (Ley 1581 de 2012). Solo se usan para este trámite y nunca se publican.", casilla: true,
@@ -50,7 +50,6 @@
   function esPrueba(v, n) { return new RegExp("^FIC-\\d{" + n + "}$").test(v); }
   let modoPrueba = null;  // el botón de prueba solo aparece si la app corre en modo de prueba (DEMO_ABIERTA)
   const borrador = { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
-  ENFOQUE.forEach((e) => { borrador.datos["enf_" + e[0]] = "no_dice"; });
   const guardar = () => {};
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
 
