@@ -32,8 +32,11 @@
       if (si) { V.decir("Le leo los mensajes en voz alta, uno tras otro.", true); const ult = hilo.lastElementChild; if (ult) hablar(ult.textContent); }
     });
   }
-  const bot = (t) => { const n = poner(el("p", { className: "glo" }, t)); hablar(n.textContent); return n; };
-  const yo = (t) => poner(el("p", { className: "glo yo" }, t));
+  /* Como en un chat: cada mensaje lleva la hora; los suyos, el doble visto. */
+  const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
+  const sello = (mio) => el("span", { className: "hora", "aria-hidden": "true" }, hora() + (mio ? " ✓✓" : ""));
+  const bot = (t) => { const n = poner(el("p", { className: "glo" }, [t, sello(false)])); hablar(t); return n; };
+  const yo = (t) => poner(el("p", { className: "glo yo" }, [t, sello(true)]));
   const tarjeta = (hijos, clase) => { const n = poner(el("section", { className: "tar " + (clase || "") }, hijos)); hablar(n.innerText || n.textContent); return n; };
 
   function boton(texto, alTocar, clase) {
@@ -95,7 +98,7 @@
     detener();
     limpiar(hilo);
     cambiar.classList.add("oculto");
-    sub.textContent = "Asistente del apoyo";
+    sub.textContent = "en línea";
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
     bot("¿Qué quiere hacer?");
     acciones(opciones([
