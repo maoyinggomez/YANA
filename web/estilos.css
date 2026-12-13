@@ -164,3 +164,15 @@ dialog::backdrop{background:rgba(8,40,47,.55)}dialog form{display:grid;gap:16px}
 #sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20px}
 @media(max-width:520px){.franja{padding:6px 2px;letter-spacing:-.025em}.chat-cab .b-texto{padding:0 4px}}
+
+/* Mapa esquemático */
+.mapa-cuerpo{display:grid;gap:16px;grid-template-columns:minmax(0,320px) 1fr;align-items:start}
+.mapa-svg{width:100%;height:auto;max-height:420px}
+.mapa-fondo{fill:var(--marca-cl);stroke:var(--linea)}
+.mapa-punto{fill:var(--disputa);stroke:var(--disputa);stroke-width:2}
+.mapa-punto.vacio{fill:var(--papel);stroke:var(--suave);stroke-dasharray:4 3}
+.mapa-ciudad{cursor:pointer;outline:none}
+.mapa-ciudad:focus-visible .mapa-punto,.mapa-ciudad.sel .mapa-punto{stroke:var(--tinta);stroke-width:4}
+.mapa-texto{font:700 15px system-ui,sans-serif;fill:var(--tinta)}
+.mapa-panel{min-height:120px}
+@media (max-width:640px){.mapa-cuerpo{grid-template-columns:1fr}}

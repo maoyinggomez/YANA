@@ -25,6 +25,47 @@
   }
   const falla = (e, otra) => { limpiar(vista); vista.appendChild(el("div", { className: "caja" }, [el("p", {}, e.mensaje), boton("Intentar de nuevo", otra)])); };
 
+
+  /* ---------- mapa esquemático (SVG, sin servicios externos) ---------- */
+  const SVGNS = "http://www.w3.org/2000/svg", PUNTOS = { cali: [75, 295, "left"], pereira: [190, 105, "left"], manizales: [225, 55, "left"] };
+  let elegida = "";
+  function sv(tag, attrs, hijos) {
+    const n = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach((k) => n.setAttribute(k === "className" ? "class" : k, attrs[k]));
+    (hijos || []).forEach((h) => n.appendChild(typeof h === "string" ? document.createTextNode(h) : h));
+    return n;
+  }
+  /* ciudades: [{ciudad, fuerza (0 a 1 o null), lineas: [[etiqueta, valor]]}] */
+  function mapa(titulo, nota, ciudades) {
+    const panel = el("div", { className: "mapa-panel", "aria-live": "polite" });
+    const dibujo = sv("svg", { viewBox: "0 0 300 360", role: "group", "aria-label": titulo, className: "mapa-svg" });
+    function pintarPanel() {
+      limpiar(panel);
+      const c = ciudades.find((x) => x.ciudad === elegida);
+      if (!c) { panel.appendChild(el("p", { className: "suave" }, "Toque una ciudad para ver sus cifras.")); return; }
+      panel.appendChild(el("h3", {}, etiquetaCiudad(c.ciudad)));
+      panel.appendChild(el("ul", { className: "ley" }, c.lineas.map((l) => el("li", {}, [l[0], el("b", { className: "num" }, l[1])]))));
+    }
+    function pintar() {
+      while (dibujo.firstChild) dibujo.removeChild(dibujo.firstChild);
+      dibujo.appendChild(sv("rect", { x: 4, y: 4, width: 292, height: 352, rx: 18, className: "mapa-fondo" }));
+      ciudades.forEach((c) => {
+        const p = PUNTOS[c.ciudad]; if (!p) return;
+        const sel = c.ciudad === elegida, oculto = c.fuerza === null;
+        const g = sv("g", { tabindex: "0", role: "button", "aria-pressed": String(sel), "aria-label": etiquetaCiudad(c.ciudad) + ". " + c.lineas.map((l) => l[0] + ": " + l[1]).join(". "), className: "mapa-ciudad" + (sel ? " sel" : "") }, [
+          sv("circle", { cx: p[0], cy: p[1], r: sel ? 26 : 22, className: oculto ? "mapa-punto vacio" : "mapa-punto", "fill-opacity": oculto ? 1 : (0.25 + 0.75 * c.fuerza).toFixed(2) }),
+          sv("text", { x: p[0] + (p[2] === "left" ? -32 : 32), y: p[1] + 5, "text-anchor": p[2] === "left" ? "end" : "start", className: "mapa-texto" }, [etiquetaCiudad(c.ciudad)])]);
+        const elegir = () => { elegida = sel ? "" : c.ciudad; pintar(); pintarPanel(); };
+        g.addEventListener("click", elegir);
+        g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegir(); } });
+        dibujo.appendChild(g);
+      });
+    }
+    pintar(); pintarPanel();
+    return el("section", { className: "caja mapa" }, [el("h2", {}, titulo), el("div", { className: "mapa-cuerpo" }, [dibujo, panel]),
+      el("p", { className: "suave chico" }, nota + " Mapa esquemático: no está a escala y no muestra personas ni barrios. Más oscuro, más atención.")]);
+  }
+
   /* ---------- demostración ---------- */
   async function demo() {
     let d;
@@ -41,6 +82,11 @@
       el("span", { className: "et et-ojo sello" }, "Datos ficticios, para mostrar cómo funciona"),
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
+    vista.appendChild(mapa("Mapa de entregas por revisar", "Datos ficticios. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
+      const s = c.semaforo, ok = ["reportados", "pendientes", "en_disputa"].every((k) => typeof s[k] === "number") && s.reportados > 0;
+      return { ciudad: c.ciudad, fuerza: ok ? (s.pendientes + s.en_disputa) / s.reportados : null,
+        lineas: [["Entregas reportadas", formatoCifraPublica(s.reportados)]].concat(SEM.map((x) => [x[1], formatoCifraPublica(s[x[0]])]), [["Dinero destinado", millones(c.dinero.destinado)]]) };
+    })));
     vista.appendChild(el("div", { className: "cajas" }, d.ciudades.map((c) => el("article", { className: "caja", "data-ciudad": c.ciudad }, [
       el("div", { className: "cab" }, [el("h2", {}, etiquetaCiudad(c.ciudad)), el("span", { className: "suave" }, c.semaforo.reportados === null ? "Total oculto" : c.semaforo.reportados + " entregas")]),
       tira(SEM.map((s) => [c.semaforo[s[0]], s[2]]), "Respuestas en " + etiquetaCiudad(c.ciudad)),
@@ -73,6 +119,8 @@
       el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial."),
       el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · "))]));
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
+    vista.appendChild(mapa("Mapa de contratos", "Datos reales (" + reales.fuente + "). Color: valor contratado.", reales.resumen.map((r) => ({ ciudad: r.ciudad, fuerza: max ? r.valor / max : 0,
+      lineas: [["Contratos", String(r.contratos)], ["Valor", millones(Math.round(r.valor / 1e6) * 1e6)]] }))));
     const lista = el("div", { className: "contratos" });
     const barras = el("div", { className: "barras" });
     function pintarBarras() {
