@@ -1,5 +1,6 @@
 """Códigos de un solo uso, preparación, registro y vencimiento de entregas."""
 import hmac
+import json
 import sqlite3
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -10,8 +11,8 @@ from typing_extensions import Literal
 
 from app import bolsas
 from app.base import ZONA, ahora, anotar, obtener_conexion, transaccion
-from app.seguridad import (ErrorApp, cifrar, huella_entrega, nuevo_codigo_entrega,
-                           requiere_rol)
+from app.seguridad import (ErrorApp, cifrar, huella_entrega, huella_exacta,
+                           nuevo_codigo_entrega, requiere_rol)
 
 router = APIRouter()
 MAX_INTENTOS = 5
@@ -124,15 +125,20 @@ def registrar(entrega_id: int, datos: Registro, con: sqlite3.Connection = Depend
     quien = usuario["usuario"]
     recibo = (datos.recibo or "").strip() or None
     motivo = (datos.motivo_sin_codigo or "").strip() or None
+    cuerpo = datos.model_dump(exclude={"clave_idempotencia"})
+    huella_payload = huella_exacta(
+        "idempotencia-entrega",
+        json.dumps(cuerpo, sort_keys=True, ensure_ascii=False, separators=(",", ":")))
     respuesta = {"estado": "reportada",
                  "verificacion": "sin verificar" if datos.prueba == "ninguna" else "con prueba",
                  "mensaje": "Entrega registrada. Le preguntaremos a la persona si le llegó."}
     rechazo = None  # se lanza al final: el intento fallido sí debe quedar guardado
     with transaccion(con):
-        previa = con.execute("SELECT id FROM entrega WHERE clave_idempotencia = ?",
+        previa = con.execute("SELECT id, payload_hmac FROM entrega WHERE clave_idempotencia = ?",
                              (datos.clave_idempotencia,)).fetchone()
         if previa is not None:
-            if previa["id"] != entrega_id:
+            if previa["id"] != entrega_id or not hmac.compare_digest(
+                    previa["payload_hmac"] or "", huella_payload):
                 raise ErrorApp("clave_repetida", "Ese envío pertenece a otra entrega.", 409)
             guardado = con.execute("SELECT prueba FROM retiro WHERE entrega_id = ? AND resultado = 'retirado'",
                                    (entrega_id,)).fetchone()
@@ -167,9 +173,9 @@ def registrar(entrega_id: int, datos: Registro, con: sqlite3.Connection = Depend
                                e["valor_aprobado"] - datos.valor)
             con.execute(
                 "UPDATE entrega SET estado = 'reportada', valor_reportado = ?, reportada = ?, "
-                "clave_idempotencia = ?, codigo_usado = ? WHERE id = ?",
+                "clave_idempotencia = ?, payload_hmac = ?, codigo_usado = ? WHERE id = ?",
                 (datos.valor, fecha, datos.clave_idempotencia,
-                 fecha if datos.prueba == "codigo" else None, entrega_id))
+                 huella_payload, fecha if datos.prueba == "codigo" else None, entrega_id))
             _retiro(con, entrega_id, quien, datos.prueba, "retirado", datos.valor, datos.lugar, motivo, recibo)
             anotar(con, quien, "entrega_registrada", "entrega:%d" % entrega_id, motivo)
     if rechazo is not None:
