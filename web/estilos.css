@@ -857,3 +857,6 @@ h2,h3,h4{font-weight:700}
 .wa-flotante .wa-icono{width:26px;height:26px}
 @media(max-width:520px){.wa-flotante{left:12px;bottom:14px;padding:12px}.wa-flotante span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .inicio-lado{background:transparent!important;max-width:none!important;margin:0!important}
+/* Los 3 pasos ocupan todo el ancho, alineados con el título y con los bordes del mapa. */
+.inicio-hero .hero-pasos{grid-column:1 / -1;margin:8px 0 0}
+@media(min-width:961px){.inicio-hero{padding-right:max(24px,calc((100% - 1320px) / 2))!important}}
