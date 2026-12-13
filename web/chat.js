@@ -19,21 +19,22 @@
   function alFinal() { requestAnimationFrame(() => { hilo.scrollTop = hilo.scrollHeight; }); }
   function poner(nodo) { nodo.classList.add("nuevo"); hilo.appendChild(nodo); alFinal(); return nodo; }
   /* Escuchar: lee en voz alta lo que dice el asistente. */
-  const voz = window.speechSynthesis, botonVoz = document.getElementById("escuchar");
-  let leer = guardado.leer("tc_escuchar") === true;
-  function hablar(texto) {
-    if (!leer || !voz || !texto) return;
-    const u = new SpeechSynthesisUtterance(texto); u.lang = "es-CO"; u.rate = 0.95; voz.speak(u);
-  }
-  function marcarVoz() { botonVoz.setAttribute("aria-pressed", String(leer)); botonVoz.textContent = leer ? "🔊 Leyendo en voz alta" : "🔊 Escuchar"; }
+  /* Usa el lector de toda la app (api.js): lee por frases y sigue solo, mensaje tras mensaje. */
+  const voz = window.speechSynthesis, botonVoz = document.getElementById("escuchar"), V = window.TC.voz;
+  if (guardado.leer("tc_escuchar") === true) { V.activar(true); guardado.quitar("tc_escuchar"); }  // preferencia anterior
+  function hablar(texto) { if (V.activo() && texto) V.decir(texto); }
+  function marcarVoz() { const si = V.activo(); botonVoz.setAttribute("aria-pressed", String(si)); botonVoz.textContent = si ? "🔊 Leyendo en voz alta" : "🔊 Escuchar"; }
   if (!voz) botonVoz.classList.add("oculto");
   else {
     marcarVoz();
-    botonVoz.addEventListener("click", () => { leer = !leer; guardado.poner("tc_escuchar", leer); voz.cancel(); marcarVoz(); if (leer) hablar("Le leo los mensajes en voz alta."); });
+    botonVoz.addEventListener("click", () => {
+      const si = !V.activo(); V.activar(si); marcarVoz();
+      if (si) { V.decir("Le leo los mensajes en voz alta, uno tras otro.", true); const ult = hilo.lastElementChild; if (ult) hablar(ult.textContent); }
+    });
   }
   const bot = (t) => { const n = poner(el("p", { className: "glo" }, t)); hablar(n.textContent); return n; };
   const yo = (t) => poner(el("p", { className: "glo yo" }, t));
-  const tarjeta = (hijos, clase) => poner(el("section", { className: "tar " + (clase || "") }, hijos));
+  const tarjeta = (hijos, clase) => { const n = poner(el("section", { className: "tar " + (clase || "") }, hijos)); hablar(n.innerText || n.textContent); return n; };
 
   function boton(texto, alTocar, clase) {
     const b = el("button", { type: "button", className: "b " + (clase || "") }, texto);
@@ -43,7 +44,12 @@
     });
     return b;
   }
-  function acciones(...nodos) { limpiar(pie); nodos.filter(Boolean).forEach((n) => pie.appendChild(n)); alFinal(); }
+  function acciones(...nodos) {
+    limpiar(pie); nodos.filter(Boolean).forEach((n) => pie.appendChild(n)); alFinal();
+    // Con el lector activo, también dice qué puede tocar.
+    const textos = [...pie.querySelectorAll("button, a")].map((b) => b.textContent.replace(/[🔊🎤]/g, "").trim()).filter(Boolean);
+    if (textos.length) hablar("Puede tocar: " + textos.join(". O, ") + ".");
+  }
   function opciones(lista, unaColumna) {
     return el("div", { className: "ops" + (unaColumna ? " una" : "") }, lista);
   }
