@@ -577,3 +577,16 @@ html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-
 .lado-acciones .b{justify-content:center;text-align:center}
 @media(max-width:520px){.inicio-lado{padding:22px 16px 96px}.lado-acciones{grid-template-columns:1fr 1fr}}
 .lado-tarjeta .cifras-corte{font-size:.8125rem;color:var(--suave)}
+
+/* Logo: el subtítulo va debajo de «yana», sin montarse. */
+.marca small{margin-top:3px}
+
+/* «¿Qué quiere ver?»: panel más pequeño, más mapa a la vista. */
+.leyenda{width:340px;padding:14px 16px}
+.leyenda h3{font-size:1.05rem}
+.leyenda .capas{gap:2px}
+.leyenda .capa-radio{padding:5px 8px}
+.leyenda .capa-radio small{font-size:.8125rem}
+.ley-resumen{padding:8px 10px;border-radius:12px;background:rgba(33,30,26,.05);line-height:1.4}
+#fuente-mapa{margin:6px 0 0;color:var(--tinta)}
+@media(max-width:960px){.leyenda{width:auto;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}}
