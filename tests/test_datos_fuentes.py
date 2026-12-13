@@ -125,7 +125,7 @@ def test_la_copia_incluye_el_contrato_de_vendedores_informales():
     from app.base import RAIZ
     filas = json.loads((RAIZ / "datos" / "contratos_datos_gov.json").read_text(encoding="utf-8"))["contratos"]
     [fila] = [f for f in filas if f["id_contrato"].endswith("CO1.PCCNTR.9915421")]
-    assert "VENDEDORES INFORMALES" in fila["objeto_del_contrato"]
+    assert "vendedores informales" in fila["objeto_del_contrato"].lower()
     assert fila["conservar"] is True and fila["enlace_oficial"].startswith("https://community.secop.gov.co/")
 
 
@@ -145,3 +145,15 @@ def test_actualizar_no_borra_los_contratos_conservados(monkeypatch, tmp_path, co
     fuentes.guardar_contratos(con, [{"id_contrato": "F"}])
     filas = json.loads(copia.read_text(encoding="utf-8"))["contratos"]
     assert [(f["id_contrato"], f["conservar"]) for f in filas] == [("F", True)]
+
+
+def test_el_resumen_reconoce_plurales_y_no_deja_nombres():
+    from app.fuentes import resumir_objeto, entidad_publica
+    texto = "ENTREGA DE LAS AYUDAS ECONÓMICAS DESTINADAS A LOS VENDEDORES INFORMALES. Beneficiaria: FLOR DE MARÍA FICTICIA"
+    resumen = resumir_objeto(texto)
+    assert "vendedores informales" in resumen and "FLOR" not in resumen.upper()
+    assert resumir_objeto(resumen) == resumen  # volver a resumir no cambia nada
+    otro = resumir_objeto("mantenimiento")
+    assert resumir_objeto(otro) == otro
+    assert entidad_publica("JUAN PÉREZ FICTICIO") == "Entidad contratante"
+    assert entidad_publica("MUNICIPIO DE PEREIRA") == "MUNICIPIO DE PEREIRA"

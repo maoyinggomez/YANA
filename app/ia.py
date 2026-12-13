@@ -212,9 +212,10 @@ def resumen_cifras() -> str:
     d = croma.leer()
     lineas = []
     for c in d["ciudades"]:
+        inf = c["trabajo_informal"]
         des = c["desempleo"]
-        frase = "%s: %s %% de las personas están en hogares con trabajo informal (DANE, censo %s)." % (
-            c["ciudad"].capitalize(), str(c["trabajo_informal"]["valor"]).replace(".", ","), c["trabajo_informal"]["anio"])
+        frase = "%s: %s %% de la población ocupada tiene empleo informal (DANE, GEIH, %s)." % (
+            c["ciudad"].capitalize(), str(inf["valor"]).replace(".", ","), inf["periodo"])
         if des.get("antes"):
             frase += " El desempleo en %s pasó de %s %% (mayo a julio, antes del sismo) a %s %% (agosto a octubre)." % (
                 des["territorio"], str(des["antes"]["valor"]).replace(".", ","), str(des["ultimo"]["valor"]).replace(".", ","))
@@ -224,7 +225,8 @@ def resumen_cifras() -> str:
         lineas.append("Pereira firmó por urgencia manifiesta un contrato para entregar ayudas a vendedores informales. "
                       "En SECOP II su valor, lo facturado y lo pagado aparecen en %s. La Alcaldía informó que inició "
                       "los pagos." % pesos(k["value"]))
-    lineas.append("Fuentes: DANE (GEIH e IPM) y SECOP II, consultados vía Croma el %s." % d["consultado"][:10])
+    lineas.append("Fuentes: DANE, GEIH (%s); desempleo y SECOP II consultados vía Croma el %s." % (
+        d["ciudades"][0]["trabajo_informal"]["periodo"], d["consultado"][:10]))
     return "\n".join(lineas)
 
 

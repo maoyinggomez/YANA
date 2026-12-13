@@ -172,7 +172,7 @@
           el("p", { className: "chico" }, [el("b", {}, pct(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."])])])]);
   }
 
-  /* ---------- DANE y SECOP vía Croma ---------- */
+  /* ---------- Indicadores DANE y detalle complementario vía Croma ---------- */
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   function trimestre(p) { const [a, m] = p.split("-").map(Number); return MESES[(m + 9) % 12] + "–" + MESES[m - 1] + " " + a; }
   function pct(v) { return String(v).replace(".", ",") + " %"; }
@@ -197,10 +197,13 @@
   function titularDane() {
     const suben = dane.ciudades.filter((x) => x.desempleo.antes && x.desempleo.ultimo.valor > x.desempleo.antes.valor).map((x) => etiquetaCiudad(x.ciudad));
     const lista = suben.length > 1 ? suben.slice(0, -1).join(", ") + " y " + suben[suben.length - 1] : suben.join("");
-    return "Siete de cada diez personas están en hogares con trabajo informal." + (suben.length ? " En " + lista + " subió el desempleo tras el sismo." : "");
+    const tasas = dane.ciudades.map((x) => x.trabajo_informal.valor);
+    const contexto = "La GEIH estima empleo informal entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas áreas metropolitanas.";
+    return contexto + (suben.length ? " En " + lista + " subió el desempleo tras el sismo." : "");
   }
   function pintarDane() {
     const c = dane.contrato_pereira;
+    const informalidad = dane.ciudades[0].trabajo_informal;
     if (c) vista.appendChild(el("section", { className: "caja" }, [
       el("span", { className: "et et-bien sello" }, "Expediente en SECOP II, vía Croma"),
       el("h2", {}, "Ese contrato, por dentro"),
@@ -212,14 +215,14 @@
       const d = x.desempleo, sube = d.antes ? Math.round((d.ultimo.valor - d.antes.valor) * 10) / 10 : null;
       return el("div", { className: "caja" }, [
         el("h3", {}, etiquetaCiudad(x.ciudad)),
-        el("p", {}, [el("b", { className: "grande num" }, pct(x.trabajo_informal.valor)), el("br"), "de las personas en hogares con trabajo informal (censo " + x.trabajo_informal.anio + ")."]),
+        el("p", {}, [el("b", { className: "grande num" }, pct(x.trabajo_informal.valor)), el("br"), "de la población ocupada tiene empleo informal (GEIH, " + x.trabajo_informal.periodo + ")."]),
         d.antes ? el("p", {}, ["Desempleo en " + d.territorio + ": ", el("b", { className: "num" }, pct(d.antes.valor)), " en " + trimestre(d.antes.periodo) + ", antes del sismo; ", el("b", { className: "num" }, pct(d.ultimo.valor)), " en " + trimestre(d.ultimo.periodo) + (sube > 0 ? " (sube " + pct(sube).replace(" %", " puntos") + ")." : ".")]) : null]);
     });
     vista.appendChild(el("section", { className: "caja" }, [
-      el("span", { className: "et et-bien sello" }, "Cifras oficiales del DANE, vía Croma"),
+      el("span", { className: "et et-bien sello" }, "DANE GEIH · fuente oficial"),
       el("h2", {}, titularDane()),
       el("div", { className: "cajas" }, tarjetas),
-      el("p", { className: "suave chico" }, "Informalidad: " + dane.ciudades[0].trabajo_informal.fuente + ". Desempleo: " + dane.ciudades[0].desempleo.fuente + ", área metropolitana. Consultado: " + formatoFecha(dane.consultado) + ". El desempleo sube por muchas causas, no solo por el sismo.")]));
+      el("p", { className: "suave chico" }, ["Informalidad laboral: ", el("a", { href: informalidad.enlace, target: "_blank", rel: "noopener noreferrer" }, informalidad.fuente), ". Desempleo: " + dane.ciudades[0].desempleo.fuente + ", área metropolitana. Última consulta de datos: " + formatoFecha(dane.consultado) + ". El desempleo sube por muchas causas, no solo por el sismo."])]));
   }
 
   /* ---------- datos reales ---------- */
@@ -242,9 +245,9 @@
     const otras = todos.filter((c) => c.fuente && c.fuente !== reales.fuente).length;
     const informales = todos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
     vista.appendChild(el("header", { className: "titular" }, [
-      el("span", { className: "et et-bien sello" }, reales.origen === "integrado" ? "Datos abiertos: SECOP I, II e Integrado, sin duplicados" : reales.origen === "croma" ? "Datos reales vía API de Croma" : "Contratos reales de SECOP II (datos.gov.co)"),
-      el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
-      el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial."),
+      el("span", { className: "et et-bien sello" }, reales.origen === "integrado" ? "SECOP I y II · datos.gov.co, 4 fuentes sin duplicados" : reales.origen === "croma" ? "SECOP · datos consultados vía Croma" : "SECOP Integrado · datos.gov.co"),
+      el("h1", {}, todos.length + " contratos mencionan sismo o terremoto. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a vendedores informales."),
+      el("p", { className: "suave" }, "Valor registrado en estas coincidencias: " + millones(Math.round(total / 1e6) * 1e6) + ". Hay obras, suministros y otros objetos. La búsqueda por palabras es parcial y no equivale a la lista de ayudas entregadas."),
       el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · ")),
       reales.integracion ? el("p", { className: "suave" }, "Leímos " + reales.integracion.leidos.toLocaleString("es-CO") + " registros de datos.gov.co y quitamos " + (reales.integracion.repetidos_en_la_misma_fuente + reales.integracion.repetidos_entre_fuentes).toLocaleString("es-CO") + " repetidos.") : null,
       otras ? el("p", { className: "suave" }, otras === 1 ? "Uno de estos contratos viene de datos.gov.co." : otras + " de estos contratos vienen de datos.gov.co.") : null]));

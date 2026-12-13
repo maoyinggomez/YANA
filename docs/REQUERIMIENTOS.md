@@ -61,14 +61,12 @@ El sismo del 10 de agosto de 2026, de magnitud 7,4, golpeó a Manizales, Pereira
 | Dato real | Cifra | Fuente |
 |---|---|---|
 | Unidades productivas afectadas en Cali, formales e informales | 7.263 | Documento del reto |
-| Contratos por el sismo en las tres ciudades | 642, por $184.051 millones | SECOP II |
-| Contratos que mencionan comerciantes, vendedores o unidades productivas | 10, por $7.464 millones | SECOP II |
-| Contratos que mencionan a los **vendedores informales** | **1**, con valor **$0** en datos abiertos | SECOP II, `CO1.PCCNTR.9915421` |
+| Contratos que coinciden con «sismo» o «terremoto» desde el 10 de agosto | 780 (156 SECOP I y 624 SECOP II) | SECOP Integrado, datos.gov.co; consulta del 13 de diciembre de 2026 |
+| Contrato de Pereira que menciona entrega de ayudas a vendedores informales | Registra **$0** como valor | SECOP II, `CO1.PCCNTR.9915421` |
 | Entregas confirmadas por quienes reciben | No encontramos un dato público | — |
 
-Consulta del 12 de diciembre de 2026. Cómo leer estas cifras:
+Consulta del 13 de diciembre de 2026. El conteo de SECOP es una búsqueda por palabras clave, no una lista completa de apoyos:
 
-- Los $184.051 millones cubren toda la atención del sismo, incluidos taludes, escombros y alimentos. **No son ayuda a comerciantes.**
 - El contrato en $0 es de la Alcaldía de Pereira, para la «dispersión y entrega de las ayudas económicas». **No prueba que no se pagó:** la Alcaldía informó que inició los pagos. Muestra que con ese dato la ciudadanía no puede saber cuánto llegó.
 
 ## 3. Cómo resuelve cada problema del reto
@@ -440,43 +438,57 @@ Claude Code construye por etapas con este documento como guía. En cada etapa:
 
 Una persona del equipo revisa cada etapa antes de seguir. La IA **no** debe inventar integraciones, usar datos personales reales, guardar claves en el código ni marcar como listo algo que no pasó su prueba.
 
-## 9. Datos reales y Croma
+## 9. Datos abiertos y fuentes institucionales
 
 ```mermaid
 flowchart LR
-  C["Croma: SECOP I y II, DANE"] --> K["Copia local con fecha"]
-  D["datos.gov.co: SECOP II"] -- "si Croma falla" --> K
+  C["datos.gov.co: SECOP Integrado (I y II)"] --> K["Copia local con fecha"]
+  D["Croma: SECOP I y II"] -- "si se configura su clave" --> K
+  E["datos.gov.co: SECOP II"] -- "si falla la fuente integrada" --> K
+  F["DANE: boletín GEIH de informalidad"] --> G["Copia local de indicadores"]
+  H["Croma: desempleo y detalle SECOP II"] --> G
   K --> T["Tablero: Datos reales"]
+  G --> T
 ```
 
 El tablero lee siempre la copia local, así que no depende de que la fuente responda en ese momento.
 
 | Fuente | Uso | Estado |
 |---|---|---|
-| **datos.gov.co**, `jbjy-vk9h` | Contratos de SECOP II | Probada, sin clave |
-| **Croma**, `/co/secop/contracts-search/v1` | Contratos de SECOP I y II | Falta la clave y probarla |
+| **datos.gov.co**, `rpmr-utcd` | Contratos de SECOP I y II; extracción de campos públicos permitidos | API consultada; `.venv/bin/python -m app.fuentes --solo-datos-abiertos` |
+| **datos.gov.co**, `jbjy-vk9h` | Respaldo de contratos SECOP II | Probada, sin clave |
+| **Croma**, `/co/secop/contracts-search/v1` | Fuente opcional de contratos SECOP I y II | Requiere clave; no se mezcla con SECOP Integrado |
 | **Croma**, `/co/secop/documents/v1` y `/co/secop/document/v1` | Buscar en el expediente el valor del contrato de Pereira | Falta la clave y probarla |
-| **Croma**, `/co/dane/labour-market/v1` | Contexto laboral por ciudad | Falta la clave y probarla |
-| **DANE, GEIH** | Tasa de informalidad por ciudad | Falta traer la cifra publicada, con periodo y enlace |
+| **DANE, GEIH** | Informalidad laboral en Cali A.M. (44,9 %), Pereira A.M. (37,9 %) y Manizales A.M. (34,0 %), ago-oct 2026 | Publicado en boletín oficial; copia fechada en `datos/indicadores_croma.json` |
+| **Croma**, `/co/dane/labour-market/v1` | Desempleo por área metropolitana | Requiere clave; se guarda en copia local |
 
 **Croma:** las peticiones van a `https://api.croma.run` por `POST`, con la clave en el servidor. El plan Hobby está incluido durante el evento, entrando con el correo de la inscripción. Las consultas de copia gastan 1 crédito; las que van en vivo a la fuente, 10 o más.
 
-**Consulta en datos.gov.co:** `https://www.datos.gov.co/resource/jbjy-vk9h.json`
+**Consulta en datos.gov.co (SECOP Integrado):** `https://www.datos.gov.co/resource/rpmr-utcd.json`
 
 ```
-$select = id_contrato,nombre_entidad,ciudad,fecha_de_firma,valor_del_contrato,estado_contrato,objeto_del_contrato
-$where  = fecha_de_firma >= '2026-08-10T00:00:00'
-          AND (upper(objeto_del_contrato) like '%TERREMOTO%' OR upper(objeto_del_contrato) like '%SISMO%')
-          AND ciudad in('Cali','Pereira','Manizales')
+$select = numero_del_contrato,origen,nombre_de_la_entidad,municipio_entidad,
+          fecha_de_firma_del_contrato,valor_contrato,estado_del_proceso,
+          objeto_a_contratar,objeto_del_proceso,url_contrato
+$where  = fecha_de_firma_del_contrato >= '[inicio del mes]'
+          AND fecha_de_firma_del_contrato < '[inicio del mes siguiente]'
+          AND municipio_entidad in('Cali','Pereira','Manizales')
+          AND el objeto_a_contratar u objeto_del_proceso menciona 'TERREMOTO' o 'SISMO'
 $limit  = 5000
 ```
+
+La descarga consulta por bloques mensuales desde el 10 de agosto para no exceder el límite ni tiempo de respuesta de la API; luego elimina contratos repetidos por plataforma e identificador.
 
 **Cuidados**
 - Guardar solo esas columnas: las fuentes también traen nombres, documentos y cuentas bancarias.
 - Mostrar siempre fuente, fecha y «cifra parcial».
-- No sumar ni mezclar resultados de Croma y datos.gov.co: pueden cubrir contratos distintos.
+- SECOP Integrado ya consolida SECOP I y II. No sumar copias de Croma y datos.gov.co: pueden solaparse.
 - No decir «no se pagó» cuando un valor sea $0.
 - **No consultar cédulas, antecedentes, Sisbén ni afiliaciones**, aunque Croma lo permita.
+
+**Registros de comerciantes afectados:** datos.gov.co no expone los padrones de beneficiarios de Cali, Pereira y Manizales. Para el prototipo, YANA cruza archivos anonimizados de muestra. Un piloto real requiere un extracto autorizado por las entidades responsables; SECOP permite consultar contratos, no saber quién recibió apoyos.
+
+**[OpenRefine](https://openrefine.org/docs):** sirve como paso manual para explorar y limpiar archivos CSV/JSON de muestra: normalizar ciudades, fechas y categorías; agrupar posibles variantes; revisar y aprobar cada coincidencia; exportar una copia limpia. No descubre bases que no estén publicadas, no sustituye la API de datos.gov.co y no debe recibir datos personales reales. La extracción de SECOP ya se automatiza directamente desde la API. El [portal nacional](https://www.datos.gov.co/stories/s/rkeb-yz5f) lo recomienda dentro de sus recursos de calidad de datos.
 
 ## 10. Pantallas y mapa
 
@@ -492,14 +504,14 @@ Dibujo SVG dentro de la página. **Desde el 12 de diciembre** se usa además Goo
 
 | Vista | Qué muestra al tocar una ciudad |
 |---|---|
-| **Datos reales** | Contratos del sismo, con fuente y fecha |
+| **Datos reales** | Coincidencias parciales en SECOP, con fuente y fecha |
 | **Demostración** | Destinado, retirado, sin cobrar y en disputa |
 
 | Ciudad | Contratos | Valor |
 |---|---|---|
-| Pereira | 203 | $99.075 millones |
-| Cali | 356 | $70.223 millones |
-| Manizales | 83 | $14.753 millones |
+| Pereira | 324 | $94.077 millones |
+| Cali | 372 | $88.462 millones |
+| Manizales | 84 | $14.464 millones |
 
 - Las vistas nunca se mezclan, para no insinuar que un contratista real le falló a una persona ficticia.
 - La ciudad es la de la entidad que contrata, no siempre donde se gastó.
@@ -719,7 +731,7 @@ Una persona del equipo presenta y la app real se ve en pantalla. Si algo no func
 
 | Tiempo | Qué se ve | Qué se dice |
 |---|---|---|
-| 0 a 13 s | Presentador y mapa con datos reales | «Entre 642 contratos por el sismo, encontramos uno que menciona a vendedores informales. En datos abiertos, su valor aparece en cero. ¿Cuánto les llegó? Ese dato no permite saberlo.» |
+| 0 a 13 s | Presentador y mapa con datos reales | «SECOP Integrado muestra 780 contratos que mencionan el sismo o terremoto en estas tres ciudades. Uno contempla ayudas a vendedores informales; su valor publicado aparece en cero. Eso no nos dice cuánto llegó a la gente.» |
 | 13 a 35 s | Chat y panel | «Esta es una demostración. Rosa se registra y recibe un código. La app cruza tres ciudades y avisa si hay duplicados; una persona decide. Rosa consulta en qué va.» |
 | 35 a 55 s | «¿Le llegó?» y caso de Rosa | «La entidad reporta un millón, pero sin código de entrega. Rosa responde: me llegó la mitad y me cobraron. Se abre un caso y la entidad debe probarlo.» |
 | 55 a 70 s | Caso de Carlos | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada.» |

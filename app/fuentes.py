@@ -1,7 +1,10 @@
 """Descarga explícita y lectura local de contratos públicos SECOP II."""
 import json
+import re
 import os
 import sqlite3
+import unicodedata
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List
 from urllib.parse import urlencode
@@ -9,30 +12,152 @@ from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, Depends
 
-from app.base import RAIZ, ahora, obtener_conexion, transaccion
+from app.base import RAIZ, ZONA, ahora, obtener_conexion, transaccion
 
 router = APIRouter()
 COPIA = RAIZ / "datos" / "contratos_datos_gov.json"
-FUENTE = "datos.gov.co: jbjy-vk9h"
+FUENTE = "datos.gov.co: rpmr-utcd (SECOP Integrado)"
+FUENTE_SECOP_II = "datos.gov.co: jbjy-vk9h (SECOP II)"
 FUENTE_CROMA = "Croma: SECOP I y II"
 FUENTE_INTEGRADA = "datos.gov.co: SECOP II, SECOP I, SECOP Integrado y Tienda Virtual, sin duplicados"
 EXTRA = ("plataforma", "fuentes", "enlace_oficial", "otros_valores")  # trazabilidad de la integración
 URL_CROMA = "https://api.croma.run/co/secop/contracts-search/v1"
+URL_SECOP_INTEGRADO = "https://www.datos.gov.co/resource/rpmr-utcd.json"
 DEPARTAMENTOS = {"Cali": "Valle del Cauca", "Pereira": "Risaralda", "Manizales": "Caldas"}
 ENLACES = RAIZ / "datos" / "enlaces_secop.json"
 URL_SECOP_I = "https://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia="
 URL_SECOP_II_DATOS = "https://www.datos.gov.co/resource/jbjy-vk9h.json"
 COLUMNAS = ("id_contrato", "nombre_entidad", "ciudad", "fecha_de_firma", "valor_del_contrato", "estado_contrato", "objeto_del_contrato")
+COLUMNAS_JSON = COLUMNAS + ("enlace_oficial", "fuente", "conservar")
+MARCAS_ENTIDAD = ("ALCALD", "MUNICIP", "GOBERN", "DEPARTAMENTO", "SECRETAR", "INSTITUTO", "UNIVERSIDAD",
+                  "EMPRESA", "HOSPITAL", "CAMARA", "FONDO", "AGENCIA", "MINISTER", "CORPORACION",
+                  "CONCEJO", "ASOCIACION", "JUNTA", "ESTABLECIMIENTO", "UNIDAD", "CENTRO", "COLEGIO",
+                  "PATRIMONIO", "FIDUCIARIA", "POLICIA", "PERSONERIA", "CONTRALORIA", "PROCURADURIA",
+                  "FISCALIA", "ADMINISTR", "GOBIERNO", "SERVICIO", "FUNDACION", "COMITE", "DIRECCION",
+                  "S.A.", "SAS", "E.S.E.", "UNGRD")
+
+
+def entidad_publica(nombre: Any) -> str:
+    """Conserva nombres de entidades reconocibles; oculta etiquetas que puedan ser nombres personales."""
+    original = str(nombre or "").strip()
+    normalizado = unicodedata.normalize("NFD", original.upper())
+    normalizado = "".join(c for c in normalizado if unicodedata.category(c) != "Mn")
+    return original[:180] if any(marca in normalizado for marca in MARCAS_ENTIDAD) else "Entidad contratante"
+
+
+def resumir_objeto(objeto: Any) -> str:
+    """Conserva el tema contractual, no texto libre que pueda contener nombres personales."""
+    texto = unicodedata.normalize("NFD", str(objeto or "").lower())
+    texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
+    categorias = (
+        ("ayudas a vendedores informales", ("vendedor informal",)),
+        ("apoyos económicos", ("ayuda economica", "apoyo economico", "subsidio", "capital semilla")),
+        ("alimentos", ("alimento", "alimentacion", "raciones", "refrigerios")),
+        ("escombros", ("escombro", "demolicion", "retiro de material")),
+        ("taludes y terrenos", ("talud", "estabilizacion", "remocion en masa")),
+        ("infraestructura", ("infraestructura", "reparacion", "reconstruccion", "rehabilitacion")),
+        ("atención humanitaria", ("humanitaria", "albergue", "emergencia")),
+    )
+    texto = " ".join(texto.split())
+    if texto.startswith("contrato relacionado con "):
+        return str(objeto)  # ya está resumido
+    # Raíces, no palabras exactas: «vendedores informales» debe contar como «vendedor informal».
+    temas = [etiqueta for etiqueta, claves in categorias
+             if any(re.search(r"\b" + r"\w*\s+".join(clave.split()) + r"\w*", texto) for clave in claves)]
+    if not temas:
+        temas.append("atención de emergencia")
+    return "Contrato relacionado con " + ", ".join(temas) + ". Consulte el objeto completo en el expediente oficial de SECOP."
 
 
 def descargar() -> List[Dict[str, Any]]:
+    """Extrae SECOP I y II desde la API abierta oficial, sin datos de proveedores."""
+    campos = ("numero_del_contrato", "origen", "nombre_de_la_entidad", "municipio_entidad",
+              "fecha_de_firma_del_contrato", "valor_contrato", "estado_del_proceso",
+              "objeto_a_contratar", "objeto_del_proceso", "url_contrato")
+    inicio = date(2026, 8, 10)
+    fin_total = datetime.now(ZONA).date() + timedelta(days=1)
+    datos = []
+    while inicio < fin_total:
+        if inicio.month == 12:
+            siguiente_mes = date(inicio.year + 1, 1, 1)
+        else:
+            siguiente_mes = date(inicio.year, inicio.month + 1, 1)
+        fin = min(siguiente_mes, fin_total)
+        where = (
+            "fecha_de_firma_del_contrato >= '%sT00:00:00' AND " % inicio.isoformat() +
+            "fecha_de_firma_del_contrato < '%sT00:00:00' AND " % fin.isoformat() +
+            "municipio_entidad in('Cali','Pereira','Manizales') AND "
+            "(upper(objeto_a_contratar) like '%TERREMOTO%' OR upper(objeto_a_contratar) like '%SISMO%' "
+            "OR upper(objeto_del_proceso) like '%TERREMOTO%' OR upper(objeto_del_proceso) like '%SISMO%')"
+        )
+        offset = 0
+        while True:
+            params = {"$select": ",".join(campos), "$where": where,
+                      "$limit": "5000", "$offset": str(offset)}
+            url = URL_SECOP_INTEGRADO + "?" + urlencode(params)
+            req = Request(url, headers={"Accept": "application/json", "User-Agent": "python-urllib"})
+            with urlopen(req, timeout=30) as respuesta:
+                pagina = json.loads(respuesta.read().decode("utf-8"))
+            datos.extend(pagina)
+            if len(pagina) < 5000:
+                break
+            offset += len(pagina)
+        inicio = fin
+    ciudades = {"cali": "Cali", "pereira": "Pereira", "manizales": "Manizales"}
+    salida: Dict[str, Dict[str, Any]] = {}
+    largos: Dict[str, int] = {}
+    for fila in datos:
+        origen = str(fila.get("origen") or "").lower().replace(" ", "")
+        plataforma = "secop_i" if origen in ("secopi", "secop1") else "secop_ii"
+        numero = str(fila.get("numero_del_contrato") or "").strip()
+        ciudad = ciudades.get(str(fila.get("municipio_entidad") or "").strip().lower())
+        if not numero or not ciudad:
+            continue
+        id_contrato = plataforma + ":" + numero
+        objeto = fila.get("objeto_a_contratar") or fila.get("objeto_del_proceso") or ""
+        enlace = str(fila.get("url_contrato") or "")
+        if not (enlace.startswith("https://community.secop.gov.co/") or
+                enlace.startswith("https://www.contratos.gov.co/")):
+            enlace = ""
+        normalizada = {
+            "id_contrato": id_contrato,
+            "nombre_entidad": entidad_publica(fila.get("nombre_de_la_entidad")),
+            "ciudad": ciudad,
+            "fecha_de_firma": fila.get("fecha_de_firma_del_contrato"),
+            "valor_del_contrato": fila.get("valor_contrato"),
+            "estado_contrato": fila.get("estado_del_proceso"),
+            "objeto_del_contrato": resumir_objeto(objeto),
+            "enlace_oficial": enlace,
+        }
+        largo = len(str(objeto))
+        if id_contrato not in salida or largo > largos[id_contrato]:
+            salida[id_contrato] = normalizada
+            largos[id_contrato] = largo
+    return list(salida.values())
+
+
+def descargar_secop_ii() -> List[Dict[str, Any]]:
+    """Respaldo anterior: SECOP II en datos.gov.co, si SECOP Integrado no responde."""
+    campos = ("id_contrato", "nombre_entidad", "ciudad", "fecha_de_firma", "valor_del_contrato",
+              "estado_contrato", "objeto_del_contrato", "urlproceso")
     where = "fecha_de_firma >= '2026-08-10T00:00:00' AND (upper(objeto_del_contrato) like '%TERREMOTO%' OR upper(objeto_del_contrato) like '%SISMO%') AND ciudad in('Cali','Pereira','Manizales')"
-    params = {"$select": ",".join(COLUMNAS), "$where": where, "$limit": "5000"}
-    url = "https://www.datos.gov.co/resource/jbjy-vk9h.json?" + urlencode(params)
+    params = {"$select": ",".join(campos), "$where": where, "$limit": "5000"}
+    url = URL_SECOP_II_DATOS + "?" + urlencode(params)
     req = Request(url, headers={"Accept": "application/json", "User-Agent": "python-urllib"})
     with urlopen(req, timeout=20) as respuesta:
         data = json.loads(respuesta.read().decode("utf-8"))
-    return [{k: fila.get(k) for k in COLUMNAS} for fila in data]
+    salida = {}
+    for fila in data:
+        numero = str(fila.get("id_contrato") or "").strip()
+        if not numero:
+            continue
+        enlace = (fila.get("urlproceso") or {}).get("url", "") if isinstance(fila.get("urlproceso"), dict) else ""
+        salida["secop_ii:" + numero] = {**{k: fila.get(k) for k in COLUMNAS if k not in ("objeto_del_contrato", "nombre_entidad")},
+                                        "id_contrato": "secop_ii:" + numero,
+                                        "nombre_entidad": entidad_publica(fila.get("nombre_entidad")),
+                                        "objeto_del_contrato": resumir_objeto(fila.get("objeto_del_contrato")),
+                                        "enlace_oficial": enlace if enlace.startswith("https://community.secop.gov.co/") else ""}
+    return list(salida.values())
 
 
 def descargar_croma(clave: str) -> List[Dict[str, Any]]:
@@ -49,9 +174,9 @@ def descargar_croma(clave: str) -> List[Dict[str, Any]]:
                 for f in filas:
                     if f.get("entity_city") not in DEPARTAMENTOS:
                         continue
-                    salida[f["id"]] = {"id_contrato": f["id"], "nombre_entidad": f.get("entity"), "ciudad": f.get("entity_city"),
+                    salida[f["id"]] = {"id_contrato": f["id"], "nombre_entidad": entidad_publica(f.get("entity")), "ciudad": f.get("entity_city"),
                                        "fecha_de_firma": f.get("sign_date"), "valor_del_contrato": f.get("value"),
-                                       "estado_contrato": f.get("status"), "objeto_del_contrato": (f.get("object") or "")[:300]}
+                                       "estado_contrato": f.get("status"), "objeto_del_contrato": resumir_objeto(f.get("object"))}
                 if len(filas) < 100:
                     break
     return list(salida.values())
@@ -82,6 +207,8 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
         return 0  # una respuesta vacía no borra la copia anterior
     fecha = fecha_consulta or ahora()
     filas = conservar(filas)
+    filas = [dict(f, nombre_entidad=entidad_publica(f.get("nombre_entidad")),
+                  objeto_del_contrato=resumir_objeto(f.get("objeto_del_contrato"))) for f in filas]
     permitidas = []
     for fila in filas:
         valor = fila.get("valor_del_contrato")
@@ -95,33 +222,50 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
         con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
         con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
     COPIA.parent.mkdir(exist_ok=True)
+    copia_filas = []
+    for fila in filas:
+        copia = {k: fila.get(k) for k in COLUMNAS_JSON + EXTRA if k in COLUMNAS or k in fila}
+        copia["fuente"] = fila.get("fuente") or fuente
+        copia_filas.append(copia)
     copia = {"fuente": fuente, "actualizado_al": fecha}
     if informe:
         copia["informe"] = informe
-    copia["contratos"] = [{k: f.get(k) for k in COLUMNAS + EXTRA + ("fuente", "conservar") if k in COLUMNAS or k in f} for f in filas]
+    copia["contratos"] = copia_filas
     COPIA.write_text(json.dumps(copia, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(permitidas)
 
 
-def actualizar_copia(con: sqlite3.Connection) -> int:
-    """Primero la integración de datos abiertos (todas las fuentes, sin duplicados).
-    Si datos.gov.co no responde: Croma si hay clave, y si no, la consulta simple de SECOP II."""
+def actualizar_copia(con: sqlite3.Connection, solo_datos_abiertos: bool = False) -> int:
+    """Primero la integración de datos abiertos: SECOP II, SECOP I, SECOP Integrado y Tienda Virtual, sin duplicados.
+    Si datos.gov.co no responde: Croma (si hay clave), SECOP Integrado solo y, por último, SECOP II solo."""
     from app import datos_abiertos
     try:
-        r = datos_abiertos.integrar()
+        r = datos_abiertos.integrar(clave_croma="" if solo_datos_abiertos else None)
         if r["contratos"]:
             return guardar_contratos(con, r["contratos"], fuente=FUENTE_INTEGRADA, informe=r["informe"])
     except (OSError, ValueError, KeyError):
         pass
     clave = os.environ.get("CROMA_API_KEY")
-    if clave:
+    if clave and not solo_datos_abiertos:
         try:
             filas = descargar_croma(clave)
             if filas:
                 return guardar_contratos(con, filas, fuente=FUENTE_CROMA)
         except (OSError, ValueError, KeyError):
             pass
-    return guardar_contratos(con, descargar())
+    try:
+        filas = descargar()
+        if filas:
+            return guardar_contratos(con, filas, fuente=FUENTE)
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        filas = descargar_secop_ii()
+        if filas:
+            return guardar_contratos(con, filas, fuente=FUENTE_SECOP_II)
+    except (OSError, ValueError, KeyError):
+        pass
+    return 0
 
 
 def leer_copia(con: sqlite3.Connection) -> List[Dict[str, Any]]:
@@ -159,6 +303,11 @@ def leer_enlaces() -> Dict[str, str]:
 def actualizar_enlaces(filas: List[Dict[str, Any]]) -> int:
     """Pide a datos.gov.co la página oficial de cada contrato de SECOP II y la guarda aparte."""
     enlaces = leer_enlaces()
+    for fila in filas:
+        contrato = str(fila.get("id_contrato") or "")
+        enlace = str(fila.get("enlace_oficial") or "")
+        if contrato.startswith("secop_ii:") and enlace.startswith("https://community.secop.gov.co/"):
+            enlaces[contrato.split(":", 1)[1]] = enlace.replace("&isModal=true&asPopupView=true", "")
     faltan = [str(f["id_contrato"]).split(":", 1)[1] for f in filas if str(f.get("id_contrato") or "").startswith("secop_ii:")]
     faltan = [n for n in faltan if n not in enlaces]
     for i in range(0, len(faltan), 50):
@@ -174,12 +323,17 @@ def actualizar_enlaces(filas: List[Dict[str, Any]]) -> int:
 
 
 def main() -> None:
+    import argparse
     from app import seguridad
     from app.base import conectar, crear_tablas
+    parser = argparse.ArgumentParser(description="Actualiza la copia local de contratos públicos SECOP.")
+    parser.add_argument("--solo-datos-abiertos", action="store_true",
+                        help="Usa SECOP Integrado de datos.gov.co sin consultar Croma.")
+    args = parser.parse_args()
     seguridad.cargar_env()
     con = conectar()
     crear_tablas(con)
-    count = actualizar_copia(con)
+    count = actualizar_copia(con, solo_datos_abiertos=args.solo_datos_abiertos)
     print("Copia local actualizada: %d contratos." % count)
     try:
         print("Enlaces oficiales de SECOP II: %d." % actualizar_enlaces(leer_copia(con)))

@@ -7,7 +7,7 @@
   const POR_PAGINA = 24;
   const url = new URLSearchParams(location.search);
   const f = { vista: url.get("vista") === "contratos" ? "contratos" : "", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
-  let contratos = null;
+  let contratos = null, fuenteContratos = "SECOP Integrado de datos.gov.co", actualizadoContratos = "";
   let desde = 0, total = 0, pedido = 0;
   const lista = document.getElementById("lista"), cuenta = document.getElementById("cuenta"), mas = document.getElementById("mas");
   const q = document.getElementById("q"), ciudad = document.getElementById("ciudad");
@@ -33,7 +33,7 @@
       ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])])))]);
   }
 
-  /* Contratos reales de SECOP: se filtran en el navegador (son unos 830). */
+  /* Contratos reales de SECOP: se filtran en el navegador. */
   const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   const esInformal = (c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato));
   const corto = (t) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 180 ? t.slice(0, 180).replace(/\s\S*$/, "") + "… (texto completo en SECOP)" : t; };
@@ -49,7 +49,13 @@
   async function cargarContratos(nuevo) {
     if (!contratos) {
       limpiar(lista); lista.appendChild(el("p", { className: "vacio" }, "Cargando…"));
-      try { const r = await API.obtenerContratosReales(); contratos = r.contratos; integracion(r.integracion); } catch (e) {
+      try {
+        const r = await API.obtenerContratosReales();
+        contratos = r.contratos; fuenteContratos = r.fuente || fuenteContratos;
+        actualizadoContratos = r.actualizado_al ? formatoFecha(r.actualizado_al) : "";
+        integracion(r.integracion);
+        vistas();
+      } catch (e) {
         limpiar(lista); lista.appendChild(el("div", { className: "vacio" }, [el("p", {}, e.mensaje), el("button", { type: "button", className: "b", onclick: () => cargar(true) }, "Intentar de nuevo")])); return;
       }
     }
@@ -87,13 +93,13 @@
   function vistas() {
     const c = f.vista === "contratos";
     document.querySelectorAll("#vistas .vista").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.vista === "contratos") === c)));
-    document.querySelector("h1").textContent = c ? "Contratos del sismo" : "Apoyos entregados";
-    document.querySelector(".dir-cab .suave").textContent = c ? "Contratos reales firmados por las entidades tras el sismo, en un solo registro y sin duplicados. Fuente: datos.gov.co (SECOP I, SECOP II y SECOP Integrado)." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
+    document.querySelector("h1").textContent = c ? "Contratos que mencionan sismo o terremoto" : "Apoyos entregados";
+    document.querySelector(".dir-cab .suave").textContent = c ? "Resultados de una búsqueda parcial por palabras en los objetos de SECOP. No son el listado de ayudas ni de beneficiarios. Fuente: " + fuenteContratos + (actualizadoContratos ? ". Copia actualizada: " + actualizadoContratos : "") + "." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
     q.placeholder = c ? "Buscar por entidad, objeto o número…" : "Buscar por número (#90) o lugar…";
     document.querySelector('label[for="q"]').textContent = c ? "Buscar por entidad, objeto o número de contrato" : "Buscar por número de entrega o lugar";
     document.getElementById("filtros").setAttribute("aria-label", c ? "Tipo de contrato" : "Estado del apoyo");
     document.getElementById("integracion").classList.toggle("oculto", !c);
-    document.getElementById("nota-dir").firstChild.textContent = c ? "Datos reales de SECOP. Ningún contrato dice cuánta ayuda llegó a cada persona: eso es lo que YANA agrega. " : "Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». ";
+    document.getElementById("nota-dir").firstChild.textContent = c ? "Coincidencias textuales en contratos públicos. No muestran por sí solas qué ayuda recibió cada persona. " : "Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». ";
   }
   document.querySelectorAll("#vistas .vista").forEach((b) => b.addEventListener("click", () => {
     const v = b.dataset.vista === "contratos" ? "contratos" : "";
