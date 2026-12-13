@@ -213,7 +213,7 @@ def mi_apoyo(con: sqlite3.Connection = Depends(obtener_conexion),
 
 
 def _pasaporte(con: sqlite3.Connection, s: sqlite3.Row, e: Optional[sqlite3.Row]) -> List[Dict[str, str]]:
-    pasos = [("solicitud", s["creada"], "Recibimos su solicitud. Quedó en el registro único de Cali, Pereira y Manizales.")]
+    pasos = [("solicitud", s["creada"], "Recibimos su solicitud. Quedó en el registro único de las alcaldías.")]
     if s["decidida"]:
         pasos.append(("decision", s["decidida"],
                       "Fue aprobada." if s["estado"] == "aprobada" else "No fue aprobada."))

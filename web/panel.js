@@ -187,7 +187,7 @@
     }
     return [
       el("div", {}, [el("h2", {}, s.nombre), el("p", { className: "suave" }, "Solicitud " + s.id + " · " + formatoFecha(s.creada))]),
-      s.alertas.length ? el("div", { className: "nota nota-ojo" }, [el("b", {}, "Puede ser un duplicado. Revise antes de decidir."), el("ul", { style: "padding-left:20px" }, s.alertas.map((a) => el("li", {}, a.motivo)))]) : el("p", { className: "nota nota-bien" }, "No encontramos duplicados en las tres ciudades."),
+      s.alertas.length ? el("div", { className: "nota nota-ojo" }, [el("b", {}, "Puede ser un duplicado. Revise antes de decidir."), el("ul", { style: "padding-left:20px" }, s.alertas.map((a) => el("li", {}, a.motivo)))]) : el("p", { className: "nota nota-bien" }, "No encontramos duplicados en las alcaldías conectadas."),
       el("dl", { className: "datos" }, [["Vende", decir(s.tipo_negocio)], ["Cómo vende", ({ ambulante: "Ambulante", estacionario: "Puesto fijo", tienda: "Tienda o local" })[s.forma_venta] || "Sin dato"],
         ["Viven del negocio", ({ "1": "1 persona", "2_3": "2 o 3", "4_5": "4 o 5", "6_mas": "6 o más" })[s.personas_hogar] || "Sin dato"], ["Perdió", decir(s.perdida)], ["Necesita", decir(s.tipo_apoyo)], ["Lugar", (s.barrio ? s.barrio + ", " : "") + etiquetaCiudad(s.ciudad)]].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
       s.en_censo ? null : el("p", { className: "suave" }, "Nueva en el registro único: no estaba en los archivos de la ciudad. Eso no es motivo de rechazo."),

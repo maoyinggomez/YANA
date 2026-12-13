@@ -149,7 +149,7 @@
     const i = borrador.paso, paso = PASOS[i];
     limpiar(raiz);
     raiz.appendChild(el("h1", {}, "Solicitud de apoyo"));
-    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo en Cali, Pereira y Manizales. Toma unos 3 minutos."));
+    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo. Toma unos 3 minutos."));
     const piezas = visibles(paso).map(campo);
     const titulo = el("h2", { tabindex: "-1" }, "Paso " + (i + 1) + " de " + PASOS.length + ": " + paso.titulo);
     const botones = el("div", { className: "fila botones" }, [
@@ -205,7 +205,7 @@
     const h = el("h1", { tabindex: "-1" }, "Solicitud recibida");
     raiz.appendChild(h);
     raiz.appendChild(el("section", { className: "tar tar-bien" }, [
-      el("p", {}, [el("b", {}, "Ya quedó en el registro único de Cali, Pereira y Manizales. "), "No tiene que inscribirse en otra alcaldía."]),
+      el("p", {}, [el("b", {}, "Ya quedó en el registro único de las alcaldías. "), "No tiene que inscribirse en otra alcaldía."]),
       el("p", {}, "Guarde este código de consulta. Con él ve cómo va su apoyo desde cualquier celular."),
       el("p", { className: "codigo codigo-consulta", id: "codigo-consulta" }, codigo),
       el("div", { className: "fila botones" }, [
@@ -234,7 +234,7 @@
     limpiar(raiz);
     const h = el("h1", { tabindex: "-1" }, "Solicitud de apoyo");
     raiz.appendChild(h);
-    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo en Cali, Pereira y Manizales."));
+    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo."));
     raiz.appendChild(el("section", { className: "entrada-cuenta", "aria-labelledby": "entrada-t" }, [
       el("p", { className: "cejilla" }, "Antes de empezar"),
       el("h2", { id: "entrada-t" }, "Entre con su cuenta"),

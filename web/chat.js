@@ -225,7 +225,7 @@
     limpiar(pie);
     const c = d.caso, e = d.estado_entrega;
     if (!d.preguntar_llegada) bot(d.mensaje);
-    tarjeta([pasos(d), d.registro_unico_desde ? el("p", { className: "nota nota-bien chico" }, "✓ Usted está en el registro único de Cali, Pereira y Manizales. No tiene que inscribirse en otra alcaldía. Desde: " + formatoFecha(d.registro_unico_desde)) : null, d.actualizado ? el("p", { className: "suave chico" }, "Última actualización: " + formatoFecha(d.actualizado)) : null, historia(d)].filter(Boolean));
+    tarjeta([pasos(d), d.registro_unico_desde ? el("p", { className: "nota nota-bien chico" }, "✓ Usted está en el registro único de las alcaldías. No tiene que inscribirse en otra alcaldía. Desde: " + formatoFecha(d.registro_unico_desde)) : null, d.actualizado ? el("p", { className: "suave chico" }, "Última actualización: " + formatoFecha(d.actualizado)) : null, historia(d)].filter(Boolean));
     if (d.estado === "recibida" || d.estado === "en_revision") {
       bot("Le avisamos aquí mismo. Esta pantalla se actualiza sola.");
     } else if (d.estado === "no_aprobada") {

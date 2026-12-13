@@ -165,11 +165,11 @@
       el("h2", {}, "Las dos metas del reto"),
       el("div", { className: "cajas" }, [
         el("div", { className: "meta" }, [
-          el("p", { className: "suave" }, "1. Comerciantes en un registro único de las tres ciudades"),
+          el("p", { className: "suave" }, "1. Comerciantes en un registro único de las alcaldías"),
           el("p", { className: "grande num" }, formatoCifraPublica(r.personas_unicas)),
           r.nuevas_fuera_de_archivos !== undefined ? el("p", { className: "chico" }, [el("b", {}, formatoCifraPublica(r.nuevas_fuera_de_archivos)), " no estaban en ningún archivo de las alcaldías y ahora están identificadas."]) : null,
           el("p", { className: "chico" }, r.por_ciudad.map((c) => etiquetaCiudad(c.ciudad) + ": " + formatoCifraPublica(c.personas)).join(" · ")),
-          el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta."),
+          el("p", { className: "suave chico" }, "Cruza los archivos de cada alcaldía con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta."),
           el("p", { className: "chico" }, "Cada persona queda caracterizada: qué vende, cómo vende (ambulante, puesto fijo o tienda), qué perdió, cuántas personas viven del negocio y, si quiere, el enfoque diferencial."),
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir con las alcaldías. "), "Referencia del reto: en Cali hay 7.263 unidades productivas afectadas."])]),
         el("div", { className: "meta" }, [
