@@ -34,14 +34,14 @@
           enlace: "./apoyos.html?vista=contratos&ciudad=" + x.ciudad, textoEnlace: "Ver los contratos" });
       });
     } },
-    { id: "informal", nombre: "Empleo informal", fuente: "DANE, GEIH, ago-oct 2026", real: true, puntos: () => {
+    { id: "informal", nombre: "Empleo informal", fuente: "DANE, GEIH, trimestre ago-oct 2026 (encuesta: estimación, no conteo)", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => Object.assign(base(x.ciudad), {
         rotulo: Math.round(x.trabajo_informal.valor) + "%", tam: x.trabajo_informal.valor / 60, color: "#7a5600",
         titulo: x.trabajo_informal.territorio + ": " + pct(x.trabajo_informal.valor) + " de población ocupada informal",
         lineas: ["Proporción de la población ocupada con empleo informal.", x.trabajo_informal.fuente + "."], enlace: "./tablero.html#reales", textoEnlace: "Ver las cifras del DANE" }));
     } },
-    { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE, GEIH", real: true, puntos: () => {
+    { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE, GEIH (encuesta: estimación, antes y después del sismo)", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const a = x.desempleo.antes, u = x.desempleo.ultimo, sube = u.valor > a.valor;
@@ -76,7 +76,9 @@
     });
   }
   function nota() {
-    document.getElementById("fuente-mapa").textContent = (capa.real ? "Datos reales: " : "Datos ficticios: ") + capa.fuente + ". " + (control ? control.fuente : "") + ". Solo marca ciudades, no personas ni barrios.";
+    const corte = capa.id === "contratos" && datos.contratos && datos.contratos.actualizado_al ? " Consultado: " + String(datos.contratos.actualizado_al).slice(0, 10) + "." : "";
+    document.getElementById("fuente-mapa").textContent = (capa.real ? "Dato oficial: " : "Registro de prueba (personas inventadas): ") + capa.fuente + "." + corte +
+      " Cada círculo es una ciudad entera, no un lugar exacto. El tamaño solo compara ciudades: no son personas afectadas ni entregas confirmadas." + (control && control.fuente ? " " + control.fuente + "." : "");
   }
 
   function cifras() {
@@ -86,9 +88,12 @@
     if (!r) return;
     const total = r.resumen.reduce((a, x) => a + x.valor, 0);
     const inf = r.contratos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
-    [[String(r.contratos.length), "contratos que mencionan sismo/terremoto · búsqueda parcial"], [enMillones(total), "valor registrado en esas coincidencias"],
-     [inf.length ? formatoPesos(Number(inf[0].valor_del_contrato || 0)) : "—", "en SECOP para el contrato de vendedores informales"]]
-      .forEach((x) => caja.appendChild(el("div", { className: "cifra" }, [el("b", { className: "num" }, x[0]), el("span", {}, x[1])])));
+    const valorInf = inf.length ? Number(inf[0].valor_del_contrato || 0) : null;
+    [[String(r.contratos.length), "contratos que mencionan sismo/terremoto", "Búsqueda por palabras en el objeto del contrato. Puede faltar alguno."],
+     [enMillones(total), "valor total de esos contratos", "No es lo que llegó a los comerciantes."],
+     [valorInf === null ? "—" : formatoPesos(valorInf), "contrato para vendedores informales", valorInf === 0 ? "SECOP lo muestra en $0: el valor no está cargado. No quiere decir que no haya apoyo." : "Valor que reporta SECOP."]]
+      .forEach((x) => caja.appendChild(el("div", { className: "cifra" }, [el("b", { className: "num" }, x[0]), el("span", {}, x[1]), el("small", { className: "cifra-nota" }, x[2])])));
+    caja.appendChild(el("p", { className: "cifras-corte suave chico" }, "Fuente: SECOP I y II en datos.gov.co, sin duplicados." + (r.actualizado_al ? " Consultado: " + String(r.actualizado_al).slice(0, 10) + "." : "")));
     if (d) {
       const tasas = d.ciudades.map((x) => x.trabajo_informal.valor);
       document.getElementById("problema").textContent = "La GEIH estima empleo informal entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas áreas metropolitanas. Es contexto laboral, no un conteo de vendedores afectados. Con los datos públicos aún no se puede saber cuánta ayuda recibió cada persona.";
@@ -104,6 +109,7 @@
     control = await window.YanaMapa.pintar(document.getElementById("mapa"), capa.puntos(), mostrarFicha);
     control.alCambiarFuente = nota;
     leyenda(); nota();
+    if (window.matchMedia("(max-width: 720px)").matches) document.getElementById("leyenda-plegable").open = false;
   }
 
   /* Atajos de prueba: Rosa y Carlos, listos en «¿Le llegó?». */
