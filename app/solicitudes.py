@@ -14,7 +14,7 @@ from app import duplicados
 from app.base import ZONA, ahora, anotar, obtener_conexion, transaccion
 from app.casos import caso_del_comerciante, escalar_vencidos
 from app.entregas import MAXIMO, actualizar_plazos, crear_entrega
-from app.seguridad import (ErrorApp, cifrar, descifrar, huella, nombre_legible,
+from app.seguridad import (ErrorApp, cifrar, demo_abierta, descifrar, es_ficticio, huella, nombre_legible,
                            nuevo_codigo_consulta, requiere_rol, solicitud_actual)
 
 router = APIRouter()
@@ -127,6 +127,9 @@ EN_CENSO = ("EXISTS (SELECT 1 FROM persona o JOIN registro_fuente f ON f.persona
 def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
     if not datos.autoriza:
         raise ErrorApp("sin_autorizacion", "Necesitamos su autorización para guardar sus datos.", 422)
+    if demo_abierta() and not es_ficticio(datos.documento, datos.telefono):
+        raise ErrorApp("solo_ficticios", "En la demostración solo se aceptan datos ficticios: documento que empiece por 0000 "
+                       "y celular 300 000 ####. No escriba sus datos reales.", 422)
     documento = huella("documento", datos.documento)
     with transaccion(con):
         previa = con.execute("SELECT s.*, p.documento_hmac FROM solicitud s JOIN persona p ON p.id = s.persona_id "

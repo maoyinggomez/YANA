@@ -25,6 +25,9 @@ async def ciclo(_: FastAPI):
     con = conectar()
     try:
         crear_tablas(con)
+        protegidos = importar.proteger_nombres(con)  # nombres de cargas viejas que quedaron en claro
+        if protegidos:
+            registro.info("Se cifraron %d nombres que estaban sin cifrar.", protegidos)
         vacia = con.execute("SELECT 1 FROM programa LIMIT 1").fetchone() is None
         if vacia and os.environ.get("CARGAR_EJEMPLOS") != "0":
             importar.cargar_ejemplos(con)

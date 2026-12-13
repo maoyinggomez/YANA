@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -72,6 +73,14 @@ def cargar_env() -> None:
 def demo_abierta() -> bool:
     """Solo en el servidor publicado para el jurado: muestra las cuentas de prueba. Todo es ficticio."""
     return os.environ.get("DEMO_ABIERTA") == "1"
+
+
+def es_ficticio(documento: str, telefono: str) -> bool:
+    """Datos de prueba permitidos (AGENTS.md, regla 8): FIC-000123 o documento que empieza en 0000,
+    y FIC-3000001 o celular 300 000 ####. En la demostración el servidor rechaza cualquier otro."""
+    doc = bool(re.fullmatch(r"FIC-\d{6}", documento) or documento.startswith("0000"))
+    tel = bool(re.fullmatch(r"FIC-\d{7}", telefono) or re.fullmatch(r"300000\d{4}", telefono))
+    return doc and tel
 
 
 def _clave(nombre: str) -> bytes:

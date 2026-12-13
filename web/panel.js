@@ -231,15 +231,37 @@
   function cargarArchivo() {
     dialogo("Cargar registros de una ciudad", (cerrar) => {
       const a = el("input", { type: "file", accept: ".csv,.json" });
-      const salida = el("div", {});
-      return [campo("archivo", "Archivo CSV o JSON", a, "Sirve para encontrar duplicados. Use solo datos ficticios."), salida, el("div", { className: "fila" }, [boton("Cargar", async () => {
-        if (!a.files[0]) { aviso("Elija un archivo.", true); return; }
-        const r = await intentar(() => API.cargarFuenteGestor(token(), a.files[0]));
-        if (!r) return;
+      const autoriza = el("input", { type: "text", maxlength: "120", placeholder: "Ej.: Convenio 045 de 2026 con la Alcaldía" });
+      const proposito = el("input", { type: "text", maxlength: "200", value: "Registro único y seguimiento de apoyos tras el sismo" });
+      const salida = el("div", { "aria-live": "polite" });
+      let previa = null;
+      const resumen = (r, titulo) => {
         limpiar(salida);
-        salida.appendChild(el("p", { className: "nota" }, r.filas + " registros nuevos. " + r.errores.length + " filas con error."));
-        salida.appendChild(el("ul", {}, r.errores.slice(0, 5).map((e) => el("li", {}, (e.fila ? "Fila " + e.fila + ": " : "") + e.motivo))));
-      }, "b-si"), boton("Cerrar", cerrar)])];
+        salida.appendChild(el("p", { className: "nota" + (r.errores.length ? " nota-ojo" : " nota-bien") }, [el("b", {}, titulo + " "),
+          r.nuevas + " nuevos · " + r.corregidas + " corregidos (quedan como nueva versión) · " + r.sin_cambios + " sin cambios · " + r.errores.length + " filas con error."]));
+        if (r.errores.length) salida.appendChild(el("ul", {}, r.errores.slice(0, 8).map((e) => el("li", {}, (e.fila ? "Fila " + e.fila + ": " : "") + e.motivo))));
+      };
+      const confirmar = boton("Confirmar y guardar", async () => {
+        if (!previa) { aviso("Primero revise la vista previa.", true); return; }
+        if (autoriza.value.trim().length < 3) { aviso("Escriba qué autoriza usar estos datos.", true); autoriza.focus(); return; }
+        const r = await intentar(() => API.cargarFuenteGestor(token(), a.files[0], true, autoriza.value.trim(), proposito.value.trim()));
+        if (!r) return;
+        resumen(r, "Guardado.");
+        confirmar.disabled = true; previa = null;
+        refrescar();
+      }, "b-si");
+      confirmar.disabled = true;
+      a.addEventListener("change", () => { previa = null; confirmar.disabled = true; limpiar(salida); });
+      return [campo("archivo", "Archivo CSV o JSON", a, "Primero verá qué va a pasar. Nada se guarda hasta que confirme."),
+        campo("autoriza", "¿Qué autoriza usar estos datos?", autoriza, "Convenio, acta o resolución. Queda registrado con su usuario y la fecha."),
+        campo("proposito", "¿Para qué se van a usar?", proposito),
+        salida, el("div", { className: "fila" }, [boton("Ver vista previa", async () => {
+          if (!a.files[0]) { aviso("Elija un archivo.", true); return; }
+          const r = await intentar(() => API.cargarFuenteGestor(token(), a.files[0], false));
+          if (!r) return;
+          previa = r; resumen(r, "Vista previa: todavía no se guardó nada.");
+          confirmar.disabled = !(r.nuevas + r.corregidas);
+        }), confirmar, boton("Cerrar", cerrar)])];
     });
   }
 
@@ -250,6 +272,8 @@
       ["Incompletos (sin negocio o sin apoyo)", String(x.incompletos)]];
     if (x.repetidos_en_otras_fuentes !== null) filas.push(["Documentos que también están en otra fuente", String(x.repetidos_en_otras_fuentes)], ["Repetidos dentro de esta fuente", String(x.repetidos_en_la_misma_fuente)]);
     if (u) filas.push(["Última carga", formatoFecha(u.cargado) + " · " + u.por], ["Filas leídas / cargadas", u.leidas + " / " + u.importadas]);
+    if (u && u.nuevas !== null && u.nuevas !== undefined) filas.push(["Nuevos / corregidos / sin cambios", u.nuevas + " / " + u.corregidas + " / " + u.sin_cambios]);
+    if (u) filas.push(["Autorización", (u.autoriza_referencia || "Sin registrar") + (u.proposito ? " · " + u.proposito : "")]);
     const n = [el("h2", {}, x.fuente), el("dl", { className: "datos" }, filas.map((f) => el("div", {}, [el("dt", {}, f[0]), el("dd", {}, f[1])])))];
     if (u && u.errores.length) n.push(el("div", { className: "nota nota-ojo" }, [el("b", {}, "Filas que no se cargaron"), el("ul", {}, u.errores.map((e) => el("li", {}, (e.fila ? "Fila " + e.fila + ": " : "") + e.motivo)))]), el("p", { className: "suave" }, "Corrija esas filas en el archivo de origen y cárguelo de nuevo. Las filas ya cargadas no se repiten."));
     if (x.repetidos_en_otras_fuentes) n.push(el("p", { className: "nota" }, "Las personas repetidas no se unen solas: aparecen como alerta en Solicitudes para que alguien decida."));

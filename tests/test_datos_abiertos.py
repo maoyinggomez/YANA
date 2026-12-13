@@ -180,3 +180,28 @@ def test_las_consultas_https_usan_certificados_de_certifi():
     contexto = ssl._create_default_https_context()
     assert contexto.verify_mode == ssl.CERT_REQUIRED and contexto.check_hostname
     assert len(contexto.get_ca_certs()) >= len(ssl.create_default_context(cafile=certifi.where()).get_ca_certs())
+
+
+def test_valores_en_pesos_enteros_cero_valido_y_tope_de_paginas(monkeypatch):
+    """Integridad de contratos: sin float, el 0 no se reemplaza y el tope de páginas no se oculta."""
+    from app import datos_abiertos as d
+    assert d.entero("12345678901234567") == 12345678901234567  # con float se perdía precisión
+    assert d.entero("0") == 0 and d.entero("") is None and d.entero("abc") is None and d.entero("1500.00") == 1500
+    assert d._primero(0, 900) == 0 and d._primero(None, 900) == 900
+
+    r = d.integrar(clave_croma="", lectores={d.SECOP_II: lambda: (d.INCOMPLETAS.add(d.SECOP_II), [])[1],
+                                              d.SECOP_I: lambda: [], d.TIENDA: lambda: (_ for _ in ()).throw(OSError("caído"))})
+    est = r["informe"]["estado_por_fuente"]
+    assert est[d.NOMBRE_FUENTE[d.SECOP_II]].startswith("parcial") and est[d.NOMBRE_FUENTE[d.SECOP_I]] == "completa"
+    assert est[d.NOMBRE_FUENTE[d.TIENDA]].startswith("falló") and r["informe"]["completa"] is False
+
+
+def test_consultar_marca_incompleta_al_llegar_al_tope(monkeypatch):
+    from app import datos_abiertos as d
+    import io, json as _json
+    monkeypatch.setattr(d, "MAXIMO", 4)
+    monkeypatch.setattr(d, "POR_PAGINA", 2)
+    monkeypatch.setattr(d, "urlopen", lambda req, timeout=0: io.BytesIO(_json.dumps([{"a": 1}, {"a": 2}]).encode()))
+    d.INCOMPLETAS.clear()
+    assert len(list(d.consultar("x", "a", "1=1", "a"))) == 4
+    assert "x" in d.INCOMPLETAS

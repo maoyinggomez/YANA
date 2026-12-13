@@ -16,6 +16,7 @@ y la lista de fuentes donde apareció. Si dos fuentes no coinciden en el valor, 
 Nunca se piden datos del contratista (nombre, documento): no hacen falta para seguir el dinero.
 """
 import json
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import os
 import re
 import unicodedata
@@ -58,10 +59,19 @@ def es_del_sismo(*textos: Any) -> bool:
 
 
 def entero(v: Any) -> Optional[int]:
-    try:
-        return int(float(v))
-    except (TypeError, ValueError):
+    """Pesos enteros sin pasar por float (los valores grandes perdían precisión). El 0 es un valor válido."""
+    if v is None or isinstance(v, bool) or str(v).strip() == "":
         return None
+    try:
+        d = Decimal(str(v).strip())
+    except InvalidOperation:
+        return None
+    if not d.is_finite():
+        return None
+    return int(d.to_integral_value(rounding=ROUND_HALF_UP))
+
+
+INCOMPLETAS = set()  # type: set  # consultas que llegaron al tope de páginas: la copia queda parcial
 
 
 def _url(v: Any) -> str:
@@ -83,6 +93,7 @@ def consultar(dataset: str, select: str, where: str, order: str, timeout: int = 
         if len(filas) < POR_PAGINA:
             return
         desde += POR_PAGINA
+    INCOMPLETAS.add(dataset)  # no se oculta el tope: se avisa que la descarga quedó parcial
 
 
 def _like(*campos: str) -> str:
@@ -111,6 +122,11 @@ def leer_secop_ii() -> List[Dict[str, Any]]:
             for f in consultar(SECOP_II, select, where, "id_contrato") if f.get("id_contrato")]
 
 
+def _primero(*valores: Optional[int]) -> Optional[int]:
+    """El primer valor presente. Un 0 cuenta como dato: no se reemplaza por otro campo."""
+    return next((v for v in valores if v is not None), None)
+
+
 def leer_secop_i() -> List[Dict[str, Any]]:
     select = ("uid,numero_de_constancia,nombre_entidad,municipio_entidad,fecha_de_firma_del_contrato,"
               "valor_contrato_con_adiciones,cuantia_contrato,estado_del_proceso,detalle_del_objeto_a_contratar")
@@ -120,7 +136,7 @@ def leer_secop_i() -> List[Dict[str, Any]]:
         constancia = f.get("numero_de_constancia") or ""
         salida.append(_registro("secop_i:" + f["uid"], SECOP_I, constancia=constancia, nombre_entidad=f.get("nombre_entidad"),
                                 ciudad=ciudad(f.get("municipio_entidad")), fecha_de_firma=(f.get("fecha_de_firma_del_contrato") or "")[:10],
-                                valor_del_contrato=entero(f.get("valor_contrato_con_adiciones")) or entero(f.get("cuantia_contrato")),
+                                valor_del_contrato=_primero(entero(f.get("valor_contrato_con_adiciones")), entero(f.get("cuantia_contrato"))),
                                 estado_contrato=f.get("estado_del_proceso"), objeto_del_contrato=f.get("detalle_del_objeto_a_contratar"),
                                 enlace_oficial=URL_SECOP_I + constancia if constancia else ""))
     return salida
@@ -234,7 +250,8 @@ def integrar(clave_croma: Optional[str] = None, lectores: Optional[Dict[str, Cal
     """Lee todas las fuentes y las une. Si SECOP I o II fallan, se levanta el error: nunca media copia."""
     lectores = lectores or {SECOP_II: leer_secop_ii, SECOP_I: leer_secop_i, INTEGRADO: leer_integrado, TIENDA: leer_tienda}
     clave = clave_croma if clave_croma is not None else os.environ.get("CROMA_API_KEY")
-    registros, por_fuente, fallas = [], {}, {}
+    registros, por_fuente, fallas, estado = [], {}, {}, {}
+    INCOMPLETAS.clear()
     for dataset, leer in lectores.items():
         try:
             filas = leer()
@@ -242,8 +259,10 @@ def integrar(clave_croma: Optional[str] = None, lectores: Optional[Dict[str, Cal
             if dataset in (SECOP_II, SECOP_I):
                 raise
             fallas[NOMBRE_FUENTE[dataset]] = str(e)[:200]
+            estado[NOMBRE_FUENTE[dataset]] = "falló: se usa la copia anterior"
             continue
         por_fuente[NOMBRE_FUENTE[dataset]] = len(filas)
+        estado[NOMBRE_FUENTE[dataset]] = ("parcial: llegó al tope de %d filas" % MAXIMO) if dataset in INCOMPLETAS else "completa"
         registros += filas
     if clave:
         try:
@@ -253,7 +272,8 @@ def integrar(clave_croma: Optional[str] = None, lectores: Optional[Dict[str, Cal
         except (OSError, ValueError, KeyError) as e:
             fallas[NOMBRE_FUENTE["croma"]] = str(e)[:200]
     contratos, informe = unir(registros)
-    informe.update(leidos_por_fuente=por_fuente, fuentes_que_fallaron=fallas)
+    informe.update(leidos_por_fuente=por_fuente, fuentes_que_fallaron=fallas, estado_por_fuente=estado,
+                   completa=all(v == "completa" for v in estado.values()))
     return {"contratos": contratos, "informe": informe}
 
 
