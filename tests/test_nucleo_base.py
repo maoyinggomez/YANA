@@ -61,3 +61,33 @@ def test_roles_y_token_alterado(cliente, sesion):
         with pytest.raises(seguridad.ErrorApp) as e:
             revisar(malo)
         assert e.value.estado == 401
+
+
+def test_token_malformado_firmado_se_rechaza_sin_excepcion(cliente):
+    import base64
+    for contenido in ("{", '{"u":[],"x":"nunca"}', '{"u":"gestor@demo.yana.co"}'):
+        cuerpo = base64.urlsafe_b64encode(contenido.encode()).decode()
+        token = cuerpo + "." + seguridad._firma(cuerpo)
+        with pytest.raises(seguridad.ErrorApp) as error:
+            seguridad.requiere_rol("gestor")("Bearer " + token)
+        assert error.value.estado == 401
+
+
+def test_inicio_de_sesion_limita_intentos(cliente):
+    with seguridad._candado_intentos:
+        seguridad._intentos.clear()
+    respuestas = [cliente.post("/api/sesion", json={"usuario": "gestor@demo.yana.co", "clave": "mala"})
+                  for _ in range(seguridad.MAX_INTENTOS_INGRESO)]
+    assert all(r.status_code == 401 for r in respuestas)
+    limitada = cliente.post("/api/sesion", json={"usuario": "gestor@demo.yana.co", "clave": "mala"})
+    assert limitada.status_code == 429
+
+
+def test_consulta_limita_codigos_incorrectos(cliente):
+    with seguridad._candado_intentos:
+        seguridad._intentos.clear()
+    for _ in range(seguridad.MAX_INTENTOS_CODIGO_CONSULTA):
+        r = cliente.get("/api/mi-apoyo", headers={"X-Codigo": "TC-AAAA-BBBB"})
+        assert r.status_code == 404
+    r = cliente.get("/api/mi-apoyo", headers={"X-Codigo": "TC-AAAA-BBBB"})
+    assert r.status_code == 429

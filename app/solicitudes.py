@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends
 import re
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from typing_extensions import Literal
 
 from app import duplicados
@@ -44,6 +44,18 @@ class Nueva(BaseModel):
         if not re.fullmatch(r"3\d{9}", n):
             raise ValueError("El celular debe tener 10 dígitos y empezar por 3.")
         return n
+
+    @field_validator("nombre", "tipo_negocio", "tipo_apoyo", "barrio", "perdida")
+    @classmethod
+    def _texto_recortado(cls, v: Optional[str], info: ValidationInfo) -> Optional[str]:
+        if v is None:
+            return None
+        texto = " ".join(v.split())
+        if not texto:
+            if info.field_name in ("barrio", "perdida"):
+                return None
+            raise ValueError("Este campo no puede estar vacío.")
+        return texto
 
     @model_validator(mode="after")
     def _documento(self) -> "Nueva":

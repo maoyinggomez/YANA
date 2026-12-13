@@ -1,5 +1,6 @@
 """Claves, HMAC, cifrado, códigos aleatorios, sesión y roles."""
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -7,6 +8,7 @@ import os
 import secrets
 import sqlite3
 import time
+import threading
 from typing import Any, Callable, Dict, Optional
 
 from cryptography.fernet import Fernet
@@ -19,6 +21,13 @@ router = APIRouter()
 
 ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0/O ni 1/I/L
 DURACION_SESION = 12 * 3600
+MAX_INTENTOS_INGRESO = 5
+MAX_INTENTOS_CODIGO_CONSULTA = 10
+MAX_INTENTOS_IP = 30
+VENTANA_INTENTOS = 600
+MAX_CLAVES_INTENTOS = 10000
+_intentos: Dict[str, list] = {}
+_candado_intentos = threading.Lock()
 # correo -> (rol, nombre visible, variable con la contraseña). Cuentas ficticias.
 USUARIOS = {
     "gestor@demo.yana.co": ("gestor", "Gestora de la alcaldía", "CLAVE_GESTOR"),
@@ -84,6 +93,12 @@ def huella(tipo: str, valor: str) -> str:
     return hmac.new(_clave("HMAC_KEY"), mensaje, hashlib.sha256).hexdigest()
 
 
+def huella_exacta(tipo: str, valor: str) -> str:
+    """HMAC de texto serializado sin normalizar; útil para detectar payloads distintos."""
+    mensaje = (tipo + ":" + valor).encode("utf-8")
+    return hmac.new(_clave("HMAC_KEY"), mensaje, hashlib.sha256).hexdigest()
+
+
 def cifrar(texto: str) -> str:
     return Fernet(_clave("CIFRADO_KEY")).encrypt(texto.encode()).decode()
 
@@ -128,14 +143,55 @@ def crear_token(usuario: str) -> str:
 
 
 def leer_token(token: str) -> Optional[Dict[str, Any]]:
-    cuerpo, _, firma = token.partition(".")
-    if not hmac.compare_digest(_firma(cuerpo).encode(), firma.encode()):
+    try:
+        if not token or len(token) > 2048:
+            return None
+        cuerpo, separador, firma = token.partition(".")
+        if not separador or not hmac.compare_digest(_firma(cuerpo).encode(), firma.encode()):
+            return None
+        datos = json.loads(base64.urlsafe_b64decode(cuerpo.encode("ascii")))
+        if (not isinstance(datos, dict) or not isinstance(datos.get("u"), str)
+                or not isinstance(datos.get("x"), int) or isinstance(datos.get("x"), bool)):
+            return None
+    except (ValueError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError):
         return None
-    datos = json.loads(base64.urlsafe_b64decode(cuerpo))
     if datos["x"] < time.time() or datos["u"] not in USUARIOS:
         return None
     rol, nombre, _ = USUARIOS[datos["u"]]
     return {"usuario": datos["u"], "rol": rol, "nombre": nombre}
+
+
+def _clave_intentos(valor: str) -> str:
+    return hashlib.sha256(valor.encode("utf-8", "replace")).hexdigest()
+
+
+def _limitado(clave: str, maximo: int) -> bool:
+    ahora_monotono = time.monotonic()
+    with _candado_intentos:
+        previos = [x for x in _intentos.get(clave, []) if ahora_monotono - x < VENTANA_INTENTOS]
+        if previos:
+            _intentos[clave] = previos
+        else:
+            _intentos.pop(clave, None)
+        return len(previos) >= maximo
+
+
+def _contar_intento(clave: str) -> None:
+    ahora_monotono = time.monotonic()
+    with _candado_intentos:
+        if len(_intentos) >= MAX_CLAVES_INTENTOS and clave not in _intentos:
+            for existente in list(_intentos):
+                recientes = [x for x in _intentos[existente]
+                             if ahora_monotono - x < VENTANA_INTENTOS]
+                if recientes:
+                    _intentos[existente] = recientes
+                else:
+                    _intentos.pop(existente, None)
+                if len(_intentos) < MAX_CLAVES_INTENTOS:
+                    break
+        previos = [x for x in _intentos.get(clave, []) if ahora_monotono - x < VENTANA_INTENTOS]
+        previos.append(ahora_monotono)
+        _intentos[clave] = previos
 
 
 def requiere_rol(rol: str) -> Callable[..., Dict[str, Any]]:
@@ -166,6 +222,7 @@ def requiere_rol(rol: str) -> Callable[..., Dict[str, Any]]:
 def solicitud_actual(
     x_codigo: str = Header(default=""),
     con: sqlite3.Connection = Depends(obtener_conexion),
+    request: Request = None,
 ) -> sqlite3.Row:
     """Dependencia: la solicitud dueña del encabezado X-Codigo."""
     fila = None
@@ -173,6 +230,11 @@ def solicitud_actual(
         fila = con.execute("SELECT * FROM solicitud WHERE codigo_hash = ?",
                            (huella("consulta", x_codigo),)).fetchone()
     if fila is None:
+        ip = request.client.host if request and request.client else "desconocido"
+        clave = _clave_intentos("consulta:" + ip)
+        if _limitado(clave, MAX_INTENTOS_CODIGO_CONSULTA):
+            raise ErrorApp("demasiados_intentos", "Espere antes de intentar otro código.", 429)
+        _contar_intento(clave)
         raise ErrorApp("codigo_no_encontrado", "No encontramos ese código. Revíselo.", 404)
     return fila
 
@@ -194,11 +256,22 @@ def demo() -> Dict[str, Any]:
 
 
 @router.post("/sesion")
-def abrir_sesion(ingreso: Ingreso) -> Dict[str, str]:
+def abrir_sesion(ingreso: Ingreso, request: Request) -> Dict[str, str]:
     correo = ingreso.usuario.strip().lower()
+    ip = request.client.host if request.client else "desconocido"
+    clave_intentos = _clave_intentos("sesion:" + ip + ":" + correo)
+    clave_ip = _clave_intentos("sesion-ip:" + ip)
+    if (_limitado(clave_intentos, MAX_INTENTOS_INGRESO)
+            or _limitado(clave_ip, MAX_INTENTOS_IP)):
+        raise ErrorApp("demasiados_intentos", "Espere antes de intentar iniciar sesión.", 429)
     datos = USUARIOS.get(correo)
     esperada = os.environ.get(datos[2], "") if datos else ""
     correcta = hmac.compare_digest(esperada.encode(), ingreso.clave.encode())
     if not datos or not esperada or not correcta:
+        _contar_intento(clave_intentos)
+        _contar_intento(clave_ip)
         raise ErrorApp("ingreso_invalido", "Correo o contraseña incorrectos.", 401)
+    with _candado_intentos:
+        _intentos.pop(clave_intentos, None)
+        _intentos.pop(clave_ip, None)
     return {"token": crear_token(correo), "rol": datos[0], "nombre": datos[1], "usuario": correo}

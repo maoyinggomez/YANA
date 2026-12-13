@@ -156,6 +156,20 @@ def test_codigo_un_solo_uso_e_historial(app_):
     assert app_.cuenta()["pereira"]["retirado"] == MILLON
 
 
+def test_idempotencia_entrega_rechaza_payload_distinto(app_):
+    _, entrega = app_.aprobada()
+    r = app_.entregar(entrega, clave_idempotencia="clave-unica-123")
+    assert r.status_code == 200
+    otro = app_.entregar(entrega, clave_idempotencia="clave-unica-123", valor=500000)
+    assert otro.status_code == 409
+    assert otro.json()["error"]["codigo"] == "clave_repetida"
+
+
+@pytest.mark.parametrize("campo", ["nombre", "tipo_negocio", "tipo_apoyo"])
+def test_registro_rechaza_texto_vacio_o_solo_espacios(app_, campo):
+    assert app_.registrar(**{campo: "   "}).status_code == 422
+
+
 def test_bloqueo_tras_cinco_intentos(app_):
     persona, entrega = app_.aprobada()
     app_.preparar(entrega)
