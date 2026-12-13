@@ -1,4 +1,4 @@
-/* YANA: portada. El mapa muestra datos reales (SECOP y DANE vía Croma); las entregas ficticias son una capa aparte. */
+/* YANA: portada. Muestra SECOP Integrado y cifras oficiales del DANE; las entregas ficticias son una capa aparte. */
 (function () {
   "use strict";
   const { el, limpiar, etiquetaCiudad, formatoPesos } = window.TC;
@@ -23,23 +23,23 @@
 
   /* Capas: las tres primeras son datos reales. */
   const CAPAS = [
-    { id: "contratos", nombre: "Contratos del sismo", fuente: "SECOP I y II, vía Croma", real: true, puntos: () => {
+    { id: "contratos", nombre: "Coincidencias en SECOP", fuente: "SECOP Integrado · datos.gov.co", real: true, puntos: () => {
       const r = datos.contratos; if (!r) return [];
       const max = Math.max.apply(null, r.resumen.map((x) => x.valor));
       return r.resumen.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const inf = r.contratos.filter((c) => plano(c.ciudad) === x.ciudad && /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
         return Object.assign(base(x.ciudad), { rotulo: String(x.contratos), tam: x.valor / max, color: "#b5432d",
-          titulo: etiquetaCiudad(x.ciudad) + ": " + x.contratos + " contratos por el sismo",
-          lineas: ["Valor total: " + enMillones(x.valor) + ".", inf.length ? inf.length + " menciona a vendedores informales: " + formatoPesos(Number(inf[0].valor_del_contrato || 0)) + " en SECOP." : "Ninguno menciona a vendedores informales.", "Fuente: SECOP, vía Croma. Cifra parcial."],
+          titulo: etiquetaCiudad(x.ciudad) + ": " + x.contratos + " contratos mencionan sismo o terremoto",
+          lineas: ["Valor registrado en esas coincidencias: " + enMillones(x.valor) + ".", inf.length ? inf.length + " menciona a vendedores informales: " + formatoPesos(Number(inf[0].valor_del_contrato || 0)) + " en SECOP." : "Ninguno menciona a vendedores informales.", "Fuente: SECOP Integrado, datos.gov.co. Búsqueda parcial por palabras; no es el listado de ayudas entregadas."],
           enlace: "./apoyos.html?vista=contratos&ciudad=" + x.ciudad, textoEnlace: "Ver los contratos" });
       });
     } },
-    { id: "informal", nombre: "Trabajo informal", fuente: "DANE, censo 2018", real: true, puntos: () => {
+    { id: "informal", nombre: "Empleo informal", fuente: "DANE, GEIH, ago-oct 2026", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => Object.assign(base(x.ciudad), {
-        rotulo: Math.round(x.trabajo_informal.valor) + "%", tam: (x.trabajo_informal.valor - 60) / 20, color: "#7a5600",
-        titulo: etiquetaCiudad(x.ciudad) + ": " + pct(x.trabajo_informal.valor) + " en hogares con trabajo informal",
-        lineas: ["Personas en hogares con trabajo informal.", x.trabajo_informal.fuente + "."], enlace: "./tablero.html#reales", textoEnlace: "Ver las cifras del DANE" }));
+        rotulo: Math.round(x.trabajo_informal.valor) + "%", tam: x.trabajo_informal.valor / 60, color: "#7a5600",
+        titulo: x.trabajo_informal.territorio + ": " + pct(x.trabajo_informal.valor) + " de población ocupada informal",
+        lineas: ["Proporción de la población ocupada con empleo informal.", x.trabajo_informal.fuente + "."], enlace: "./tablero.html#reales", textoEnlace: "Ver las cifras del DANE" }));
     } },
     { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE, GEIH", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
@@ -86,12 +86,12 @@
     if (!r) return;
     const total = r.resumen.reduce((a, x) => a + x.valor, 0);
     const inf = r.contratos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
-    [[String(r.contratos.length), "contratos por el sismo (SECOP)"], [enMillones(total), "en esos contratos"],
+    [[String(r.contratos.length), "contratos que mencionan sismo/terremoto · búsqueda parcial"], [enMillones(total), "valor registrado en esas coincidencias"],
      [inf.length ? formatoPesos(Number(inf[0].valor_del_contrato || 0)) : "—", "en SECOP para el contrato de vendedores informales"]]
       .forEach((x) => caja.appendChild(el("div", { className: "cifra" }, [el("b", { className: "num" }, x[0]), el("span", {}, x[1])])));
     if (d) {
-      const prom = d.ciudades.reduce((a, x) => a + x.trabajo_informal.valor, 0) / d.ciudades.length;
-      document.getElementById("problema").textContent = "En estas ciudades, " + Math.round(prom / 10) + " de cada 10 personas están en hogares con trabajo informal (DANE). Con los datos públicos no se puede saber cuánta ayuda les llegó. YANA deja una prueba de cada entrega.";
+      const tasas = d.ciudades.map((x) => x.trabajo_informal.valor);
+      document.getElementById("problema").textContent = "La GEIH estima empleo informal entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas áreas metropolitanas. Es contexto laboral, no un conteo de vendedores afectados. Con los datos públicos aún no se puede saber cuánta ayuda recibió cada persona.";
     }
   }
 

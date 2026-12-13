@@ -1,4 +1,4 @@
-"""Datos reales de Croma: DANE por ciudad y el contrato de Pereira en SECOP II.
+"""Indicadores DANE y expediente SECOP II de Pereira.
 
 Se descargan a mano (python -m app.croma) y se guardan en datos/indicadores_croma.json.
 El tablero lee siempre esa copia, así no depende de que Croma responda.
@@ -20,6 +20,14 @@ API = "https://api.croma.run"
 CIUDADES = {"cali": "76001", "pereira": "66001", "manizales": "17001"}
 CONTRATO_PEREIRA = "secop_ii:CO1.PCCNTR.9915421"
 ANTES = "2026-07"  # trimestre móvil mayo a julio: termina antes del sismo del 10 de agosto
+# DANE, GEIH, trimestre móvil agosto-octubre de 2026. El IPM municipal 2018
+# mide hogares con privaciones y no debe presentarse como informalidad laboral actual.
+INFORMALIDAD_GEIH = {
+    "76001": ("Cali A.M.", 44.9),
+    "66001": ("Pereira A.M.", 37.9),
+    "17001": ("Manizales A.M.", 34.0),
+}
+URL_BOLETIN_INFORMALIDAD = "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-ago-oct2026.pdf"
 # Solo estos campos del contrato. El registro trae también nombre y datos del representante legal.
 CAMPOS_CONTRATO = ("contract_id", "entity", "entity_city", "provider", "object", "contract_type", "modality",
                    "modality_justification", "status", "value", "invoiced_value", "paid_value")
@@ -34,11 +42,10 @@ def _pedir(ruta: str, cuerpo: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _informalidad(codigo: str) -> Dict[str, Any]:
-    d = _pedir("/co/dane/municipal-ipm/v1", {"territory_code": codigo})
-    r = d["results"][0]
-    valor = next(x["total"] for x in r["deprivations"] if x["indicator"] == "Trabajo informal")
-    return {"valor": valor, "anio": r["year"], "as_of": d["as_of"],
-            "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"}
+    territorio, valor = INFORMALIDAD_GEIH[codigo]
+    return {"valor": valor, "anio": 2026, "periodo": "agosto-octubre 2026", "territorio": territorio,
+            "as_of": "2026-12-13", "fuente": "DANE, GEIH, población ocupada informal, trimestre móvil agosto-octubre de 2026",
+            "enlace": URL_BOLETIN_INFORMALIDAD}
 
 
 def _desempleo(codigo: str) -> Dict[str, Any]:
@@ -73,7 +80,7 @@ def descargar() -> Dict[str, Any]:
     for ciudad, codigo in CIUDADES.items():
         ciudades.append({"ciudad": ciudad, "divipola": codigo,
                          "trabajo_informal": _informalidad(codigo), "desempleo": _desempleo(codigo)})
-    return {"fuente": "Croma (api.croma.run)", "consultado": ahora(), "ciudades": ciudades,
+    return {"fuente": "DANE GEIH (informalidad) y Croma (desempleo y SECOP)", "consultado": ahora(), "ciudades": ciudades,
             "contrato_pereira": _contrato()}
 
 

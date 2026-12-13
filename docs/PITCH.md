@@ -22,7 +22,7 @@ HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso 
 
 | Seg. | Pantalla | Se dice |
 |---|---|---|
-| 0–12 | Tablero → **Datos reales** (el $0 grande y el DANE) | «En Pereira, siete de cada diez personas están en hogares con trabajo informal, y el desempleo subió de 7,5 a 9,6 % tras el sismo. Revisamos 372 contratos por el sismo; solo uno es para vendedores informales, y en SECOP figura con valor, facturado y pagado en cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
+| 0–12 | Tablero → **Datos reales** (el $0 y el DANE) | «El DANE estima empleo informal de 44,9 % en Cali, 37,9 % en Pereira y 34 % en Manizales. Consultamos 780 contratos que mencionan el sismo; uno registra ayudas para vendedores informales. En SECOP figura con valor cero. Eso no prueba que no se pagó: no deja verificar cuánto llegó.» |
 | 12–30 | **Comerciante** → «Pedir un apoyo» (formulario de 3 pasos) | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular en tres pasos, y puede dictar. Recibe un código para ver en qué va.» |
 | 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
 | 40–60 | **Chat** → «¿Le llegó?» → «🎤 Contarlo con mis palabras» | «Rosa no tiene que leer menús. Lo dice con su voz: me llegó la mitad y me cobraron 50 mil. La IA lo entiende y ella confirma. La IA no decide: unas reglas fijas abren el caso y la alcaldía debe probar la entrega.» |
@@ -36,7 +36,7 @@ Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita
 | Criterio | Qué mostrar (una línea) |
 |---|---|
 | Impacto 30 % | Rosa no estaba en ningún registro; ahora tiene código y sabe en qué va |
-| Técnica 25 % | Tres archivos de ciudad distintos → un registro; alerta de duplicado; contratos reales de SECOP, vía Croma y datos.gov.co |
+| Técnica 25 % | Tres archivos de ciudad distintos → un registro; alerta de duplicado; SECOP I y II por API oficial de datos.gov.co; GEIH del DANE |
 | Innovación 20 % | La prueba de entrega la tiene el comerciante, no la entidad |
 | Viabilidad 15 % | Página liviana, botones grandes, cero datos reales, sin librerías pesadas |
 | Pitch 10 % | Una historia: Rosa. Un giro: Carlos |
@@ -53,10 +53,10 @@ Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita
 
 ## Datos reales que pueden citar (todos en la app, con fuente)
 
-- Trabajo informal (DANE, IPM, censo 2018): Pereira 75,4 %, Cali 75,3 %, Manizales 70,4 %.
+- Empleo informal (DANE, GEIH, trimestre agosto-octubre 2026): Cali A.M. 44,9 %, Pereira A.M. 37,9 %, Manizales A.M. 34,0 %.
 - Desempleo (DANE, GEIH, área metropolitana), may–jul → ago–oct 2026: Pereira 7,5 → 9,6 %; Cali 8,9 → 9,8 %; Manizales 8,3 → 8,1 %.
 - Contrato `CO1.PCCNTR.9915421` (SECOP II, vía Croma): urgencia manifiesta, estado «modificado», valor, facturado y pagado en $0.
-- 372 contratos del sismo por $75.946 millones (SECOP I y II vía Croma; uno viene de datos.gov.co). Cifra parcial.
+- 780 contratos encontrados por términos de búsqueda en SECOP Integrado desde el 10 de agosto: 156 SECOP I y 624 SECOP II. Cifra parcial, basada en coincidencias textuales.
 
 No digan que el sismo causó todo el desempleo: decir «subió tras el sismo».
 

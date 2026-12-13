@@ -1,15 +1,18 @@
 {
-  "fuente": "Croma (api.croma.run)",
-  "consultado": "2026-12-12T22:43:25-05:00",
+  "fuente": "DANE GEIH (informalidad) y Croma (desempleo y SECOP)",
+  "consultado": "2026-12-13T03:16:27-05:00",
   "ciudades": [
     {
       "ciudad": "cali",
       "divipola": "76001",
       "trabajo_informal": {
-        "valor": 75.3,
-        "anio": 2018,
-        "as_of": "2026-12-04T12:16:18.240Z",
-        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+        "valor": 44.9,
+        "anio": 2026,
+        "periodo": "agosto-octubre 2026",
+        "territorio": "Cali A.M.",
+        "as_of": "2026-12-13T03:16:27-05:00",
+        "fuente": "DANE, GEIH, población ocupada informal, trimestre móvil agosto-octubre de 2026",
+        "enlace": "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-ago-oct2026.pdf"
       },
       "desempleo": {
         "territorio": "Cali A.M.",
@@ -71,10 +74,13 @@
       "ciudad": "pereira",
       "divipola": "66001",
       "trabajo_informal": {
-        "valor": 75.4,
-        "anio": 2018,
-        "as_of": "2026-12-04T12:16:18.240Z",
-        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+        "valor": 37.9,
+        "anio": 2026,
+        "periodo": "agosto-octubre 2026",
+        "territorio": "Pereira A.M.",
+        "as_of": "2026-12-13T03:16:27-05:00",
+        "fuente": "DANE, GEIH, población ocupada informal, trimestre móvil agosto-octubre de 2026",
+        "enlace": "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-ago-oct2026.pdf"
       },
       "desempleo": {
         "territorio": "Pereira A.M.",
@@ -136,10 +142,13 @@
       "ciudad": "manizales",
       "divipola": "17001",
       "trabajo_informal": {
-        "valor": 70.4,
-        "anio": 2018,
-        "as_of": "2026-12-04T12:16:18.240Z",
-        "fuente": "DANE, Índice de Pobreza Multidimensional municipal (censo 2018), vía Croma"
+        "valor": 34.0,
+        "anio": 2026,
+        "periodo": "agosto-octubre 2026",
+        "territorio": "Manizales A.M.",
+        "as_of": "2026-12-13T03:16:27-05:00",
+        "fuente": "DANE, GEIH, población ocupada informal, trimestre móvil agosto-octubre de 2026",
+        "enlace": "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-ago-oct2026.pdf"
       },
       "desempleo": {
         "territorio": "Manizales A.M.",

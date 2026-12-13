@@ -162,7 +162,7 @@ def contratos_publicos(con: sqlite3.Connection = Depends(obtener_conexion)) -> D
     por_plataforma: Dict[str, int] = {}
     enlaces = fuentes.leer_enlaces()
     for f in filas:
-        f["enlace_oficial"] = fuentes.enlace_oficial(f.get("id_contrato"), enlaces)
+        f["enlace_oficial"] = f.get("enlace_oficial") or fuentes.enlace_oficial(f.get("id_contrato"), enlaces)
         f["plataforma"] = "SECOP I" if str(f.get("id_contrato") or "").startswith("secop_i:") else "SECOP II"
         por_plataforma[f["plataforma"]] = por_plataforma.get(f["plataforma"], 0) + 1
     fuente = metadata.get("fuente") or fuentes.FUENTE

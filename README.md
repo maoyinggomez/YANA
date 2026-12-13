@@ -8,9 +8,9 @@ GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden se
 
 ## El problema, con datos reales
 
-- En Pereira, Cali y Manizales, **siete de cada diez personas** están en hogares con trabajo informal (DANE, IPM).
+- La GEIH del DANE estimó empleo informal en **44,9 % en Cali A.M., 37,9 % en Pereira A.M. y 34,0 % en Manizales A.M.** para agosto-octubre de 2026. Es contexto laboral de las áreas metropolitanas, no un conteo de vendedores afectados.
 - Tras el sismo, el desempleo subió en Pereira de **7,5 % a 9,6 %** y en Cali de **8,9 % a 9,8 %** (DANE, GEIH).
-- Revisamos **372 contratos** por el sismo (SECOP I y II vía Croma). Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
+- La consulta de SECOP Integrado encontró **780 contratos** que mencionan sismo o terremoto desde el 10 de agosto en las tres ciudades (156 SECOP I y 624 SECOP II). Un contrato de Pereira para ayudas a vendedores informales registra **$0** en SECOP; no prueba que no se pagó, muestra que el registro público no permite verificar cuánto llegó.
 
 ## La solución
 
@@ -58,7 +58,7 @@ python -m venv .venv
 ```
 
 - Para la IA, agregue `ANTHROPIC_API_KEY` en `.env`.
-- Para actualizar los datos del DANE y SECOP vía Croma, agregue `CROMA_API_KEY` y ejecute `.venv/bin/python -m app.croma`.
+- Para actualizar contratos desde la API oficial de datos.gov.co, ejecute `.venv/bin/python -m app.fuentes --solo-datos-abiertos` (sin clave). La tasa GEIH de informalidad se toma del boletín oficial DANE; desempleo y el detalle del contrato de Pereira se refrescan vía Croma con `.venv/bin/python -m app.croma` y `CROMA_API_KEY`.
 - Pruebas: `.venv/bin/python -m pytest`. Resultados de aceptación en [`docs/ACEPTACION.md`](docs/ACEPTACION.md).
 - Publicación: `render.yaml` (Render, plan gratuito, con `DEMO_ABIERTA=1`).
 
@@ -66,10 +66,16 @@ python -m venv .venv
 
 | Fuente | Uso |
 |---|---|
-| Croma: SECOP I y II (respaldo: datos.gov.co) | Contratos del sismo en las tres ciudades |
-| Croma: DANE GEIH e IPM, SECOP II | Desempleo, trabajo informal y expediente del contrato de Pereira |
+| datos.gov.co, SECOP Integrado (`rpmr-utcd`) | Contratos SECOP I y II posteriores al sismo, con API abierta |
+| datos.gov.co, SECOP II (`jbjy-vk9h`) | Respaldo de contratos si SECOP Integrado no responde |
+| DANE, boletín GEIH ago-oct 2026 | Informalidad laboral actual de las tres áreas metropolitanas |
+| Croma: DANE GEIH y SECOP II | Desempleo por ciudad y detalle de un contrato, guardados en una copia con fecha |
 
 El tablero lee siempre una copia local con su fecha, así que funciona aunque las fuentes no respondan.
+
+### Cómo consolidamos archivos de muestra
+
+La [herramienta OpenRefine](https://openrefine.org/docs) ayuda a normalizar ciudad, fechas y categorías en archivos CSV/JSON, y a revisar posibles duplicados antes de exportar una copia limpia. Las coincidencias se revisan manualmente; la herramienta no verifica quién recibió un apoyo ni crea acceso a registros municipales. Para SECOP, YANA consulta directamente la API de datos.gov.co. Los padrones reales de beneficiarios no están publicados; el prototipo usa archivos ficticios/anonimizados. El [portal de datos abiertos](https://www.datos.gov.co/stories/s/rkeb-yz5f) la presenta como una herramienta de calidad de datos.
 
 ## Privacidad
 
