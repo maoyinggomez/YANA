@@ -17,6 +17,9 @@ FUENTE = "datos.gov.co: jbjy-vk9h"
 FUENTE_CROMA = "Croma: SECOP I y II"
 URL_CROMA = "https://api.croma.run/co/secop/contracts-search/v1"
 DEPARTAMENTOS = {"Cali": "Valle del Cauca", "Pereira": "Risaralda", "Manizales": "Caldas"}
+ENLACES = RAIZ / "datos" / "enlaces_secop.json"
+URL_SECOP_I = "https://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia="
+URL_SECOP_II_DATOS = "https://www.datos.gov.co/resource/jbjy-vk9h.json"
 COLUMNAS = ("id_contrato", "nombre_entidad", "ciudad", "fecha_de_firma", "valor_del_contrato", "estado_contrato", "objeto_del_contrato")
 
 
@@ -116,6 +119,42 @@ def leer_copia(con: sqlite3.Connection) -> List[Dict[str, Any]]:
 
 
 
+def enlace_oficial(id_contrato: Any, enlaces: Dict[str, str]) -> str:
+    """Página oficial del contrato. SECOP I: sale del número de constancia. SECOP II: de la copia de enlaces."""
+    texto = str(id_contrato or "")
+    plataforma, _, numero = texto.partition(":")
+    if plataforma == "secop_i":
+        constancia = "-".join(numero.split("-")[:3])
+        return URL_SECOP_I + constancia if constancia.count("-") == 2 else ""
+    if plataforma == "secop_ii":
+        return enlaces.get(numero, "")
+    return ""
+
+
+def leer_enlaces() -> Dict[str, str]:
+    try:
+        return json.loads(ENLACES.read_text(encoding="utf-8")).get("enlaces", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def actualizar_enlaces(filas: List[Dict[str, Any]]) -> int:
+    """Pide a datos.gov.co la página oficial de cada contrato de SECOP II y la guarda aparte."""
+    enlaces = leer_enlaces()
+    faltan = [str(f["id_contrato"]).split(":", 1)[1] for f in filas if str(f.get("id_contrato") or "").startswith("secop_ii:")]
+    faltan = [n for n in faltan if n not in enlaces]
+    for i in range(0, len(faltan), 50):
+        grupo = faltan[i:i + 50]
+        consulta = urlencode({"$select": "id_contrato,urlproceso", "$where": "id_contrato in(%s)" % ",".join("'%s'" % n.replace("'", "") for n in grupo), "$limit": 1000})
+        with urlopen(Request(URL_SECOP_II_DATOS + "?" + consulta, headers={"User-Agent": "yana"}), timeout=60) as r:
+            for fila in json.loads(r.read().decode("utf-8")):
+                url = (fila.get("urlproceso") or {}).get("url", "")
+                if url.startswith("https://community.secop.gov.co/"):
+                    enlaces[fila["id_contrato"]] = url.replace("&isModal=true&asPopupView=true", "")
+    ENLACES.write_text(json.dumps({"fuente": "datos.gov.co: jbjy-vk9h (urlproceso)", "actualizado_al": ahora(), "enlaces": enlaces}, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+    return len(enlaces)
+
+
 def main() -> None:
     from app import seguridad
     from app.base import conectar, crear_tablas
@@ -124,6 +163,10 @@ def main() -> None:
     crear_tablas(con)
     count = actualizar_copia(con)
     print("Copia local actualizada: %d contratos." % count)
+    try:
+        print("Enlaces oficiales de SECOP II: %d." % actualizar_enlaces(leer_copia(con)))
+    except (OSError, ValueError, KeyError) as e:
+        print("No se pudieron traer los enlaces de SECOP II:", e)
     con.close()
 
 

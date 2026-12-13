@@ -432,3 +432,6 @@ dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba
 .vista[aria-pressed="true"]{background:var(--tinta);color:#fff}
 .estado-contrato .tarjeta-datos dd{overflow-wrap:anywhere}
 @media(max-width:600px){.vistas{width:100%}.vista{flex:1}}
+.enlace-oficial{margin-top:12px;align-self:flex-start}
+.enlace-oficial::after{content:" ↗";speak:never}
+.estado-contrato .sello-estado{background:var(--tinta);color:#fff}

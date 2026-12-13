@@ -176,3 +176,13 @@ def test_directorio_de_apoyos_sin_datos_personales(cliente, con):
     assert cali["apoyos"] and all(x["ciudad"] == "cali" and x["estado"] == "en_disputa" for x in cali["apoyos"])
     uno = cliente.get("/api/publico/apoyos", params={"q": "#%d" % a["numero"]}).json()
     assert [x["numero"] for x in uno["apoyos"]] == [a["numero"]]
+
+
+def test_cada_contrato_lleva_a_su_pagina_oficial_de_secop(cliente):
+    from app import fuentes
+    assert fuentes.enlace_oficial("secop_i:26-4-14862015-13783721", {}) == "https://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia=26-4-14862015"
+    assert fuentes.enlace_oficial("secop_ii:CO1.PCCNTR.1", {"CO1.PCCNTR.1": "https://community.secop.gov.co/x"}) == "https://community.secop.gov.co/x"
+    assert fuentes.enlace_oficial("otro:1", {}) == ""
+    r = cliente.get("/api/publico/contratos").json()
+    for c in r["contratos"]:
+        assert c["enlace_oficial"].startswith(("https://www.contratos.gov.co/", "https://community.secop.gov.co/")), c["id_contrato"]

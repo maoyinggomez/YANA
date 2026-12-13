@@ -36,13 +36,15 @@
   /* Contratos reales de SECOP: se filtran en el navegador (son 372). */
   const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   const esInformal = (c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato));
+  const corto = (t) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 180 ? t.slice(0, 180).replace(/\s\S*$/, "") + "… (texto completo en SECOP)" : t; };
   function tarjetaContrato(c) {
     return el("article", { className: "tarjeta-apoyo estado-contrato" }, [
       el("div", { className: "fila tarjeta-cab" }, [el("span", { className: "sello-estado" }, c.estado_contrato || "Sin estado"), el("span", { className: "suave chico" }, c.id_contrato)]),
       el("p", { className: "tarjeta-valor num" }, formatoPesos(Number(c.valor_del_contrato || 0))),
       el("dl", { className: "tarjeta-datos" }, [
-        ["Entidad", c.nombre_entidad], ["Objeto", c.objeto_del_contrato], ["Ciudad", c.ciudad], ["Firma", c.fecha_de_firma ? new Date(c.fecha_de_firma).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"]
-      ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1] || "—")])))]);
+        ["Entidad", c.nombre_entidad], ["Objeto", corto(c.objeto_del_contrato)], ["Ciudad", c.ciudad], ["Firma", c.fecha_de_firma ? new Date(c.fecha_de_firma).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"]
+      ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1] || "—")]))),
+      c.enlace_oficial ? el("a", { className: "b chico enlace-oficial", href: c.enlace_oficial, target: "_blank", rel: "noopener noreferrer" }, ["Ver en " + (c.plataforma || "SECOP") + " (página oficial)", el("span", { className: "solo-lector" }, ", se abre en otra pestaña")]) : el("p", { className: "suave chico" }, "Sin enlace oficial disponible.")]);
   }
   async function cargarContratos(nuevo) {
     if (!contratos) {
