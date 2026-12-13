@@ -240,6 +240,10 @@
       return pedir("/publico/contratos", { method: "GET" });
     },
 
+    obtenerConfigPublica: function () {
+      return pedir("/publico/config", { method: "GET" });
+    },
+
     obtenerDemostracion: function () {
       return pedir("/publico/demostracion", { method: "GET" });
     },

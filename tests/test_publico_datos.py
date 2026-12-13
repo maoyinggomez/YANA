@@ -136,3 +136,13 @@ def test_contratos_dicen_su_plataforma_y_si_vienen_de_croma(cliente, con, monkey
     assert d["origen"] == "croma"
     assert sorted(c["plataforma"] for c in d["contratos"]) == ["SECOP I", "SECOP II", "SECOP II"]
     assert d["por_plataforma"] == {"SECOP I": 1, "SECOP II": 2}
+
+
+def test_config_publica_entrega_solo_la_clave_del_mapa(cliente, monkeypatch):
+    monkeypatch.setenv("GOOGLE_MAPS_KEY", "clave-mapa")
+    monkeypatch.setenv("CROMA_API_KEY", "secreta-croma")
+    r = cliente.get("/api/publico/config")
+    assert r.json() == {"google_maps_key": "clave-mapa"}
+    assert "secreta-croma" not in r.text
+    monkeypatch.setenv("GOOGLE_MAPS_KEY", "")
+    assert cliente.get("/api/publico/config").json() == {"google_maps_key": None}

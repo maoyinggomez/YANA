@@ -26,6 +26,38 @@
   const falla = (e, otra) => { limpiar(vista); vista.appendChild(el("div", { className: "caja" }, [el("p", {}, e.mensaje), boton("Intentar de nuevo", otra)])); };
 
 
+
+  /* ---------- Google Maps: se usa si hay clave y carga; si no, queda el mapa SVG ---------- */
+  const CENTROS = { cali: { lat: 3.4516, lng: -76.532 }, pereira: { lat: 4.8133, lng: -75.6961 }, manizales: { lat: 5.0703, lng: -75.5138 } };
+  let promesaGoogle = null;
+  function cargarGoogle() {
+    if (promesaGoogle) return promesaGoogle;
+    promesaGoogle = API.obtenerConfigPublica().then((c) => new Promise((ok, no) => {
+      if (!c.google_maps_key) { no(new Error("sin clave")); return; }
+      if (window.google && window.google.maps) { ok(window.google.maps); return; }
+      window.__tcMapaListo = () => ok(window.google.maps);
+      window.gm_authFailure = () => { no(new Error("clave rechazada")); window.dispatchEvent(new Event("tc-mapa-fallo")); };
+      const t = document.createElement("script");
+      t.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(c.google_maps_key) + "&callback=__tcMapaListo&loading=async&language=es&region=CO";
+      t.async = true; t.onerror = () => no(new Error("sin conexión"));
+      document.head.appendChild(t);
+      setTimeout(() => no(new Error("tardó demasiado")), 8000);
+    }));
+    promesaGoogle.catch(() => { /* se queda en null solo si falla la carga; con la clave rechazada no se reintenta */ });
+    return promesaGoogle;
+  }
+  function mapaGoogle(gm, contenedor, ciudades, elegir, pintarPanel) {
+    const mapa = new gm.Map(contenedor, { center: { lat: 4.3, lng: -75.9 }, zoom: 7, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: "cooperative" });
+    ciudades.forEach((c) => {
+      if (!CENTROS[c.ciudad]) return;
+      const oculto = c.fuerza === null;
+      const m = new gm.Marker({ map: mapa, position: CENTROS[c.ciudad], title: etiquetaCiudad(c.ciudad), label: { text: etiquetaCiudad(c.ciudad), color: "#13262b", fontWeight: "700", className: "mapa-g-etiqueta" },
+        icon: { path: gm.SymbolPath.CIRCLE, scale: 16, fillColor: oculto ? "#ffffff" : "#c2500a", fillOpacity: oculto ? 1 : 0.25 + 0.75 * c.fuerza, strokeColor: oculto ? "#52666c" : "#c2500a", strokeWeight: 2 } });
+      m.addListener("click", () => { elegir(c.ciudad); });
+    });
+    return mapa;
+  }
+
   /* ---------- mapa esquemático (SVG, sin servicios externos) ---------- */
   const SVGNS = "http://www.w3.org/2000/svg", PUNTOS = { cali: [75, 295, "left"], pereira: [190, 105, "left"], manizales: [225, 55, "left"] };
   let elegida = "";
@@ -62,8 +94,19 @@
       });
     }
     pintar(); pintarPanel();
-    return el("section", { className: "caja mapa" }, [el("h2", {}, titulo), el("div", { className: "mapa-cuerpo" }, [dibujo, panel]),
-      el("p", { className: "suave chico" }, nota + " Mapa esquemático: no está a escala y no muestra personas ni barrios. Más oscuro, más atención.")]);
+    const cuerpo = el("div", { className: "mapa-cuerpo" }, [dibujo, panel]);
+    const pie = el("p", { className: "suave chico" }, nota + " Mapa esquemático: no está a escala y no muestra personas ni barrios. Más oscuro, más atención.");
+    cargarGoogle().then((gm) => {
+      const caja = el("div", { className: "mapa-google", role: "region", "aria-label": titulo + ". Mapa de Google" });
+      cuerpo.replaceChild(caja, dibujo);
+      window.addEventListener("tc-mapa-fallo", () => {
+        if (caja.parentNode === cuerpo) cuerpo.replaceChild(dibujo, caja);
+        pie.textContent = nota + " Mapa esquemático: Google Maps no está disponible. No está a escala y no muestra personas ni barrios.";
+      }, { once: true });
+      mapaGoogle(gm, caja, ciudades, (ciudad) => { elegida = ciudad; pintarPanel(); }, pintarPanel);
+      pie.textContent = nota + " Mapa de Google: solo marca las ciudades, no personas ni barrios. Más oscuro, más atención.";
+    }).catch(() => {});
+    return el("section", { className: "caja mapa" }, [el("h2", {}, titulo), cuerpo, pie]);
   }
 
   /* ---------- demostración ---------- */

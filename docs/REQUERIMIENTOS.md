@@ -488,7 +488,7 @@ $limit  = 5000
 
 ### Mapa
 
-Dibujo SVG dentro de la página, sin Google Maps ni servicios externos.
+Dibujo SVG dentro de la página. **Desde el 12 de diciembre** se usa además Google Maps si hay `GOOGLE_MAPS_KEY` y carga; si no, queda el SVG. Google ve la IP de quien abre el mapa, y la clave llega al navegador: se restringe por dominio.
 
 | Vista | Qué muestra al tocar una ciudad |
 |---|---|

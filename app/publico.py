@@ -1,6 +1,7 @@
 """Rutas públicas con agregados, copia de contratos y reportes anónimos."""
 import csv
 import io
+import os
 import sqlite3
 from typing import Any, Dict, List
 
@@ -31,6 +32,12 @@ def _datos(con: sqlite3.Connection) -> Dict[str, Any]:
         dinero = {"destinado": int(programas[0]), "retirado": int(programas[1]), "aprobado_sin_retirar": int(programas[2]), "reserva": int(programas[3]), "sin_asignar": int(programas[4])}
         ciudades.append({"ciudad": ciudad, "dinero": dinero, "para_informales": int(programas[5]), "semaforo": semaforo})
     return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades}
+
+
+@router.get("/publico/config")
+def config_publica() -> Dict[str, Any]:
+    """Solo la clave del mapa: va al navegador, por eso se restringe por dominio en Google."""
+    return {"google_maps_key": os.environ.get("GOOGLE_MAPS_KEY") or None}
 
 
 @router.get("/publico/demostracion")

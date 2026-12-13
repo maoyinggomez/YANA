@@ -176,3 +176,6 @@ details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20
 .mapa-texto{font:700 15px system-ui,sans-serif;fill:var(--tinta)}
 .mapa-panel{min-height:120px}
 @media (max-width:640px){.mapa-cuerpo{grid-template-columns:1fr}}
+.mapa-google{width:100%;height:420px;border-radius:12px;overflow:hidden}
+@media (max-width:640px){.mapa-google{height:320px}}
+@media (min-width:641px){.mapa-cuerpo:has(.mapa-google){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
