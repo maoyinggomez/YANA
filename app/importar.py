@@ -4,7 +4,6 @@ import io
 import json
 import re
 import sqlite3
-import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -107,66 +106,79 @@ async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any]
     return {"filas": importadas, "errores": errores}
 
 
+NOMBRES = (
+    "Ágata Quintero", "Baltasar Cifuentes", "Candelaria Urrutia", "Dámaso Echeverri",
+    "Esmeralda Buitrago", "Froilán Santacruz", "Genoveva Patiño", "Hermenegildo Zuluaga",
+    "Isolda Benavides", "Jovita Salamanca", "Kendry Murillo", "Leocadia Villamil",
+    "Melquíades Ospina", "Nicanora Fajardo", "Octavio Londoño", "Priscila Arboleda",
+    "Quirino Tovar", "Remedios Góngora", "Salvador Mazuera", "Teodora Villota",
+    "Ubaldo Cárdenas", "Valeriana Porras", "Wenceslao Burbano", "Ximena Santamaría",
+    "Ysidro Castañeda", "Zoraida Pemberthy", "Aureliano Mosquera", "Beatriz Ceballos",
+    "Crispín Arango", "Domitila Lizarazo", "Eulalia Poveda", "Fabio Chaves",
+    "Griselda Ocampo", "Horacio Tafur", "Iluminada Rosero", "Jacinto Olaya",
+)
+
+
 def cargar_ejemplos(con: sqlite3.Connection) -> None:
-    """Siembra datos ficticios coherentes para el tablero y las pruebas de flujo."""
+    """Siembra personas ficticias pasando por las reglas reales de la app.
+
+    Por ciudad: 6 confirmadas, 6 pendientes, 6 en disputa, 6 resueltas,
+    6 por retirar y 6 solicitudes sin decidir. En Pereira, una más con alerta.
+    """
+    from app import casos, entregas, solicitudes  # aquí para evitar un ciclo
+
     if con.execute("SELECT 1 FROM programa LIMIT 1").fetchone():
         return
-    # Conserva los registros de origen además de sembrar el tablero ficticio.
-    for nombre in ("cali.csv", "pereira.csv", "manizales.json"):
-        filas, _ = cargar_archivo(str(RAIZ / "datos" / nombre))
-        importar_filas(con, filas)
-    grupos = (("reportadas", "reportada"), ("confirmados", "confirmada"),
-              ("en_disputa", "en_disputa"), ("resueltos", "entrega_comprobada"))
-    nombres = ["Ágata Quintero", "Baltasar Cifuentes", "Candelaria Urrutia", "Dámaso Echeverri", "Esmeralda Buitrago", "Froilán Santacruz", "Genoveva Patiño", "Hermenegildo Zuluaga", "Isolda Benavides", "Jovita Salamanca", "Kendry Murillo", "Leocadia Villamil", "Melquíades Ospina", "Nicanora Fajardo", "Octavio Londoño", "Priscila Arboleda", "Quirino Tovar", "Remedios Góngora", "Salvador Mazuera", "Teodora Villota", "Ubaldo Cárdenas", "Valeriana Porras", "Wenceslao Burbano", "Ximena Santamaría", "Ysidro Castañeda", "Zoraida Pemberthy", "Aureliano Mosquera", "Beatriz Ceballos", "Crispín Arango", "Domitila Lizarazo", "Eulalia Poveda", "Fabio Chaves", "Griselda Ocampo", "Horacio Tafur", "Iluminada Rosero", "Jacinto Olaya", "Katherine Caicedo", "Lisandro Hoyos", "Marcelina Daza", "Norberto Perea", "Ofelia Tascón", "Pánfilo Valderrama", "Querubín Cárdenas", "Ruperta Noguera", "Simeón Lemos", "Trinidad Quiceno", "Urbano Neira", "Violeta Lizarazo", "Wilmer Palacios", "Xóchitl Mondragón", "Yolanda Ceballos", "Zenón Pardo", "Amparo Burbano", "Braulio Fontalvo", "Celestino Patiño", "Delfina Perea", "Evaristo Naranjo", "Filomena Amaya", "Gustavo Pabón", "Hortensia Cuellar", "Ismael Córdoba", "Josefina Téllez", "Leandro Mena", "Margarita Cobo", "Néstor Carvajal", "Orfelina Moya", "Pascual Saavedra", "Quiteria Belalcázar", "Rafael Cifuentes", "Soledad Charry", "Tiberio Bolaños", "Úrsula Cuéllar", "Virgilio Erazo", "Wanda Hurtado", "Xavier Zúñiga", "Yolima Fandiño", "Zacarías Pardo", "Adelaida Becerra", "Baldomero Galindo", "Clementina Rosas", "Dionisio Borrero", "Elvira Fontalvo", "Florentino Jaramillo", "Gertrudis Urbina", "Heliodoro Caro", "Inocencia Erazo", "Justino Barrios", "Ludovico Narváez", "Macaria Potes", "Nazario Villada"]
-    ahora = base.ahora()
-    fecha_limite = (datetime.now(base.ZONA).date() + timedelta(days=45)).isoformat()
-    persona_indice = 0
-    solicitud_alerta_id = None
+    gestor, operador, tercero = ({"usuario": u} for u in ("gestor", "operador", "tercero"))
+    millon = 1000000
+    limite = (datetime.now(base.ZONA).date() + timedelta(days=45)).isoformat()
+    numero = 0
+
+    def registrar(ciudad: str, nombre: str, documento: str) -> int:
+        solicitudes.registrar(solicitudes.Nueva(
+            autoriza=True, nombre=nombre, documento=documento, telefono="FIC-%07d" % (5000000 + numero),
+            ciudad=ciudad, barrio="Centro", tipo_negocio=("comidas", "ropa", "bebidas")[numero % 3],
+            perdida="puesto", tipo_apoyo="capital_semilla", clave_idempotencia="ejemplo-%d" % numero), con=con)
+        return con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
+
     with base.transaccion(con):
+        for nombre in ("cali.csv", "pereira.csv", "manizales.json"):
+            importar_filas(con, cargar_archivo(str(RAIZ / "datos" / nombre))[0])
         for ciudad in base.CIUDADES:
-            programa_id = con.execute("INSERT INTO programa (ciudad,nombre,reglas,fecha_limite,para_informales,destinado,retirado,aprobado_sin_retirar,reserva,sin_asignar) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                       (ciudad, "Programa de demostración", "Datos ficticios", fecha_limite, 60000000, 100000000, 6000000, 6000000, 10000000, 78000000)).lastrowid
-            for grupo_indice, (grupo, estado) in enumerate(grupos):
-                for i in range(6):
-                    n = persona_indice
-                    persona_indice += 1
-                    doc = "FIC-%06d" % (500000 + n)
-                    tel = "FIC-%07d" % (3000000 + n)
-                    # La solicitud Pereira 1 coincide deliberadamente con un registro ficticio de Cali.
-                    if ciudad == "pereira" and grupo == "reportadas" and i == 0:
-                        doc = "FIC-000101"
-                    nombre = nombres[n]
-                    pid = con.execute("INSERT INTO persona (nombre_ficticio,documento_hmac,telefono_hmac) VALUES (?,?,?)",
-                           (nombre, seguridad.huella("documento", doc), seguridad.huella("telefono", tel))).lastrowid
-                    codigo = seguridad.nuevo_codigo_consulta()
-                    sid = con.execute("INSERT INTO solicitud (persona_id,codigo_hash,codigo_cifrado,ciudad,tipo_negocio,tipo_apoyo,programa_id,estado,clave_idempotencia,creada) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                           (pid, seguridad.huella("consulta", codigo), seguridad.cifrar(codigo), ciudad, "comidas", "capital_semilla", programa_id, "aprobada", "demo-idem-%s-%s" % (ciudad, n), ahora)).lastrowid
-                    if ciudad == "pereira" and grupo == "reportadas" and i == 0:
-                        solicitud_alerta_id = sid
-                    codigo_entrega = seguridad.nuevo_codigo_entrega()
-                    reportada = grupo == "reportadas"
-                    entrega_id = con.execute("INSERT INTO entrega (solicitud_id,valor_aprobado,valor_reportado,codigo_hash,codigo_cifrado,vence,estado,creada,reportada) VALUES (?,?,?,?,?,?,?,?,?)",
-                           (sid, 1000000, 1000000 if reportada else None, "pendiente", seguridad.cifrar(codigo_entrega), fecha_limite, estado, ahora, ahora if reportada else None)).lastrowid
-                    con.execute("UPDATE entrega SET codigo_hash=? WHERE id=?", (seguridad.huella_entrega(entrega_id, codigo_entrega), entrega_id))
-                    if reportada:
-                        con.execute("INSERT INTO retiro (entrega_id,fecha,valor,lugar,operador_id,prueba,resultado) VALUES (?,?,?,?,?,?,?)", (entrega_id, ahora, 1000000, "Punto de demostración", "operador-demo", "ninguna", "retirado"))
-                    if grupo_indice in (1, 2, 3):
-                        con.execute("INSERT INTO testimonio (entrega_id,fecha,canal,recibio,valor_recibido,le_cobraron,valor_cobrado) VALUES (?,?,?,?,?,?,?)", (entrega_id, ahora, "boton", "si" if grupo_indice != 2 else "parcial", 1000000 if grupo_indice != 2 else 500000, 0, None))
-                    if grupo_indice in (2, 3):
-                        resuelto = grupo_indice == 3
-                        con.execute("INSERT INTO caso (entrega_id,estado,motivos,quien_prueba,responsable,fecha_limite,creado,decision,motivo_decision,decidido_por,resuelto) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                            (entrega_id, "resuelto" if resuelto else "abierto", json.dumps(["entrega_incompleta"]), "entidad", "Gestor de " + ciudad.title(), fecha_limite, ahora, "entrega_comprobada" if resuelto else None, "Se revisaron las pruebas." if resuelto else None, "Tercero de demostración" if resuelto else None, ahora if resuelto else None))
-            # Seis solicitudes sin alertas por ciudad; una queda por retirar para cuadrar la bolsa.
-            for i in range(6):
-                n = persona_indice
-                persona_indice += 1
-                pid = con.execute("INSERT INTO persona (nombre_ficticio,documento_hmac,telefono_hmac) VALUES (?,?,?)", (nombres[n], seguridad.huella("documento", "FIC-%06d" % (500000+n)), seguridad.huella("telefono", "FIC-%07d" % (3000000+n)))).lastrowid
-                codigo = seguridad.nuevo_codigo_consulta()
-                sid = con.execute("INSERT INTO solicitud (persona_id,codigo_hash,codigo_cifrado,ciudad,tipo_negocio,tipo_apoyo,programa_id,estado,clave_idempotencia,creada) VALUES (?,?,?,?,?,?,?,?,?,?)", (pid, seguridad.huella("consulta", codigo), seguridad.cifrar(codigo), ciudad, "artesanias", "capital_semilla", programa_id, "recibida", "demo-pendiente-%s-%s" % (ciudad, i), ahora)).lastrowid
-                codigo_entrega = seguridad.nuevo_codigo_entrega()
-                eid = con.execute("INSERT INTO entrega (solicitud_id,valor_aprobado,codigo_hash,codigo_cifrado,vence,estado,creada) VALUES (?,?,?,?,?,?,?)", (sid, 1000000, "pendiente", seguridad.cifrar(codigo_entrega), fecha_limite, "por_retirar", ahora)).lastrowid
-                con.execute("UPDATE entrega SET codigo_hash=? WHERE id=?", (seguridad.huella_entrega(eid, codigo_entrega), eid))
-        if solicitud_alerta_id is not None:
-            from app.duplicados import buscar_alertas
-            for alerta in buscar_alertas(con, solicitud_alerta_id):
-                con.execute("INSERT INTO alerta_duplicado (solicitud_id,nivel,motivo,fuentes) VALUES (?,?,?,?)", (solicitud_alerta_id, alerta["nivel"], alerta["motivo"], json.dumps(alerta["fuentes"], ensure_ascii=False)))
+            programa = con.execute(
+                "INSERT INTO programa (ciudad, nombre, reglas, fecha_limite, para_informales, destinado, "
+                "reserva, sin_asignar) VALUES (?, 'Apoyo a vendedores (ficticio)', 'Datos ficticios', ?, "
+                "60000000, 100000000, 10000000, 90000000)", (ciudad, limite)).lastrowid
+            for i, nombre in enumerate(NOMBRES):
+                numero += 1
+                grupo = i // 6
+                sid = registrar(ciudad, nombre, "FIC-%06d" % (500000 + numero))
+                if grupo == 5:
+                    continue  # sin decidir
+                eid = solicitudes.decidir(sid, solicitudes.Decision(
+                    decision="aprobada", motivo="Cumple las reglas publicadas.", programa_id=programa,
+                    valor=millon), con=con, usuario=gestor)["entrega_id"]
+                if grupo == 4:
+                    continue  # por retirar
+                entregas.registrar(eid, entregas.Registro(
+                    prueba="firma_testigo", valor=millon, lugar="Punto Centro", recibo="ACTA-%04d" % numero,
+                    clave_idempotencia="ejemplo-entrega-%d" % eid), con=con, usuario=operador)
+                if grupo == 1:
+                    continue  # pendiente de respuesta
+                s = con.execute("SELECT * FROM solicitud WHERE id = ?", (sid,)).fetchone()
+                datos = {"recibio": "si"} if grupo == 0 else {"recibio": "parcial", "valor_recibido": millon // 2}
+                casos.guardar_testimonio(casos.Testimonio(canal="boton", **datos), con=con, solicitud=s)
+                if grupo != 3:
+                    continue
+                caso = con.execute("SELECT id FROM caso WHERE entrega_id = ?", (eid,)).fetchone()[0]
+                casos.responder(caso, casos.Respuesta(
+                    respuesta="Hay un acta firmada con testigo.", prueba="ACTA-%04d" % numero),
+                    con=con, usuario=gestor)
+                acepta = i % 2 == 0
+                casos.aceptar_o_escalar(casos.Aceptacion(acepta=acepta), con=con, solicitud=s)
+                if not acepta:
+                    casos.decidir(caso, casos.Decision(
+                        decision="entrega_comprobada", motivo="El acta tiene firma y testigo."),
+                        con=con, usuario=tercero)
+        numero += 1
+        registrar("pereira", "Alma Ríos", "FIC-000101")  # también está en el archivo de Cali
