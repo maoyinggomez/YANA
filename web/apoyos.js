@@ -33,7 +33,7 @@
       ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])])))]);
   }
 
-  /* Contratos reales de SECOP: se filtran en el navegador (son 372). */
+  /* Contratos reales de SECOP: se filtran en el navegador (son unos 830). */
   const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   const esInformal = (c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato));
   const corto = (t) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 180 ? t.slice(0, 180).replace(/\s\S*$/, "") + "… (texto completo en SECOP)" : t; };
@@ -42,14 +42,14 @@
       el("div", { className: "fila tarjeta-cab" }, [el("span", { className: "sello-estado" }, c.estado_contrato || "Sin estado"), el("span", { className: "suave chico" }, c.id_contrato)]),
       el("p", { className: "tarjeta-valor num" }, formatoPesos(Number(c.valor_del_contrato || 0))),
       el("dl", { className: "tarjeta-datos" }, [
-        ["Entidad", c.nombre_entidad], ["Objeto", corto(c.objeto_del_contrato)], ["Ciudad", c.ciudad], ["Firma", c.fecha_de_firma ? new Date(c.fecha_de_firma).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"]
+        ["Entidad", c.nombre_entidad], ["Fuentes", (c.fuentes || [c.plataforma || "SECOP"]).join(" · ") + (c.otros_valores ? ". Otra fuente reporta " + c.otros_valores.map((o) => formatoPesos(o.valor)).join(", ") : "")], ["Objeto", corto(c.objeto_del_contrato)], ["Ciudad", c.ciudad], ["Firma", c.fecha_de_firma ? new Date(c.fecha_de_firma).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"]
       ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1] || "—")]))),
       c.enlace_oficial ? el("a", { className: "b chico enlace-oficial", href: c.enlace_oficial, target: "_blank", rel: "noopener noreferrer" }, ["Ver en " + (c.plataforma || "SECOP") + " (página oficial)", el("span", { className: "solo-lector" }, ", se abre en otra pestaña")]) : el("p", { className: "suave chico" }, "Sin enlace oficial disponible.")]);
   }
   async function cargarContratos(nuevo) {
     if (!contratos) {
       limpiar(lista); lista.appendChild(el("p", { className: "vacio" }, "Cargando…"));
-      try { contratos = (await API.obtenerContratosReales()).contratos; } catch (e) {
+      try { const r = await API.obtenerContratosReales(); contratos = r.contratos; integracion(r.integracion); } catch (e) {
         limpiar(lista); lista.appendChild(el("div", { className: "vacio" }, [el("p", {}, e.mensaje), el("button", { type: "button", className: "b", onclick: () => cargar(true) }, "Intentar de nuevo")])); return;
       }
     }
@@ -70,14 +70,29 @@
     mas.classList.toggle("oculto", desde >= total);
   }
 
+  function integracion(inf) {
+    const caja = document.getElementById("integracion");
+    limpiar(caja);
+    if (!inf) return;
+    const repetidos = inf.repetidos_en_la_misma_fuente + inf.repetidos_entre_fuentes, n = (x) => Number(x).toLocaleString("es-CO");
+    const leidas = Object.keys(inf.leidos_por_fuente || {});
+    caja.appendChild(el("p", { className: "cejilla" }, "Un solo registro, sin duplicados"));
+    caja.appendChild(el("ol", { className: "embudo" }, [
+      el("li", {}, [el("b", { className: "num" }, n(inf.leidos)), " registros leídos de " + leidas.length + " fuentes de datos.gov.co"]),
+      el("li", {}, [el("b", { className: "num" }, "− " + n(repetidos)), " repetidos: el mismo contrato en otra fuente (" + n(inf.repetidos_entre_fuentes) + ") o publicado dos veces (" + n(inf.repetidos_en_la_misma_fuente) + ")"]),
+      el("li", {}, [el("b", { className: "num" }, "= " + n(inf.contratos_unicos)), " contratos únicos. " + n(inf.valores_distintos_entre_fuentes) + " tienen un valor distinto según la fuente: se muestran los dos."])]));
+    caja.appendChild(el("details", {}, [el("summary", {}, "Ver las fuentes"), el("ul", {}, leidas.map((k) => el("li", {}, k + ": " + n(inf.leidos_por_fuente[k]) + " registros")))]));
+  }
+
   function vistas() {
     const c = f.vista === "contratos";
     document.querySelectorAll("#vistas .vista").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.vista === "contratos") === c)));
     document.querySelector("h1").textContent = c ? "Contratos del sismo" : "Apoyos entregados";
-    document.querySelector(".dir-cab .suave").textContent = c ? "Contratos reales firmados por las entidades tras el sismo. Fuente: SECOP I y II, vía Croma. Cifra parcial." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
+    document.querySelector(".dir-cab .suave").textContent = c ? "Contratos reales firmados por las entidades tras el sismo, en un solo registro y sin duplicados. Fuente: datos.gov.co (SECOP I, SECOP II y SECOP Integrado)." : "Qué se entregó, cuánto, cuándo, dónde y con qué prueba. Sin nombres ni documentos.";
     q.placeholder = c ? "Buscar por entidad, objeto o número…" : "Buscar por número (#90) o lugar…";
     document.querySelector('label[for="q"]').textContent = c ? "Buscar por entidad, objeto o número de contrato" : "Buscar por número de entrega o lugar";
     document.getElementById("filtros").setAttribute("aria-label", c ? "Tipo de contrato" : "Estado del apoyo");
+    document.getElementById("integracion").classList.toggle("oculto", !c);
     document.getElementById("nota-dir").firstChild.textContent = c ? "Datos reales de SECOP. Ningún contrato dice cuánta ayuda llegó a cada persona: eso es lo que YANA agrega. " : "Demostración: entregas ficticias. Los grupos de menos de 5 se muestran como «menos de 5». ";
   }
   document.querySelectorAll("#vistas .vista").forEach((b) => b.addEventListener("click", () => {

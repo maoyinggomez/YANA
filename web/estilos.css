@@ -435,3 +435,8 @@ dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba
 .enlace-oficial{margin-top:12px;align-self:flex-start}
 .enlace-oficial::after{content:" ↗";speak:never}
 .estado-contrato .sello-estado{background:var(--tinta);color:#fff}
+/* Directorio: cómo se integraron los datos abiertos */
+.integracion{border:2px solid var(--tinta);background:#fffdf8;padding:14px 16px;margin:0 0 14px}
+.embudo{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:4px}
+.embudo b{display:inline-block;min-width:5.5ch;font-size:1.1rem}
+.integracion summary{cursor:pointer;font-weight:650;min-height:32px;display:flex;align-items:center}

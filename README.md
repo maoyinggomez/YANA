@@ -10,7 +10,7 @@ GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden se
 
 - En Pereira, Cali y Manizales, **siete de cada diez personas** están en hogares con trabajo informal (DANE, IPM).
 - Tras el sismo, el desempleo subió en Pereira de **7,5 % a 9,6 %** y en Cali de **8,9 % a 9,8 %** (DANE, GEIH).
-- Revisamos **372 contratos** por el sismo (SECOP I y II vía Croma). Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
+- Revisamos **833 contratos** por el sismo, por **$203.704 millones**: leímos 1.650 registros de cuatro fuentes de datos.gov.co (SECOP II, SECOP I, SECOP Integrado y Tienda Virtual) y quitamos 817 repetidos. Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
 
 ## La solución
 
@@ -58,7 +58,8 @@ python -m venv .venv
 ```
 
 - Para la IA, agregue `ANTHROPIC_API_KEY` en `.env`.
-- Para actualizar los datos del DANE y SECOP vía Croma, agregue `CROMA_API_KEY` y ejecute `.venv/bin/python -m app.croma`.
+- Para actualizar los contratos desde datos.gov.co (sin clave): `.venv/bin/python -m app.fuentes`. Une las fuentes y quita duplicados (`app/datos_abiertos.py`).
+- Para actualizar las cifras del DANE vía Croma, agregue `CROMA_API_KEY` y ejecute `.venv/bin/python -m app.croma`.
 - Pruebas: `.venv/bin/python -m pytest`. Resultados de aceptación en [`docs/ACEPTACION.md`](docs/ACEPTACION.md).
 - Publicación: `render.yaml` (Render, plan gratuito, con `DEMO_ABIERTA=1`).
 
@@ -66,7 +67,7 @@ python -m venv .venv
 
 | Fuente | Uso |
 |---|---|
-| Croma: SECOP I y II (respaldo: datos.gov.co) | Contratos del sismo en las tres ciudades |
+| datos.gov.co (API Socrata): SECOP II `jbjy-vk9h`, SECOP I `f789-7hwg`, SECOP Integrado `rpmr-utcd`, Tienda Virtual `rgxm-mmea` | Contratos del sismo en las tres ciudades, en un solo registro: cada contrato una vez, con las fuentes donde aparece y su enlace oficial. Respaldo: Croma |
 | Croma: DANE GEIH e IPM, SECOP II | Desempleo, trabajo informal y expediente del contrato de Pereira |
 
 El tablero lee siempre una copia local con su fecha, así que funciona aunque las fuentes no respondan.

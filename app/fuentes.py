@@ -15,6 +15,8 @@ router = APIRouter()
 COPIA = RAIZ / "datos" / "contratos_datos_gov.json"
 FUENTE = "datos.gov.co: jbjy-vk9h"
 FUENTE_CROMA = "Croma: SECOP I y II"
+FUENTE_INTEGRADA = "datos.gov.co: SECOP II, SECOP I, SECOP Integrado y Tienda Virtual, sin duplicados"
+EXTRA = ("plataforma", "fuentes", "enlace_oficial", "otros_valores")  # trazabilidad de la integración
 URL_CROMA = "https://api.croma.run/co/secop/contracts-search/v1"
 DEPARTAMENTOS = {"Cali": "Valle del Cauca", "Pereira": "Risaralda", "Manizales": "Caldas"}
 ENLACES = RAIZ / "datos" / "enlaces_secop.json"
@@ -38,17 +40,20 @@ def descargar_croma(clave: str) -> List[Dict[str, Any]]:
     salida: Dict[str, Dict[str, Any]] = {}
     for departamento in DEPARTAMENTOS.values():
         for palabra in ("sismo", "terremoto"):
-            cuerpo = {"query": palabra, "department": departamento, "from_date": "2026-08-10", "per_page": 100}
-            req = Request(URL_CROMA, data=json.dumps(cuerpo).encode("utf-8"), headers={
-                "Authorization": "Bearer " + clave, "Content-Type": "application/json", "User-Agent": "python-urllib"})
-            with urlopen(req, timeout=30) as respuesta:
-                filas = json.loads(respuesta.read().decode("utf-8")).get("data", {}).get("results", [])
-            for f in filas:
-                if f.get("entity_city") not in DEPARTAMENTOS:
-                    continue
-                salida[f["id"]] = {"id_contrato": f["id"], "nombre_entidad": f.get("entity"), "ciudad": f.get("entity_city"),
-                                   "fecha_de_firma": f.get("sign_date"), "valor_del_contrato": f.get("value"),
-                                   "estado_contrato": f.get("status"), "objeto_del_contrato": (f.get("object") or "")[:300]}
+            for pagina in range(1, 51):  # Croma entrega de a 100: se piden todas las páginas
+                cuerpo = {"query": palabra, "department": departamento, "from_date": "2026-08-10", "per_page": 100, "page": pagina}
+                req = Request(URL_CROMA, data=json.dumps(cuerpo).encode("utf-8"), headers={
+                    "Authorization": "Bearer " + clave, "Content-Type": "application/json", "User-Agent": "python-urllib"})
+                with urlopen(req, timeout=30) as respuesta:
+                    filas = json.loads(respuesta.read().decode("utf-8")).get("data", {}).get("results", [])
+                for f in filas:
+                    if f.get("entity_city") not in DEPARTAMENTOS:
+                        continue
+                    salida[f["id"]] = {"id_contrato": f["id"], "nombre_entidad": f.get("entity"), "ciudad": f.get("entity_city"),
+                                       "fecha_de_firma": f.get("sign_date"), "valor_del_contrato": f.get("value"),
+                                       "estado_contrato": f.get("status"), "objeto_del_contrato": (f.get("object") or "")[:300]}
+                if len(filas) < 100:
+                    break
     return list(salida.values())
 
 
@@ -71,7 +76,8 @@ def conservar(filas: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return salida + list(fijas.values())
 
 
-def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None) -> int:
+def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None,
+                      informe: Dict[str, Any] = None) -> int:
     if not filas:
         return 0  # una respuesta vacía no borra la copia anterior
     fecha = fecha_consulta or ahora()
@@ -89,12 +95,24 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
         con.execute("DELETE FROM contrato_publico WHERE fuente=?", (fuente,))
         con.executemany("INSERT OR REPLACE INTO contrato_publico (id_contrato,entidad,ciudad,fecha_firma,valor,estado,objeto,fuente,fecha_consulta) VALUES (?,?,?,?,?,?,?,?,?)", permitidas)
     COPIA.parent.mkdir(exist_ok=True)
-    COPIA.write_text(json.dumps({"fuente": fuente, "actualizado_al": fecha, "contratos": [{k: f.get(k) for k in COLUMNAS + ("fuente", "conservar") if k in COLUMNAS or k in f} for f in filas]}, ensure_ascii=False, indent=2), encoding="utf-8")
+    copia = {"fuente": fuente, "actualizado_al": fecha}
+    if informe:
+        copia["informe"] = informe
+    copia["contratos"] = [{k: f.get(k) for k in COLUMNAS + EXTRA + ("fuente", "conservar") if k in COLUMNAS or k in f} for f in filas]
+    COPIA.write_text(json.dumps(copia, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(permitidas)
 
 
 def actualizar_copia(con: sqlite3.Connection) -> int:
-    """Croma si hay clave; si falla o viene vacío, datos.gov.co. Nunca se mezclan."""
+    """Primero la integración de datos abiertos (todas las fuentes, sin duplicados).
+    Si datos.gov.co no responde: Croma si hay clave, y si no, la consulta simple de SECOP II."""
+    from app import datos_abiertos
+    try:
+        r = datos_abiertos.integrar()
+        if r["contratos"]:
+            return guardar_contratos(con, r["contratos"], fuente=FUENTE_INTEGRADA, informe=r["informe"])
+    except (OSError, ValueError, KeyError):
+        pass
     clave = os.environ.get("CROMA_API_KEY")
     if clave:
         try:

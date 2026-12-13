@@ -1,4 +1,15 @@
 import json
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _sin_portal(monkeypatch):
+    """Estas pruebas cubren el respaldo: la integración de datos abiertos «no responde»."""
+    from app import datos_abiertos
+    def caido(*a, **k):
+        raise OSError("sin red")
+    monkeypatch.setattr(datos_abiertos, "integrar", caido)
+
 def test_consulta_descarga_y_guarda_solo_columnas_permitidas(monkeypatch, tmp_path, con):
     from app import fuentes
     respuesta = [{"id_contrato": "X", "nombre_entidad": "Entidad", "ciudad": "Cali", "fecha_de_firma": "2026-08-11",
@@ -115,7 +126,7 @@ def test_la_copia_incluye_el_contrato_de_vendedores_informales():
     filas = json.loads((RAIZ / "datos" / "contratos_datos_gov.json").read_text(encoding="utf-8"))["contratos"]
     [fila] = [f for f in filas if f["id_contrato"].endswith("CO1.PCCNTR.9915421")]
     assert "VENDEDORES INFORMALES" in fila["objeto_del_contrato"]
-    assert fila["fuente"] == fuentes.FUENTE and fila["conservar"] is True
+    assert fila["conservar"] is True and fila["enlace_oficial"].startswith("https://community.secop.gov.co/")
 
 
 def test_actualizar_no_borra_los_contratos_conservados(monkeypatch, tmp_path, con):

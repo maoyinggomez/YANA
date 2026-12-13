@@ -1,4 +1,4 @@
-/* YANA: portada. El mapa muestra datos reales (SECOP y DANE vía Croma); las entregas ficticias son una capa aparte. */
+/* YANA: portada. El mapa muestra datos reales (SECOP en datos.gov.co y DANE); las entregas ficticias son una capa aparte. */
 (function () {
   "use strict";
   const { el, limpiar, etiquetaCiudad, formatoPesos } = window.TC;
@@ -23,14 +23,14 @@
 
   /* Capas: las tres primeras son datos reales. */
   const CAPAS = [
-    { id: "contratos", nombre: "Contratos del sismo", fuente: "SECOP I y II, vía Croma", real: true, puntos: () => {
+    { id: "contratos", nombre: "Contratos del sismo", fuente: "SECOP I y II, datos.gov.co", real: true, puntos: () => {
       const r = datos.contratos; if (!r) return [];
       const max = Math.max.apply(null, r.resumen.map((x) => x.valor));
       return r.resumen.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const inf = r.contratos.filter((c) => plano(c.ciudad) === x.ciudad && /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
         return Object.assign(base(x.ciudad), { rotulo: String(x.contratos), tam: x.valor / max, color: "#b5432d",
           titulo: etiquetaCiudad(x.ciudad) + ": " + x.contratos + " contratos por el sismo",
-          lineas: ["Valor total: " + enMillones(x.valor) + ".", inf.length ? inf.length + " menciona a vendedores informales: " + formatoPesos(Number(inf[0].valor_del_contrato || 0)) + " en SECOP." : "Ninguno menciona a vendedores informales.", "Fuente: SECOP, vía Croma. Cifra parcial."],
+          lineas: ["Valor total: " + enMillones(x.valor) + ".", inf.length ? inf.length + " menciona a vendedores informales: " + formatoPesos(Number(inf[0].valor_del_contrato || 0)) + " en SECOP." : "Ninguno menciona a vendedores informales.", "Fuente: SECOP I y II en datos.gov.co, sin duplicados."],
           enlace: "./apoyos.html?vista=contratos&ciudad=" + x.ciudad, textoEnlace: "Ver los contratos" });
       });
     } },

@@ -242,10 +242,11 @@
     const otras = todos.filter((c) => c.fuente && c.fuente !== reales.fuente).length;
     const informales = todos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
     vista.appendChild(el("header", { className: "titular" }, [
-      el("span", { className: "et et-bien sello" }, reales.origen === "croma" ? "Datos reales vía API de Croma" : "Contratos reales de SECOP II (datos.gov.co)"),
+      el("span", { className: "et et-bien sello" }, reales.origen === "integrado" ? "Datos abiertos: SECOP I, II e Integrado, sin duplicados" : reales.origen === "croma" ? "Datos reales vía API de Croma" : "Contratos reales de SECOP II (datos.gov.co)"),
       el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
       el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial."),
       el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · ")),
+      reales.integracion ? el("p", { className: "suave" }, "Leímos " + reales.integracion.leidos.toLocaleString("es-CO") + " registros de datos.gov.co y quitamos " + (reales.integracion.repetidos_en_la_misma_fuente + reales.integracion.repetidos_entre_fuentes).toLocaleString("es-CO") + " repetidos.") : null,
       otras ? el("p", { className: "suave" }, otras === 1 ? "Uno de estos contratos viene de datos.gov.co." : otras + " de estos contratos vienen de datos.gov.co.") : null]));
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, firmaContrato(informales[0]))]));
     if (dane) pintarExplicacion();
