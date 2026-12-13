@@ -315,6 +315,10 @@
       return pedir("/publico/demostracion", { method: "GET" });
     },
 
+    obtenerGraficos: function () {
+      return pedir("/publico/graficos", { method: "GET" });
+    },
+
     obtenerCsvDemostracion: function () {
       return pedir("/publico/demostracion.csv", { method: "GET", comoTexto: true });
     },

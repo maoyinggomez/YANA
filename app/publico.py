@@ -225,6 +225,46 @@ def demostracion(con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[st
     return _datos(con)
 
 
+@router.get("/publico/graficos")
+def graficos(con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    """Pestaña de gráficos para la ciudadanía. Solo totales; los grupos de menos de 5 entregas se ocultan."""
+    from datetime import date, timedelta
+    ciudades = []
+    for ciudad in CIUDADES:
+        destinado = con.execute("SELECT COALESCE(SUM(destinado), 0) FROM programa WHERE ciudad = ?", (ciudad,)).fetchone()[0]
+        aprobado = con.execute("SELECT COALESCE(SUM(e.valor_aprobado), 0) FROM entrega e JOIN solicitud s ON s.id = e.solicitud_id "
+                               "WHERE s.ciudad = ? AND e.estado != 'vencida'", (ciudad,)).fetchone()[0]
+        entregado, confirmado = con.execute(
+            "SELECT COALESCE(SUM(e.valor_reportado), 0), COALESCE(SUM(CASE WHEN v.grupo = 'confirmados' THEN e.valor_reportado END), 0) "
+            "FROM semaforo_entrega v JOIN entrega e ON e.id = v.entrega_id WHERE v.ciudad = ?", (ciudad,)).fetchone()
+        respuestas = {g: _privado(con.execute("SELECT COUNT(*) FROM semaforo_entrega WHERE ciudad = ? AND grupo = ?",
+                                              (ciudad, g)).fetchone()[0]) for g in GRUPOS}
+        ciudades.append({"ciudad": ciudad, "respuestas": respuestas,
+                         "etapas": {"destinado": int(destinado), "aprobado": int(aprobado),
+                                    "entregado": int(entregado), "confirmado": int(confirmado)}})
+    semanas: Dict[str, List[int]] = {}
+    for fecha, valor in con.execute("SELECT r.fecha, r.valor FROM retiro r WHERE r.resultado = 'retirado'"):
+        d = date.fromisoformat(fecha[:10])
+        lunes = (d - timedelta(days=d.weekday())).isoformat()
+        semanas.setdefault(lunes, [0, 0])
+        semanas[lunes][0] += 1
+        semanas[lunes][1] += int(valor or 0)
+    if semanas:  # semanas sin entregas también se muestran, en cero
+        d, fin = date.fromisoformat(min(semanas)), date.fromisoformat(max(semanas))
+        while d <= fin:
+            semanas.setdefault(d.isoformat(), [0, 0])
+            d += timedelta(days=7)
+    por_semana = [{"semana": k, "entregas": _privado(n), "valor": v if n == 0 or n >= 5 else None}
+                  for k, (n, v) in sorted(semanas.items())]
+    por_tipo = []
+    for tipo, texto in APOYOS.items():
+        n, v = con.execute("SELECT COUNT(*), COALESCE(SUM(e.valor_reportado), 0) FROM semaforo_entrega x JOIN entrega e "
+                           "ON e.id = x.entrega_id JOIN solicitud s ON s.id = e.solicitud_id WHERE s.tipo_apoyo = ?", (tipo,)).fetchone()
+        por_tipo.append({"tipo": tipo, "texto": texto, "entregas": _privado(n), "valor": int(v) if n == 0 or n >= 5 else None})
+    return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades, "por_semana": por_semana, "por_tipo": por_tipo,
+            "nota": "Registros de prueba con personas inventadas. Grupos de menos de 5 entregas se ocultan."}
+
+
 @router.get("/publico/demostracion.csv")
 def demostracion_csv(con: sqlite3.Connection = Depends(obtener_conexion)) -> Response:
     data = _datos(con)

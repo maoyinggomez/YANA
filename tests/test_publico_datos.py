@@ -362,3 +362,24 @@ def test_cada_programa_dice_quien_da_y_como_llega(cliente, con):
     a = cliente.get("/api/publico/apoyos").json()["apoyos"][0]
     assert a["quien_da"] == "Alcaldía" and a["como_llega"] != "Sin dato"
     assert "quien_da" in cliente.get("/api/publico/apoyos.csv").text.splitlines()[0]
+
+
+def test_graficos_para_la_ciudadania_solo_totales(cliente, con):
+    """Pestaña de gráficos: dinero por etapa, respuestas por ciudad, entregas por semana y por tipo. Solo totales."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    g = cliente.get("/api/publico/graficos").json()
+    assert g["demostracion"] is True and g["actualizado_al"]
+    assert [c["ciudad"] for c in g["ciudades"]] == ["cali", "pereira", "manizales"]
+    for c in g["ciudades"]:
+        e = c["etapas"]  # cada etapa cabe en la anterior
+        assert e["destinado"] >= e["aprobado"] >= e["entregado"] >= e["confirmado"] > 0
+        assert set(c["respuestas"]) == {"confirmados", "pendientes", "en_disputa", "resueltos"}
+    semanas = g["por_semana"]
+    assert semanas == sorted(semanas, key=lambda s: s["semana"]) and len(semanas) >= 3
+    total = con.execute("SELECT COUNT(*) FROM retiro WHERE resultado = 'retirado'").fetchone()[0]
+    assert sum(s["entregas"] for s in semanas if isinstance(s["entregas"], int)) <= total
+    assert all(s["entregas"] == "menos de 5" or s["entregas"] == 0 or s["entregas"] >= 5 for s in semanas)
+    assert {t["tipo"] for t in g["por_tipo"]} == {"capital_semilla", "insumos", "arriendo"}
+    texto = cliente.get("/api/publico/graficos").text
+    assert "FIC-" not in texto and "nombre" not in texto
