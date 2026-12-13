@@ -19,7 +19,20 @@
   /* ---------- piezas de la conversación ---------- */
   function alFinal() { requestAnimationFrame(() => { hilo.scrollTop = hilo.scrollHeight; }); }
   function poner(nodo) { nodo.classList.add("nuevo"); hilo.appendChild(nodo); alFinal(); return nodo; }
-  const bot = (t) => poner(el("p", { className: "glo" }, t));
+  /* Escuchar: lee en voz alta lo que dice el asistente. */
+  const voz = window.speechSynthesis, botonVoz = document.getElementById("escuchar");
+  let leer = guardado.leer("tc_escuchar") === true;
+  function hablar(texto) {
+    if (!leer || !voz || !texto) return;
+    const u = new SpeechSynthesisUtterance(texto); u.lang = "es-CO"; u.rate = 0.95; voz.speak(u);
+  }
+  function marcarVoz() { botonVoz.setAttribute("aria-pressed", String(leer)); botonVoz.textContent = leer ? "🔊 Leyendo en voz alta" : "🔊 Escuchar"; }
+  if (!voz) botonVoz.classList.add("oculto");
+  else {
+    marcarVoz();
+    botonVoz.addEventListener("click", () => { leer = !leer; guardado.poner("tc_escuchar", leer); voz.cancel(); marcarVoz(); if (leer) hablar("Le leo los mensajes en voz alta."); });
+  }
+  const bot = (t) => { const n = poner(el("p", { className: "glo" }, t)); hablar(n.textContent); return n; };
   const yo = (t) => poner(el("p", { className: "glo yo" }, t));
   const tarjeta = (hijos, clase) => poner(el("section", { className: "tar " + (clase || "") }, hijos));
 
@@ -277,12 +290,54 @@
     bot(reclamo ? "Cuéntenos qué pasó. Reclamar no le quita su apoyo." : ["La entidad dice que ya le entregó ", el("b", {}, formatoPesos(total)), "."]);
     if (!reclamo) bot("¿Le llegó?");
     const tomar = (texto, f) => boton(texto, () => { contando = true; yo(texto); return f(); });
-    acciones(opciones([
-      reclamo ? null : tomar("Sí, completo", () => { r.recibio = "si"; return enviar(); }),
-      tomar("Solo una parte", () => { r.recibio = "parcial"; cuanto("¿Cuánto recibió?", [["La mitad: " + formatoPesos(total / 2), total / 2]], (v) => { r.valor_recibido = v; cobro(); }, total); }),
-      tomar("No me llegó", () => { r.recibio = "no"; r.valor_recibido = 0; cobro(); }),
-      tomar("Me cobraron", () => { r.le_cobraron = true; r.recibio = "si"; cuantoCobro(); })
-    ]), reclamo ? boton("Volver", otraVez, "b-texto") : null);
+    function menu() {
+      acciones(boton("🎤 Contarlo con mis palabras", () => { contando = true; return relatoLibre(); }, "b-si"),
+        opciones([
+          reclamo ? null : tomar("Sí, completo", () => { r.recibio = "si"; return enviar(); }),
+          tomar("Solo una parte", () => { r.recibio = "parcial"; cuanto("¿Cuánto recibió?", [["La mitad: " + formatoPesos(total / 2), total / 2]], (v) => { r.valor_recibido = v; cobro(); }, total); }),
+          tomar("No me llegó", () => { r.recibio = "no"; r.valor_recibido = 0; cobro(); }),
+          tomar("Me cobraron", () => { r.le_cobraron = true; r.recibio = "si"; cuantoCobro(); })
+        ]), reclamo ? boton("Volver", otraVez, "b-texto") : null);
+    }
+    menu();
+
+    /* Relato libre: la IA lo entiende, la persona confirma, las reglas deciden. */
+    function relatoLibre() {
+      bot("Cuéntelo como se lo diría a un vecino. Puede escribir o hablar.");
+      const caja = el("textarea", { "aria-label": "Cuente qué pasó", placeholder: "Ejemplo: me llegó la mitad y me cobraron 50 mil", maxlength: "600", rows: "3" });
+      let dictado = false;
+      const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let mic = null;
+      if (Reconocer) {
+        mic = el("button", { type: "button", className: "b mic" }, "🎤 Hablar");
+        mic.addEventListener("click", () => {
+          const rec = new Reconocer(); rec.lang = "es-CO"; rec.interimResults = false;
+          mic.disabled = true; mic.textContent = "Escuchando…";
+          rec.onresult = (ev) => { caja.value = (caja.value + " " + ev.results[0][0].transcript).trim(); dictado = true; };
+          rec.onend = () => { mic.disabled = false; mic.textContent = "🎤 Hablar"; };
+          rec.onerror = () => { bot("No pude oírle. Intente de nuevo o escriba."); };
+          rec.start();
+        });
+      }
+      const f = el("form", { className: "relato", noValidate: true }, [caja, el("div", { className: "fila" }, [mic, el("button", { type: "submit", className: "b b-si" }, "Enviar")])]);
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const texto = caja.value.trim();
+        if (texto.length < 3) { fallo("Cuénteme un poco más, por favor."); caja.focus(); return; }
+        yo(texto); limpiar(pie);
+        const espera = bot("Un momento, lo estoy leyendo…");
+        let res;
+        try { res = await API.interpretarRelato(codigo, texto); }
+        catch (e) { espera.remove(); bot("Ahora no pude leerlo. Elija una de estas opciones."); menu(); return; }
+        espera.remove();
+        if (!res.entendido) { bot(res.mensaje); menu(); return; }
+        Object.assign(r, res.propuesta, { canal: dictado ? "voz" : "texto" });
+        bot(res.texto);
+        confirmar();
+      });
+      acciones(f, boton("Mejor elegir una opción", () => menu(), "b-texto"));
+      setTimeout(() => caja.focus({ preventScroll: true }), 60);
+    }
 
     function otraVez() { contando = false; huella = ""; return actualizar(); }
     const deNuevo = () => boton("Empezar esta respuesta de nuevo", otraVez, "b-texto");
@@ -313,7 +368,7 @@
         boton("No me llegó", () => { yo("No me llegó"); r.recibio = "no"; r.valor_recibido = 0; confirmar(); })]), deNuevo());
     }
     function confirmar() {
-      bot("Entendí esto. ¿Es correcto?");
+      bot(r.canal === "boton" ? "Entendí esto. ¿Es correcto?" : "¿Es correcto? Nada se guarda hasta que usted diga que sí.");
       tarjeta([el("div", { className: "versiones" }, [
         el("div", {}, ["Recibió", el("b", { className: "num" }, r.recibio === "si" ? "Todo" : formatoPesos(r.valor_recibido))]),
         el("div", {}, ["Le cobraron", el("b", { className: "num" }, r.le_cobraron ? formatoPesos(r.valor_cobrado) : "Nada")])])]);

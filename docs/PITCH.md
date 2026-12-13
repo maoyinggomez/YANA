@@ -2,7 +2,9 @@
 
 ## La idea en una frase
 
-**Hoy la alcaldía dice «entregué». Con TestimonioCo, el apoyo solo cuenta cuando el comerciante dice «me llegó».**
+**Cada apoyo, con prueba de que llegó.** La alcaldía puede demostrar que entregó; el comerciante confirma «sí, me llegó».
+
+Esto le conviene al gobierno: el funcionario honesto tiene pruebas. El reclamo es la excepción, no el centro.
 
 Si alguien recuerda una sola cosa, que sea esa.
 
@@ -23,7 +25,7 @@ HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso 
 | 0–12 | Tablero → **Datos reales** (el $0 grande y el DANE) | «En Pereira, siete de cada diez personas están en hogares con trabajo informal, y el desempleo subió de 7,5 a 9,6 % tras el sismo. Hay 642 contratos por el sismo; solo uno es para vendedores informales, y en SECOP figura con valor, facturado y pagado en cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
 | 12–30 | **Chat** → «Pedir un apoyo» | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular, solo con botones. Recibe un código para ver en qué va.» |
 | 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
-| 40–60 | **Chat** → «¿Le llegó?» → «Solo una parte» | «La alcaldía reporta un millón. Rosa dice: me llegó la mitad y me cobraron. Se abre un caso y la alcaldía tiene que probarlo.» |
+| 40–60 | **Chat** → «¿Le llegó?» → «🎤 Contarlo con mis palabras» | «Rosa no tiene que leer menús. Lo dice con su voz: me llegó la mitad y me cobraron 50 mil. La IA lo entiende y ella confirma. La IA no decide: unas reglas fijas abren el caso y la alcaldía debe probar la entrega.» |
 | 60–72 | **Panel** (tercero): «Entrega comprobada» | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada. La app es justa con los dos.» |
 | 72–90 | **Tablero** → Demostración | «La ciudadanía ve cuánto se destinó, cuánto llegó y cuánto está en disputa, sin nombres. No basta con entregar la ayuda: hay que demostrar que llegó. TestimonioCo.» |
 
@@ -43,7 +45,8 @@ Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita
 
 - **¿Y si el comerciante miente?** Reclamar no da otro pago. Si su código se usó, hay prueba: el caso de Carlos.
 - **¿Y si la alcaldía miente?** Sin código ni firma con testigo, la alcaldía debe probar la entrega. Es el caso de Rosa.
-- **¿Qué hace la IA?** Entiende una nota de voz («me llegó la mitad») y la convierte en datos que la persona confirma. **No decide nada**: el contraste usa reglas fijas.
+- **¿Qué hace la IA?** Tres cosas, y ninguna decide: (1) entiende lo que el comerciante dice o escribe y él confirma; (2) le resume cada caso al funcionario; (3) explica las cifras públicas en palabras sencillas, con botón para escucharlas. Claude nunca recibe nombres, documentos ni teléfonos. Si falla, quedan los botones.
+- **¿Accesibilidad?** Dictar por voz, escuchar los mensajes en voz alta, botones grandes y frases cortas.
 - **¿Datos personales?** Son ficticios (`FIC-000123`). Los documentos se guardan como huella, no tal cual. El tablero oculta los grupos de menos de 5.
 - **¿Por qué no WhatsApp?** El chat web funciona igual en un celular sencillo. WhatsApp es el siguiente paso, con el mismo flujo.
 - **¿Cómo lo adopta el Estado?** Piloto en una ciudad y un programa. La alcaldía opera y la personería hace de tercero.

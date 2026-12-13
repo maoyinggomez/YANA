@@ -240,6 +240,10 @@
       return pedir("/publico/contratos", { method: "GET" });
     },
 
+    explicarCifras: function () {
+      return pedir("/publico/explicar", { method: "POST" });
+    },
+
     obtenerIndicadores: function () {
       return pedir("/publico/indicadores", { method: "GET" });
     },

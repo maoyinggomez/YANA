@@ -61,6 +61,24 @@
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   function trimestre(p) { const [a, m] = p.split("-").map(Number); return MESES[(m + 9) % 12] + "–" + MESES[m - 1] + " " + a; }
   function pct(v) { return String(v).replace(".", ",") + " %"; }
+  let explicacion = null;
+  function pintarExplicacion() {
+    const zona = el("section", { className: "explica", "aria-live": "polite" });
+    function mostrar(r) {
+      limpiar(zona);
+      const voz = window.speechSynthesis;
+      zona.appendChild(el("span", { className: "et sello " + (r.origen === "ia" ? "et-bien" : "") }, r.origen === "ia" ? "Explicado con IA (Claude). Las cifras de abajo son la fuente." : "Las cifras, en frases cortas"));
+      r.texto.split("\n").filter(Boolean).forEach((t) => zona.appendChild(el("p", {}, t)));
+      if (voz) zona.appendChild(boton("🔊 Escuchar", () => { voz.cancel(); const u = new SpeechSynthesisUtterance(r.texto); u.lang = "es-CO"; u.rate = 0.95; voz.speak(u); }));
+    }
+    if (explicacion) mostrar(explicacion);
+    else zona.appendChild(boton("💬 Explíqueme estas cifras en palabras sencillas", async () => {
+      limpiar(zona); zona.appendChild(el("p", { className: "suave" }, "Un momento…"));
+      try { explicacion = await API.explicarCifras(); mostrar(explicacion); }
+      catch (e) { limpiar(zona); zona.appendChild(el("p", {}, "Ahora no se pudo. Las cifras están abajo.")); }
+    }, "b-si"));
+    vista.appendChild(zona);
+  }
   function titularDane() {
     const suben = dane.ciudades.filter((x) => x.desempleo.antes && x.desempleo.ultimo.valor > x.desempleo.antes.valor).map((x) => etiquetaCiudad(x.ciudad));
     const lista = suben.length > 1 ? suben.slice(0, -1).join(", ") + " y " + suben[suben.length - 1] : suben.join("");
@@ -105,6 +123,7 @@
       el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
       el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial.")]));
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
+    if (dane) pintarExplicacion();
     if (dane) pintarDane();
     const lista = el("div", { className: "contratos" });
     const barras = el("div", { className: "barras" });

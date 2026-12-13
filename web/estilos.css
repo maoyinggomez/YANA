@@ -164,3 +164,12 @@ dialog::backdrop{background:rgba(8,40,47,.55)}dialog form{display:grid;gap:16px}
 #sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20px}
 @media(max-width:520px){.franja{padding:6px 2px;letter-spacing:-.025em}.chat-cab .b-texto{padding:0 4px}}
+
+/* Relato libre y voz */
+.relato{display:grid;gap:10px}
+.relato textarea{width:100%;font:inherit;font-size:1.1rem;padding:12px;border:2px solid var(--linea);border-radius:10px;min-height:96px;resize:vertical}
+.relato textarea:focus{outline:3px solid #e0a100;border-color:var(--marca)}
+.relato .fila{display:flex;gap:10px;flex-wrap:wrap}.relato .fila .b{flex:1;min-height:52px}
+#escuchar{white-space:nowrap}#escuchar[aria-pressed=true]{background:var(--bien-cl);color:var(--bien)}
+.explica{background:#fff;border-left:6px solid var(--marca);border-radius:var(--r);padding:20px;display:grid;gap:12px;box-shadow:var(--sombra)}
+.explica p{font-size:1.15rem;line-height:1.5}
