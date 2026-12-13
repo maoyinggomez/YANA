@@ -126,3 +126,15 @@ def test_rosa_no_esta_en_ningun_registro(cliente, con, sesion):
     lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
     rosa = [s for s in lista if s["nombre"] == "Rosa"][0]
     assert rosa["alertas"] == [] and rosa["en_censo"] is False and rosa["apta_lote"]
+
+
+def test_metricas_del_reto_sin_reconstruir_grupos_pequenos(cliente, con):
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    m = cliente.get("/api/publico/demostracion").json()["metricas"]
+    r, a = m["registro_unico"], m["apoyos"]
+    assert [c["ciudad"] for c in r["por_ciudad"]] == ["cali", "pereira", "manizales"]
+    # Alma Ríos está en Cali y Pereira: es menos de 5, así que el total exacto no se publica
+    assert r["repetidas_entre_fuentes"] == "menos de 5"
+    assert isinstance(r["personas_unicas"], str) and "registros" not in r
+    assert a["reportados"] == a["consultables"] and 0 < a["confirmados_por_quien_recibe"] < a["reportados"]

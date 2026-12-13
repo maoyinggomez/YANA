@@ -30,7 +30,32 @@ def _datos(con: sqlite3.Connection) -> Dict[str, Any]:
         semaforo["reportados"] = None if any(0 < n < 5 for n in conteo.values()) else reportados
         dinero = {"destinado": int(programas[0]), "retirado": int(programas[1]), "aprobado_sin_retirar": int(programas[2]), "reserva": int(programas[3]), "sin_asignar": int(programas[4])}
         ciudades.append({"ciudad": ciudad, "dinero": dinero, "para_informales": int(programas[5]), "semaforo": semaforo})
-    return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades}
+    return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades, "metricas": metricas(con)}
+
+
+def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
+    """Las dos métricas de éxito del reto, solo con conteos."""
+    origen = ("WITH reg AS (SELECT p.documento_hmac AS d, rf.ciudad AS c, 'archivo' AS o FROM registro_fuente rf "
+              "JOIN persona p ON p.id = rf.persona_id UNION ALL SELECT p.documento_hmac, s.ciudad, 'chat' "
+              "FROM solicitud s JOIN persona p ON p.id = s.persona_id) ")
+    # Solo totales: un desglose que se pueda restar revelaría grupos de menos de 5.
+    por_ciudad = [{"ciudad": c, "personas": _privado(con.execute(
+        origen + "SELECT COUNT(DISTINCT d) FROM reg WHERE c = ?", (c,)).fetchone()[0])} for c in CIUDADES]
+    filas, unicas = con.execute(origen + "SELECT COUNT(*), COUNT(DISTINCT d) FROM reg").fetchone()
+    repetidas = filas - unicas
+    e = con.execute(
+        "SELECT COUNT(*), SUM(CASE WHEN e.valor_reportado IS NOT NULL AND v.programa_id IS NOT NULL "
+        "AND r.fecha IS NOT NULL AND r.lugar IS NOT NULL THEN 1 ELSE 0 END), "
+        "SUM(CASE WHEN v.grupo = 'confirmados' THEN 1 ELSE 0 END) "
+        "FROM semaforo_entrega v JOIN entrega e ON e.id = v.entrega_id "
+        "LEFT JOIN retiro r ON r.entrega_id = e.id AND r.resultado = 'retirado'").fetchone()
+    return {
+        "registro_unico": {"personas_unicas": unicas if repetidas == 0 or repetidas >= 5 else "más de " + str(unicas // 10 * 10),
+                           "repetidas_entre_fuentes": _privado(repetidas), "por_ciudad": por_ciudad,
+                           "fuentes": ["Archivo de Cali", "Archivo de Pereira", "Archivo de Manizales", "Registro por chat"]},
+        "apoyos": {"reportados": _privado(e[0]), "consultables": _privado(e[1] or 0),
+                   "confirmados_por_quien_recibe": _privado(e[2] or 0)},
+    }
 
 
 @router.get("/publico/demostracion")

@@ -41,6 +41,7 @@
       el("span", { className: "et et-ojo sello" }, "Datos ficticios, para mostrar cómo funciona"),
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
+    if (d.metricas) vista.appendChild(metas(d.metricas));
     vista.appendChild(el("div", { className: "cajas" }, d.ciudades.map((c) => el("article", { className: "caja", "data-ciudad": c.ciudad }, [
       el("div", { className: "cab" }, [el("h2", {}, etiquetaCiudad(c.ciudad)), el("span", { className: "suave" }, c.semaforo.reportados === null ? "Total oculto" : c.semaforo.reportados + " entregas")]),
       tira(SEM.map((s) => [c.semaforo[s[0]], s[2]]), "Respuestas en " + etiquetaCiudad(c.ciudad)),
@@ -56,6 +57,25 @@
     vista.appendChild(el("div", { className: "fila" }, [el("a", { className: "b", href: "/api/publico/demostracion.csv", download: "demostracion.csv" }, "Descargar CSV"), el("span", { className: "suave" }, "Los grupos de menos de 5 personas se ocultan.")]));
   }
   setInterval(() => { if (modo === "demo" && !document.hidden) demo(); }, 5000);
+
+  /* Las dos métricas de éxito del reto */
+  function pct(a, b) { return typeof a === "number" && typeof b === "number" && b > 0 ? Math.round(100 * a / b) + " %" : "—"; }
+  function metas(m) {
+    const r = m.registro_unico, a = m.apoyos;
+    return el("section", { className: "caja" }, [
+      el("h2", {}, "Las dos metas del reto"),
+      el("div", { className: "cajas" }, [
+        el("div", { className: "meta" }, [
+          el("p", { className: "suave" }, "1. Comerciantes en un registro único de las tres ciudades"),
+          el("p", { className: "grande num" }, formatoCifraPublica(r.personas_unicas)),
+          el("p", { className: "chico" }, r.por_ciudad.map((c) => etiquetaCiudad(c.ciudad) + ": " + formatoCifraPublica(c.personas)).join(" · ")),
+          el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta.")]),
+        el("div", { className: "meta" }, [
+          el("p", { className: "suave" }, "2. Apoyos que cualquiera puede consultar"),
+          el("p", { className: "grande num" }, pct(a.consultables, a.reportados)),
+          el("p", { className: "chico" }, "Tienen qué, cuánto, cuándo y dónde."),
+          el("p", { className: "chico" }, [el("b", {}, pct(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."])])])]);
+  }
 
   /* ---------- DANE y SECOP vía Croma ---------- */
   const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];

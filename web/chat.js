@@ -48,15 +48,31 @@
   function opciones(lista, unaColumna) {
     return el("div", { className: "ops" + (unaColumna ? " una" : "") }, lista);
   }
-  let fallos = 0;
+  let fallos = 0, ayudaOfrecida = false;
   function fallo(mensaje) {
     fallos += 1;
     bot(mensaje);
-    if (fallos >= 2) bot("Si prefiere, una persona le ayuda en el punto de atención. Es gratis.");
+    if (fallos >= 2 && !ayudaOfrecida) { ayudaOfrecida = true; bot("Si prefiere, una persona le ayuda en el punto de atención. Es gratis."); }
+  }
+  /* Dictado por voz para cualquier campo de texto, si el celular lo permite. */
+  const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function botonDictar(campo, alTerminar, etiqueta) {
+    etiqueta = etiqueta || "🎤";
+    if (!Reconocer) return null;
+    const mic = el("button", { type: "button", className: "b mic", "aria-label": "Dictar con la voz" }, etiqueta);
+    mic.addEventListener("click", () => {
+      const rec = new Reconocer(); rec.lang = "es-CO"; rec.interimResults = false;
+      mic.disabled = true; mic.textContent = "…";
+      rec.onresult = (ev) => { campo.value = (campo.value + " " + ev.results[0][0].transcript).trim(); if (alTerminar) alTerminar(); };
+      rec.onend = () => { mic.disabled = false; mic.textContent = etiqueta; };
+      rec.onerror = () => { bot("No pude oírle. Intente de nuevo o escriba."); };
+      rec.start();
+    });
+    return mic;
   }
   function entrada(o) {
     const campo = el("input", { type: "text", "aria-label": o.etiqueta, placeholder: o.ejemplo || "", autocomplete: "off", inputmode: o.numeros ? "numeric" : null, maxlength: "60" });
-    const f = el("form", { className: "entrada", noValidate: true }, [campo, el("button", { type: "submit", className: "b b-si" }, "Enviar")]);
+    const f = el("form", { className: "entrada", noValidate: true }, [campo, o.numeros ? null : botonDictar(campo), el("button", { type: "submit", className: "b b-si" }, "Enviar")]);
     f.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const v = o.limpiar ? o.limpiar(campo.value) : campo.value.trim();
@@ -306,19 +322,7 @@
       bot("Cuéntelo como se lo diría a un vecino. Puede escribir o hablar.");
       const caja = el("textarea", { "aria-label": "Cuente qué pasó", placeholder: "Ejemplo: me llegó la mitad y me cobraron 50 mil", maxlength: "600", rows: "3" });
       let dictado = false;
-      const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
-      let mic = null;
-      if (Reconocer) {
-        mic = el("button", { type: "button", className: "b mic" }, "🎤 Hablar");
-        mic.addEventListener("click", () => {
-          const rec = new Reconocer(); rec.lang = "es-CO"; rec.interimResults = false;
-          mic.disabled = true; mic.textContent = "Escuchando…";
-          rec.onresult = (ev) => { caja.value = (caja.value + " " + ev.results[0][0].transcript).trim(); dictado = true; };
-          rec.onend = () => { mic.disabled = false; mic.textContent = "🎤 Hablar"; };
-          rec.onerror = () => { bot("No pude oírle. Intente de nuevo o escriba."); };
-          rec.start();
-        });
-      }
+      const mic = botonDictar(caja, () => { dictado = true; }, "🎤 Hablar");
       const f = el("form", { className: "relato", noValidate: true }, [caja, el("div", { className: "fila" }, [mic, el("button", { type: "submit", className: "b b-si" }, "Enviar")])]);
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
