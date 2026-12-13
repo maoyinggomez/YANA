@@ -10,7 +10,7 @@ GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden se
 
 - En Pereira, Cali y Manizales, **siete de cada diez personas** están en hogares con trabajo informal (DANE, IPM).
 - Tras el sismo, el desempleo subió en Pereira de **7,5 % a 9,6 %** y en Cali de **8,9 % a 9,8 %** (DANE, GEIH).
-- Hay **642 contratos** por el sismo. Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
+- Revisamos **372 contratos** por el sismo (SECOP I y II vía Croma). Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
 
 ## La solución
 
@@ -65,7 +65,7 @@ python -m venv .venv
 
 | Fuente | Uso |
 |---|---|
-| datos.gov.co, SECOP II | Contratos del sismo en las tres ciudades |
+| Croma: SECOP I y II (respaldo: datos.gov.co) | Contratos del sismo en las tres ciudades |
 | Croma: DANE GEIH e IPM, SECOP II | Desempleo, trabajo informal y expediente del contrato de Pereira |
 
 El tablero lee siempre una copia local con su fecha, así que funciona aunque las fuentes no respondan.
