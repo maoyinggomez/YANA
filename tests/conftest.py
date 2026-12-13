@@ -1,0 +1,42 @@
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture(autouse=True)
+def entorno(monkeypatch, tmp_path):
+    """Claves y base propias de cada prueba; nunca usa el .env real."""
+    valores = {
+        "HMAC_KEY": "solo-para-pruebas", "CIFRADO_KEY": Fernet.generate_key().decode(),
+        "CLAVE_GESTOR": "g", "CLAVE_OPERADOR": "o", "CLAVE_TERCERO": "t",
+        "DB_PATH": str(tmp_path / "prueba.db"), "CARGAR_EJEMPLOS": "0",
+        "ANTHROPIC_API_KEY": "", "CROMA_API_KEY": "",
+    }
+    for nombre, valor in valores.items():
+        monkeypatch.setenv(nombre, valor)
+
+
+@pytest.fixture
+def con(entorno):
+    from app.base import conectar, crear_tablas
+    conexion = conectar()
+    crear_tablas(conexion)
+    yield conexion
+    conexion.close()
+
+
+@pytest.fixture
+def cliente(entorno):
+    from app.main import app
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def sesion(cliente):
+    """sesion('gestor') devuelve los encabezados de ese rol."""
+    def abrir(rol):
+        r = cliente.post("/api/sesion", json={"usuario": rol, "clave": rol[0]})
+        assert r.status_code == 200
+        return {"Authorization": "Bearer " + r.json()["token"]}
+    return abrir

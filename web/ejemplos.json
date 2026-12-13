@@ -1,0 +1,95 @@
+{
+  "registrar": {
+    "autoriza": true,
+    "nombre": "Rosa",
+    "documento": "FIC-000123",
+    "telefono": "FIC-3000001",
+    "ciudad": "pereira",
+    "barrio": "Centro",
+    "tipo_negocio": "comidas",
+    "perdida": "puesto",
+    "tipo_apoyo": "capital_semilla",
+    "clave_idempotencia": "b1f0-registro-rosa"
+  },
+  "mi_apoyo": {
+    "estado": "aprobada",
+    "estado_entrega": "por_retirar",
+    "mensaje": "Su apoyo fue aprobado.",
+    "que_sigue": "Dé este código solo cuando tenga la ayuda en la mano.",
+    "valor_aprobado": 1000000,
+    "codigo_entrega": "482913",
+    "entrega_preparada": {
+      "valor": 600000,
+      "lugar": "Punto Centro",
+      "alerta": "Es menos de lo aprobado. No dé el código todavía."
+    },
+    "preguntar_llegada": false,
+    "pasaporte": [
+      {
+        "paso": "solicitud",
+        "fecha": "2026-10-01T09:00:00-05:00",
+        "texto": "Recibimos su solicitud."
+      },
+      {
+        "paso": "decision",
+        "fecha": "2026-10-05T15:20:00-05:00",
+        "texto": "Fue aprobada."
+      }
+    ],
+    "caso": null
+  },
+  "testimonio": {
+    "canal": "boton",
+    "recibio": "parcial",
+    "valor_recibido": 500000,
+    "le_cobraron": true,
+    "valor_cobrado": 50000
+  },
+  "registrar_entrega": {
+    "prueba": "ninguna",
+    "codigo": null,
+    "motivo_sin_codigo": "La persona no tenía el celular",
+    "valor": 1000000,
+    "lugar": "Punto Centro",
+    "recibo": null,
+    "clave_idempotencia": "op07-entrega-31"
+  },
+  "ficha_caso": {
+    "id": 12,
+    "estado": "abierto",
+    "que_no_coincide": [
+      "llego_incompleto",
+      "cobro_indebido"
+    ],
+    "valor_reportado": 1000000,
+    "valor_confirmado": 500000,
+    "quien_prueba": "entidad",
+    "prueba_que_falta": "Código, recibo o firma con testigo",
+    "responsable": "Gestor de Pereira",
+    "fecha_limite": "2026-10-28"
+  },
+  "demostracion_publica": {
+    "demostracion": true,
+    "actualizado_al": "2026-12-13T00:10:00-05:00",
+    "ciudades": [
+      {
+        "ciudad": "pereira",
+        "dinero": {
+          "destinado": 1000000000,
+          "retirado": 65000000,
+          "aprobado_sin_retirar": 35000000,
+          "reserva": 100000000,
+          "sin_asignar": 800000000
+        },
+        "para_informales": 600000000,
+        "semaforo": {
+          "reportados": 65,
+          "confirmados": 40,
+          "pendientes": 12,
+          "en_disputa": 8,
+          "resueltos": 5
+        }
+      }
+    ]
+  }
+}
