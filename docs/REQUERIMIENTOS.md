@@ -746,3 +746,21 @@ Una persona del equipo presenta y la app real se ve en pantalla. Si algo no func
 4. Elegir dónde se publica la app.
 5. Confirmar el nombre: TestimonioCo o TestimonioCol.
 6. Abrir en SECOP el expediente del contrato de Pereira antes de citarlo.
+
+## 20. Agregados del 12 de diciembre de 2026
+
+Construye solo Claude Code. Cada punto se marca listo cuando pasa su prueba.
+
+| Req. | Agregado | Prioridad | Se acepta cuando |
+|---|---|---|---|
+| RF15 | **Accesibilidad**: letra grande, alto contraste, foco visible, etiquetas para lector de pantalla | A | Las tres pantallas se usan solo con teclado y lector |
+| RF16 | **Voz**: dictar respuestas y escuchar los mensajes (voz del navegador, sin servicios externos) | B | Rosa registra su solicitud hablando; si el navegador no sirve, quedan los botones |
+| RF17 | **Ingreso (login)** del comerciante con su código de consulta y del personal con usuario y clave | A | Sin ingreso no se ve nada propio |
+| RF18 | **Segundo factor**: código de 6 dígitos de un solo uso para el personal. Verificación facial queda como simulada y así se dice | B | El personal no entra sin el segundo código |
+| RF19 | **Barra de estado de la entrega**: recibida, aprobada, código listo, retirada, confirmada | A | La barra cambia al avanzar la solicitud |
+| RF20 | **Botón de ayuda** siempre visible: explica la pantalla y ofrece hablar con una persona | A | El botón está en las tres pantallas |
+| RF21 | **Mapa** SVG de las tres ciudades (sección 10) | B | Tocar una ciudad muestra sus cifras y su tabla |
+| RF22 | **Croma** como fuente principal de contratos, con datos.gov.co de respaldo | B | **Hecho:** `app/fuentes.py`, 4 pruebas. Falta mostrar la plataforma (SECOP I o II) |
+| RF23 | **Solicitar ayuda** desde el chat, con código de consulta (RF1) | A | Rosa termina y recibe su código |
+
+**Límite del segundo factor:** el reconocimiento facial real exige un servicio externo y datos biométricos. En la demostración sería simulado, y la pantalla lo dirá.
