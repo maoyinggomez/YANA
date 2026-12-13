@@ -185,8 +185,38 @@ def yo(cuenta: sqlite3.Row = Depends(cuenta_actual)) -> Dict[str, str]:
     return {"nombre": descifrar(cuenta["nombre_cifrado"])}
 
 
+class Vinculo(BaseModel):
+    codigo: str = Field(min_length=6, max_length=20)
+
+
+@router.post("/cuentas/solicitudes")
+def vincular(datos: Vinculo, cuenta: sqlite3.Row = Depends(cuenta_actual),
+             con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    """Guarda en la cuenta una solicitud de la que la persona tiene el código (el código es la prueba)."""
+    fila = con.execute("SELECT id FROM solicitud WHERE codigo_hash = ?",
+                       (huella("consulta", datos.codigo.strip().upper()),)).fetchone()
+    if fila is None:
+        raise ErrorApp("codigo_no_existe", "No encontramos ese código.", 404)
+    with transaccion(con):
+        con.execute("INSERT OR IGNORE INTO cuenta_solicitud (cuenta_id, solicitud_id, creada) VALUES (?, ?, ?)",
+                    (cuenta["id"], fila["id"], ahora()))
+    return {"guardada": True}
+
+
+@router.get("/cuentas/solicitudes")
+def mis_solicitudes(cuenta: sqlite3.Row = Depends(cuenta_actual),
+                    con: sqlite3.Connection = Depends(obtener_conexion)) -> List[Dict[str, Any]]:
+    """Las solicitudes de la cuenta, con su código: así no tiene que recordarlo."""
+    filas = con.execute(
+        "SELECT s.codigo_cifrado, s.estado, s.ciudad, s.tipo_apoyo, s.creada FROM cuenta_solicitud cs "
+        "JOIN solicitud s ON s.id = cs.solicitud_id WHERE cs.cuenta_id = ? ORDER BY s.creada DESC", (cuenta["id"],)).fetchall()
+    return [{"codigo": descifrar(f["codigo_cifrado"]), "estado": f["estado"], "ciudad": f["ciudad"],
+             "tipo_apoyo": f["tipo_apoyo"], "creada": f["creada"]} for f in filas]
+
+
 @router.delete("/cuentas/yo")
 def borrar(cuenta: sqlite3.Row = Depends(cuenta_actual),
            con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    con.execute("DELETE FROM cuenta_solicitud WHERE cuenta_id = ?", (cuenta["id"],))
     con.execute("DELETE FROM cuenta WHERE id = ?", (cuenta["id"],))
     return {"borrada": True}

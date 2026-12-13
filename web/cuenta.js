@@ -185,12 +185,38 @@
     apagar();
     pintar("Hola, " + nombre, [
       el("p", {}, "Entró a su cuenta."),
+      misSolicitudes(),
       el("div", { className: "fila botones" }, [
-        el("a", { className: "b b-si", href: "./chat.html?pedir=1" }, "Pedir apoyo"),
-        el("a", { className: "b", href: "./chat.html" }, "Ver mi apoyo")]),
+        el("a", { className: "b b-si", href: "./chat.html?pedir=1" }, "Pedir apoyo")]),
       el("div", { className: "fila botones" }, [
         el("button", { type: "button", className: "b b-texto", onclick: () => { sesion.quitar(); modo = "entrar"; formulario(); } }, "Cerrar sesión"),
         el("button", { type: "button", className: "b b-texto", onclick: borrar }, "Borrar mi cuenta y mi rostro")])]);
+  }
+
+  /* Sus solicitudes y cómo van, sin tener que recordar el código. */
+  function misSolicitudes() {
+    const lista = el("div", { className: "mis-solicitudes", "aria-live": "polite" });
+    const boton = el("button", { type: "button", className: "b b-grande", "aria-expanded": "false" }, "📋 Mis solicitudes y cómo van");
+    boton.addEventListener("click", async () => {
+      if (boton.getAttribute("aria-expanded") === "true") { boton.setAttribute("aria-expanded", "false"); limpiar(lista); return; }
+      boton.setAttribute("aria-expanded", "true");
+      lista.textContent = "Buscando sus solicitudes…";
+      try {
+        const filas = await API.misSolicitudes(sesion.leer());
+        limpiar(lista);
+        if (!filas.length) { lista.appendChild(el("p", { className: "suave" }, "Todavía no tiene solicitudes en esta cuenta.")); return; }
+        filas.forEach((s) => {
+          const t = window.TC.textoSolicitud(s);
+          lista.appendChild(el("article", { className: "solicitud-item" }, [
+            el("p", { className: "sol-estado sol-" + s.estado }, t.estado),
+            el("h3", {}, t.apoyo),
+            el("p", { className: "suave chico" }, t.ciudad + " · pedida el " + t.fecha),
+            el("p", { className: "chico" }, ["Código: ", el("b", {}, s.codigo)]),
+            el("a", { className: "b b-si", href: "./chat.html#" + s.codigo }, "Ver cómo va")]));
+        });
+      } catch (e) { lista.textContent = e.mensaje || "No pudimos traer sus solicitudes."; }
+    });
+    return el("section", { className: "mis-sol-caja", "aria-label": "Mis solicitudes" }, [boton, lista]);
   }
 
   async function borrar(ev) {

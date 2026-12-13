@@ -76,6 +76,8 @@
     recuperarCuenta: function (datos) { return pedir("/cuentas/recuperar", { method: "POST", cuerpoJson: datos }); },
     rostroPrueba: function (telefono) { return pedir("/cuentas/rostro-prueba?telefono=" + encodeURIComponent(telefono), { method: "GET" }); },
     miCuenta: function (token) { return pedir("/cuentas/yo", { headers: headersAuth(token) }); },
+    misSolicitudes: function (token) { return pedir("/cuentas/solicitudes", { headers: headersAuth(token) }); },
+    guardarSolicitud: function (token, codigo) { return pedir("/cuentas/solicitudes", { method: "POST", headers: headersAuth(token), cuerpoJson: { codigo: codigo } }); },
     borrarCuenta: function (token) { return pedir("/cuentas/yo", { method: "DELETE", headers: headersAuth(token) }); },
 
     /* Sesion */
@@ -526,6 +528,13 @@
   window.TC = {
     enlacesLegales: enlacesLegales,
     whatsapp: whatsapp,
+    /* «Mis solicitudes»: textos sencillos para cada solicitud guardada en la cuenta. */
+    textoSolicitud: function (s) {
+      var apoyo = { capital_semilla: "Dinero para volver a empezar", insumos: "Mercancía", arriendo: "Pago del arriendo" }[s.tipo_apoyo] || s.tipo_apoyo;
+      var estado = { recibida: "Recibida", en_revision: "En revisión", aprobada: "Aprobada", no_aprobada: "No aprobada" }[s.estado] || s.estado;
+      var ciudad = { cali: "Cali", pereira: "Pereira", manizales: "Manizales" }[s.ciudad] || s.ciudad;
+      return { apoyo: apoyo, estado: estado, ciudad: ciudad, fecha: String(s.creada || "").slice(0, 10) };
+    },
     compartirRegistro: function () { return whatsapp(COMPARTIR + location.origin + "/chat.html?pedir=1"); },
     millones: millones,
     aviso: aviso,

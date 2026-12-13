@@ -224,6 +224,13 @@ CREATE TABLE IF NOT EXISTS cuenta (       -- acceso del comerciante; se borra en
   creada TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cuenta_solicitud (  -- «mis solicitudes»: la persona no tiene que recordar el código
+  cuenta_id INTEGER NOT NULL REFERENCES cuenta(id) ON DELETE CASCADE,
+  solicitud_id INTEGER NOT NULL REFERENCES solicitud(id),
+  creada TEXT NOT NULL,
+  PRIMARY KEY (cuenta_id, solicitud_id)
+);
+
 -- Datos reales: no se relaciona con ninguna otra tabla.
 CREATE TABLE IF NOT EXISTS contrato_publico (
   id_contrato TEXT NOT NULL,

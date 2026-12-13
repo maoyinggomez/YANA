@@ -131,3 +131,23 @@ def test_sin_rostro_guardado_no_se_recupera_con_rostro(cliente):
     crear(cliente, rostro=None, autoriza_rostro=False)
     r = cliente.post("/api/cuentas/recuperar", json={"telefono": "3000001234", "rostro": ROSTRO, "clave_nueva": "Nueva-2026"})
     assert r.status_code == 401
+
+
+def test_mis_solicitudes_guarda_el_codigo_en_la_cuenta(cliente):
+    """Quien tiene cuenta ve sus solicitudes y sus códigos sin tener que recordarlos."""
+    r = cliente.post("/api/cuentas", json={"nombre": "Persona Prueba", "telefono": "3000005551", "clave": "Prueba-2026", "autoriza": True})
+    token = r.json()["token"]
+    cab = {"Authorization": "Bearer " + token}
+    assert cliente.get("/api/cuentas/solicitudes", headers=cab).json() == []
+    assert cliente.post("/api/cuentas/solicitudes", headers=cab, json={"codigo": "TC-AAAA-BBBB"}).status_code == 404
+    assert cliente.get("/api/cuentas/solicitudes").status_code == 401
+    nueva = cliente.post("/api/solicitudes", json={"autoriza": True, "nombre": "Persona Prueba", "documento": "FIC-000551",
+        "telefono": "FIC-3000551", "ciudad": "cali", "barrio": "Centro", "tipo_negocio": "comidas", "perdida": "puesto",
+        "tipo_apoyo": "insumos", "clave_idempotencia": "mis-sol-1"})
+    assert nueva.status_code == 201, nueva.text
+    codigo = nueva.json()["codigo"]
+    assert cliente.post("/api/cuentas/solicitudes", headers=cab, json={"codigo": codigo}).status_code == 200
+    assert cliente.post("/api/cuentas/solicitudes", headers=cab, json={"codigo": codigo}).status_code == 200  # repetir no duplica
+    mias = cliente.get("/api/cuentas/solicitudes", headers=cab).json()
+    assert [m["codigo"] for m in mias] == [codigo] and mias[0]["tipo_apoyo"] == "insumos"
+    assert cliente.delete("/api/cuentas/yo", headers=cab).status_code == 200
