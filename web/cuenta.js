@@ -44,9 +44,9 @@
   function pasoRostro() {
     const video = el("video", { playsinline: "", "aria-label": "Imagen de su cámara", className: "oculto", style: "width:100%;max-width:360px;border-radius:12px;transform:scaleX(-1)" });
     video.muted = true;
-    const estado = el("p", { className: "nota", role: "status" }, demo ? "Sin rostro por ahora." : "Póngase de frente, con buena luz y sin gafas oscuras.");
-    const boton = el("button", { type: "button", className: "b", onclick: tocar }, "Usar mi cámara");
-    const peso = el("p", { className: "suave chico" }, "La cámara descarga unos 8 MB la primera vez. Mejor con wifi.");
+    const estado = el("p", { className: "nota", role: "status" }, demo ? "Demostración: no usamos caras reales." : "Póngase de frente, con buena luz y sin gafas oscuras.");
+    const ACTIVAR = "Activar verificación facial";
+    const boton = el("button", { type: "button", className: "b", onclick: tocar }, ACTIVAR);
     /* Demostración: nunca se captura una cara real. El servidor da un rostro inventado para el celular de prueba. */
     const prueba = el("button", { type: "button", className: "b", onclick: async () => {
       const tel = leerCelular();
@@ -54,10 +54,6 @@
       try { rostro = (await API.rostroPrueba(tel)).rostro; estado.textContent = "✓ Rostro de prueba listo. No se usó la cámara."; }
       catch (e) { aviso(e.mensaje, true); }
     } }, "Usar rostro de prueba");
-    const quitar = el("button", { type: "button", className: "b b-texto", onclick: () => {
-      apagar(); video.classList.add("oculto"); rostro = null; boton.textContent = "Usar mi cámara";
-      estado.textContent = "Sin rostro. Entrará con celular y contraseña.";
-    } }, "Seguir sin rostro");
 
     async function tocar() {
       boton.disabled = true;
@@ -80,29 +76,30 @@
           } else {
             rostro = Array.from(caras[0].descriptor);
             apagar(); video.classList.add("oculto");
-            boton.textContent = "Repetir";
+            boton.textContent = "Volver a capturar";
             estado.textContent = "✓ Rostro capturado. La foto no se guarda.";
           }
         }
       } catch (_) {
         apagar(); video.classList.add("oculto");
-        boton.textContent = "Usar mi cámara";
+        boton.textContent = ACTIVAR;
         estado.textContent = "No pudimos usar la cámara. Revise el permiso e intente.";
       } finally { boton.disabled = false; }
     }
-    return el("fieldset", { className: "campo" }, [el("legend", {}, "Verificación facial (opcional)"),
-      el("p", { className: "suave chico" }, "Si no la usa, entra con su celular y su contraseña. Funciona igual."),
-      estado, video,
-      demo ? el("p", { className: "nota chico" }, "Demostración: no usamos caras reales. Toque «Usar rostro de prueba».") : null,
-      el("div", { className: "fila botones" }, demo ? [prueba, quitar] : [boton, quitar]), demo ? null : peso]);
+    return el("fieldset", { className: "campo rostro-paso" }, [el("legend", {}, "Verificación facial (opcional)"),
+      el("p", { className: "suave chico" }, "Si no la usa, entra con su celular y su contraseña."),
+      estado, video, demo ? prueba : boton]);
   }
 
   function campo(id, texto, extra) {
     const entrada = el("input", Object.assign({ id: id, name: id }, extra));
     return { entrada: entrada, nodo: el("div", { className: "campo" }, [el("label", { for: id }, texto), entrada]) };
   }
-  function casilla(texto) {
+  /* Casilla con enlaces dentro del texto (abren aparte para no perder lo escrito). */
+  function casilla(partes) {
     const entrada = el("input", { type: "checkbox" });
+    const texto = (Array.isArray(partes) ? partes : [partes]).map((x) => typeof x === "string" ? x
+      : el("a", { className: "enlace-info", href: x[1], target: "_blank", rel: "noopener" }, x[0]));
     return { entrada: entrada, nodo: el("label", { className: "acepto" }, [entrada, el("span", {}, texto)]) };
   }
 
@@ -112,13 +109,13 @@
     const nombre = campo("nombre", "Nombre y apellidos", { autocomplete: "name", maxlength: "80" });
     const celular = campo("telefono", "Celular", { type: "tel", autocomplete: "tel-national", maxlength: "20" });
     const clave = campo("clave", "Contraseña (mínimo 8 letras o números)", { type: "password", autocomplete: crear ? "new-password" : "current-password", maxlength: "100" });
-    const datos = casilla("Acepto los Términos de uso y autorizo el tratamiento de mis datos para mi cuenta, según la Política de tratamiento de datos (Ley 1581 de 2012).");
-    const cara = casilla("Si uso mi rostro: autorizo usarlo, un dato sensible, solo para entrar. Puedo borrarlo.");
+    const datos = casilla(["Acepto los ", ["Términos de uso", "./terminos.html"], " y autorizo el tratamiento de mis datos según la ", ["Política de datos", "./privacidad.html"], " (Ley 1581 de 2012)."]);
+    const cara = casilla(["Si uso mi rostro, autorizo usarlo solo para entrar. Es un dato sensible y puedo borrarlo. ", ["Más información", "./privacidad.html#sensibles"]]);
     leerCelular = () => celular.entrada.value.replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
     const enviar = el("button", { type: "submit", className: "b b-si" }, crear ? "Crear cuenta" : "Entrar");
     const f = el("form", { noValidate: true }, [
       crear ? nombre.nodo : null, celular.nodo, clave.nodo,
-      crear ? datos.nodo : null, crear ? cara.nodo : null, crear ? window.TC.enlacesLegales() : null,
+      crear ? datos.nodo : null, crear ? cara.nodo : null,
       pasoRostro(),
       el("div", { className: "fila botones" }, [
         el("button", { type: "button", className: "b b-texto", onclick: () => { modo = crear ? "entrar" : "crear"; formulario(); } },
@@ -132,13 +129,15 @@
         : !/^3\d{9}$/.test(tel) ? "El celular tiene 10 dígitos y empieza por 3."
           : clave.entrada.value.length < 8 ? "La contraseña necesita al menos 8 caracteres."
             : crear && !datos.entrada.checked ? "Marque la autorización de sus datos."
-              : crear && rostro && !cara.entrada.checked ? "Marque la autorización del rostro, o toque «Seguir sin rostro»." : "";
+              : "";
       if (falla) { aviso(falla, true); return; }
       enviar.disabled = true;
-      const envio = { telefono: tel, clave: clave.entrada.value, rostro: rostro };
+      // Sin la autorización del rostro, la cuenta se crea solo con celular y contraseña.
+      const usarRostro = rostro && (!crear || cara.entrada.checked);
+      const envio = { telefono: tel, clave: clave.entrada.value, rostro: usarRostro ? rostro : null };
       try {
         const r = crear
-          ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: !!rostro && cara.entrada.checked }))
+          ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: !!usarRostro }))
           : await API.entrarCuenta(envio);
         sesion.poner(r.token);
         if (volver) { aviso("Listo. Ahora pida su apoyo."); location.href = volver; return; }

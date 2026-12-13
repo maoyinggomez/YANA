@@ -720,3 +720,14 @@ h2,h3,h4{font-weight:700}
 .formulario>h1,.formulario>.suave:first-of-type,.formulario>h2,.entrada-cuenta,.legal>h1,.legal>.suave:first-of-type{text-align:center}
 .entrada-cuenta .entrada-acciones{text-align:initial}
 .formulario>.suave:first-of-type{max-width:520px;margin-left:auto;margin-right:auto}
+
+/* Crear cuenta: centrado y ajustado; enlaces en azul junto al texto de cada casilla. */
+#cuenta.formulario{max-width:560px}
+#cuenta>h1,#cuenta>p{text-align:center}
+#cuenta .fila.botones{justify-content:center}
+.enlace-info,.enlace-info:visited{color:#1a56b8;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.rostro-paso{display:grid;gap:10px;justify-items:center;text-align:center}
+.rostro-paso legend{text-align:center;width:100%}
+.rostro-paso .nota{width:100%;margin:0}
+.rostro-paso .b{min-width:260px;justify-content:center}
+.formulario form{background:#fff;border:1px solid rgba(33,30,26,.12)!important;border-radius:18px!important;box-shadow:0 4px 16px rgba(33,30,26,.06)!important}
