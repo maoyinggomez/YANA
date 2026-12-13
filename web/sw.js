@@ -1,6 +1,6 @@
 /* YANA sin señal (RNF-06). Siempre pide primero la versión nueva; la copia guardada solo se usa si no hay conexión.
    Nunca guarda respuestas de /api: ahí van códigos y estados que deben estar al día. */
-const CACHE = "yana-paginas-v8";
+const CACHE = "yana-paginas-v9";
 const PAGINAS = ["/", "/index.html", "/apoyos.html", "/tablero.html", "/chat.html", "/registro.html", "/estilos.css", "/fondo-portada.jpg", "/api.js",
   "/inicio.js", "/mapa.js", "/apoyos.js", "/tablero.js", "/chat.js", "/registro.js",
   "/cuenta.html", "/cuenta.js", "/privacidad.html", "/terminos.html"];
