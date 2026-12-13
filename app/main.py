@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from app import (bolsas, casos, contraste, croma, duplicados, en_vivo, entregas, fuentes, ia,
+from app import (bolsas, casos, contraste, croma, cuentas, duplicados, en_vivo, entregas, fuentes, ia,
                  importar, publico, seguridad, solicitudes)
 from app.base import RAIZ, conectar, crear_tablas
 
@@ -88,7 +88,7 @@ def salud() -> dict:
 
 
 for modulo in (seguridad, solicitudes, entregas, contraste, bolsas, casos, ia,
-               importar, duplicados, publico, fuentes, croma, en_vivo):
+               importar, duplicados, publico, fuentes, croma, en_vivo, cuentas):
     app.include_router(modulo.router, prefix="/api")
 
 app.mount("/", StaticFiles(directory=str(RAIZ / "web"), html=True), name="web")
