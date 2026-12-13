@@ -616,3 +616,10 @@ html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-
   .cinta{padding:5px 12px}
 }
 @media(max-width:600px){.cinta-fuente{letter-spacing:.02em;font-size:.6875rem}}
+
+/* Origen de los datos junto al título (antes, en la franja oscura). */
+.sellos-datos{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sellos-datos li{font-size:.8125rem;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid}
+.sello-oficial{color:#1f5a3d;background:#eaf5ee;border-color:#b9dcc6}
+.sello-prueba{color:#5b4a1d;background:#fbf3dc;border-color:#e6d49a}
+@media(min-width:961px){.inicio-mapa{height:calc(100vh - 88px)}}  /* encabezado compacto, sin franja oscura */
