@@ -860,3 +860,43 @@ h2,h3,h4{font-weight:700}
 /* Los 3 pasos ocupan todo el ancho, alineados con el título y con los bordes del mapa. */
 .inicio-hero .hero-pasos{grid-column:1 / -1;margin:8px 0 0}
 @media(min-width:961px){.inicio-hero{padding-right:max(24px,calc((100% - 1320px) / 2))!important}}
+
+/* ---------- Mi apoyo con aspecto de chat de mensajería ---------- */
+.chat-pagina .chat{max-width:720px;margin:12px auto;border:0!important;border-radius:18px;overflow:hidden;
+  box-shadow:0 10px 34px rgba(20,16,12,.18);
+  background-color:#efeae2;
+  background-image:radial-gradient(rgba(84,70,52,.07) 1.2px,transparent 1.3px),radial-gradient(rgba(84,70,52,.05) 1px,transparent 1.1px);
+  background-size:22px 22px,34px 34px;background-position:0 0,11px 17px}
+.chat-pagina .chat-cab{background:#0f6b5c!important;color:#fff;border:0!important;padding:10px 16px!important}
+.chat-pagina .chat-cab h1{color:#fff;margin:0}
+.chat-pagina .chat-cab #sub{color:rgba(255,255,255,.82)}
+.chat-pagina .chat-cab .cara{border-radius:50%!important;transform:none!important;background:var(--marca);border:2px solid rgba(255,255,255,.85);text-transform:lowercase}
+.chat-pagina .chat-cab .b-texto{color:#fff!important;text-decoration:none;border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.12)}
+.chat-pagina .chat-cab .b-texto:hover{background:rgba(255,255,255,.22)}
+.chat-pagina .hilo{padding:18px 5%;gap:6px}
+.chat-pagina .glo{position:relative;border:0!important;border-radius:10px!important;border-top-left-radius:0!important;background:#fff;
+  box-shadow:0 1px .5px rgba(11,20,26,.13)!important;padding:7px 10px 6px 11px;max-width:78%;line-height:1.4}
+.chat-pagina .glo::before{content:"";position:absolute;top:0;left:-8px;border-width:0 9px 10px 0;border-style:solid;border-color:transparent #fff transparent transparent}
+.chat-pagina .glo.yo{align-self:flex-end;background:#d9fdd3;border-top-left-radius:10px!important;border-top-right-radius:0!important;color:var(--tinta)}
+.chat-pagina .glo.yo::before{left:auto;right:-8px;border-width:0 0 10px 9px;border-color:transparent transparent transparent #d9fdd3}
+.chat-pagina .glo+.glo:not(.yo)::before,.chat-pagina .glo.yo+.glo.yo::before{display:none}
+.chat-pagina .glo+.glo:not(.yo){border-top-left-radius:10px!important}
+.chat-pagina .glo.yo+.glo.yo{border-top-right-radius:10px!important}
+.hora{float:right;margin:8px 0 -4px 12px;font-size:.72rem;color:#667781;white-space:nowrap;line-height:1}
+.glo.yo .hora{color:#53bdeb}
+.chat-pagina .tar{background:#fff;border:0!important;border-radius:12px!important;box-shadow:0 1px .5px rgba(11,20,26,.13)!important;max-width:92%;align-self:flex-start}
+.chat-pagina .pie{background:#f0f2f5!important;border-top:0!important;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.chat-pagina .pie .b{min-height:48px;border-radius:24px!important;border:0!important;background:#fff;color:#0f6b5c;font-weight:700;box-shadow:0 1px 1px rgba(11,20,26,.12)!important}
+.chat-pagina .pie .b:hover{background:#f7fbfa}
+.chat-pagina .pie .b-si{background:#0f6b5c!important;color:#fff!important}
+.chat-pagina .pie .b-si:hover{background:#0c5a4d!important}
+.chat-pagina .pie .b-texto{background:transparent;box-shadow:none!important;color:#54656f}
+.chat-pagina .entrada{align-items:center}
+.chat-pagina .entrada input{border:0!important;border-radius:24px!important;background:#fff;min-height:48px;padding:10px 18px;box-shadow:0 1px 1px rgba(11,20,26,.08)}
+.chat-pagina .entrada .b-si{min-width:48px;width:auto;padding:0 18px}
+.chat-pagina .entrada .mic{width:48px;min-width:48px;padding:0;border-radius:50%!important}
+@media(max-width:720px){.chat-pagina .chat{margin:0;border-radius:0}}
+html.acc-contraste .chat-pagina .glo,html.acc-contraste .chat-pagina .pie .b{border:2px solid #000!important}
+.glo.yo .hora{color:#3f6f86}
+@media(max-width:600px){.chat-pagina .acc-barra{top:auto!important;bottom:96px!important}}
+@media(max-width:420px){.chat-pagina .chat-cab .b-texto{padding:6px 10px;font-size:.95rem}}
