@@ -707,3 +707,16 @@ body:not(.chat-pagina) main{padding-bottom:24px}
 .entrada-ayuda .enlace-wa{min-height:32px}
 @media(max-width:420px){.entrada-acciones{grid-template-columns:1fr}}
 .formulario h1:focus:not(:focus-visible),.formulario h1[tabindex="-1"]:focus{outline:none}
+
+/* ===== Tipografía: solo dos fuentes =====
+   Títulos y cifras en Helvetica; todo lo demás en la letra del sistema (la del celular). */
+:root{--fuente-titulo:"Helvetica Neue",Helvetica,Arial,sans-serif;--fuente-texto:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,h4,.cifra b,.tarjeta-valor,.cuenta-res,.puerta b,.mp-ciudad,.mp-depto,.leyenda h3{font-family:var(--fuente-titulo)!important;letter-spacing:-.02em}
+h1{font-weight:700}
+h2,h3,h4{font-weight:700}
+.cejilla,.sello-estado,.recorrido li span,.marca small,.cinta-fuente{font-family:var(--fuente-texto)!important;letter-spacing:.06em}
+.mp-ciudad,.mp-depto{letter-spacing:0}
+/* Títulos centrados en las páginas de formulario y lectura. */
+.formulario>h1,.formulario>.suave:first-of-type,.formulario>h2,.entrada-cuenta,.legal>h1,.legal>.suave:first-of-type{text-align:center}
+.entrada-cuenta .entrada-acciones{text-align:initial}
+.formulario>.suave:first-of-type{max-width:520px;margin-left:auto;margin-right:auto}
