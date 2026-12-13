@@ -271,8 +271,22 @@ WHERE e.estado NOT IN ('por_retirar','vencida');
 """
 
 
+_ATRASO_EJEMPLOS = [0.0]  # horas; solo lo usa la siembra de ejemplos al encender
+
+
+@contextmanager
+def reloj_de_ejemplo(horas_atras: float):
+    """Solo para sembrar ejemplos: lo que se crea adentro queda con una fecha pasada.
+    Así los ejemplos no se editan después (el historial de retiros no se edita)."""
+    _ATRASO_EJEMPLOS[0] = horas_atras
+    try:
+        yield
+    finally:
+        _ATRASO_EJEMPLOS[0] = 0.0
+
+
 def ahora() -> str:
-    return datetime.now(ZONA).isoformat(timespec="seconds")
+    return (datetime.now(ZONA) - timedelta(hours=_ATRASO_EJEMPLOS[0])).isoformat(timespec="seconds")
 
 
 def ruta_db() -> str:

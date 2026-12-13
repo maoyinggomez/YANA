@@ -71,6 +71,9 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
         "complementarios": {
             "duplicados_detectados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado").fetchone()[0],
             "duplicados_revisados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado WHERE revision IS NOT NULL").fetchone()[0],
+            # Alertas revisadas por una persona que terminaron sin aprobar: no se entregó un segundo apoyo.
+            "duplicados_frenados": con.execute("SELECT COUNT(DISTINCT a.solicitud_id) FROM alerta_duplicado a JOIN solicitud s "
+                                               "ON s.id = a.solicitud_id WHERE a.revision IS NOT NULL AND s.estado = 'no_aprobada'").fetchone()[0],
             "reportes_recibidos": con.execute("SELECT COUNT(*) FROM reporte_ciudadano").fetchone()[0],
             "reportes_con_estado_actualizado": con.execute("SELECT COUNT(*) FROM reporte_ciudadano WHERE estado != 'recibido'").fetchone()[0],
         },

@@ -45,8 +45,10 @@ def test_rosa_y_carlos_listos_en_le_llego(monkeypatch, cliente, con, sesion):
     carlos = cliente.post("/api/mi-apoyo/testimonio", headers={"X-Codigo": p["Carlos"]},
                           json={"canal": "boton", "recibio": "no"})
     assert rosa.json()["estado"] == carlos.json()["estado"] == "en_disputa"
-    casos = {c["ciudad"]: c for c in cliente.get("/api/gestor/casos", headers=sesion("gestor")).json()
-             if c["estado"] == "abierto" and c["valor_reportado"] == 1000000 and c["prueba_entrega"] in ("ninguna", "codigo")}
+    casos = {}
+    for c in cliente.get("/api/gestor/casos", headers=sesion("gestor")).json():  # del más nuevo al más viejo
+        if c["estado"] == "abierto" and c["valor_reportado"] == 1000000 and c["prueba_entrega"] in ("ninguna", "codigo"):
+            casos.setdefault(c["ciudad"], c)  # Rosa y Carlos son los últimos creados
     assert casos["pereira"]["quien_prueba"] == "entidad"
     assert casos["cali"]["quien_prueba"] == "ambas" and casos["cali"]["recibo"] == "R-0031"
 

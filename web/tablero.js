@@ -157,6 +157,24 @@
   }
   setInterval(() => { if (modo === "demo" && !document.hidden) demo(); }, 5000);
 
+  /* Una persona en dos ciudades cuenta en cada ciudad, pero una sola vez en el total. */
+  function sumaCiudades(r) {
+    const suma = r.por_ciudad.reduce((a, c) => a + (typeof c.personas === "number" ? c.personas : NaN), 0);
+    if (isNaN(suma) || typeof r.personas_unicas !== "number" || suma <= r.personas_unicas) return null;
+    return el("p", { className: "suave chico" }, "Por ciudad suman " + formatoCifraPublica(suma) + ": quien está en dos ciudades cuenta en ambas. En el total, una sola vez.");
+  }
+  /* Duplicados: alertas antes de entregar, revisadas por una persona. */
+  function duplicados(c) {
+    if (!c || typeof c.duplicados_detectados !== "number" || !c.duplicados_detectados) return null;
+    const abiertas = c.duplicados_detectados - c.duplicados_revisados, validas = c.duplicados_revisados - (c.duplicados_frenados || 0);
+    return el("div", { className: "nota" }, [
+      el("p", {}, [el("b", {}, formatoCifraPublica(c.duplicados_detectados) + " posibles duplicados"), " detectados antes de entregar."]),
+      el("p", { className: "chico" }, formatoCifraPublica(c.duplicados_frenados || 0) + " no recibieron un segundo apoyo. " +
+        (validas > 0 ? validas + (validas === 1 ? " se revisó y sí podía recibir. " : " se revisaron y sí podían recibir. ") : "") +
+        (abiertas > 0 ? abiertas + " siguen en revisión." : "Todos revisados.")),
+      el("p", { className: "suave chico" }, "Ejemplo: alguien en el archivo de Cali pide otra vez en Pereira. YANA avisa; una persona decide.")]);
+  }
+
   /* Las dos métricas de éxito del reto */
   function porcentaje(a, b) { return typeof a === "number" && typeof b === "number" && b > 0 ? Math.round(100 * a / b) + " %" : "—"; }
   function metas(m) {
@@ -169,7 +187,9 @@
           el("p", { className: "grande num" }, formatoCifraPublica(r.personas_unicas)),
           r.nuevas_fuera_de_archivos !== undefined ? el("p", { className: "chico" }, [el("b", {}, formatoCifraPublica(r.nuevas_fuera_de_archivos)), " no estaban en ningún archivo de las alcaldías y ahora están identificadas."]) : null,
           el("p", { className: "chico" }, r.por_ciudad.map((c) => etiquetaCiudad(c.ciudad) + ": " + formatoCifraPublica(c.personas)).join(" · ")),
+          sumaCiudades(r),
           el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta."),
+          duplicados(m.complementarios),
           el("p", { className: "chico" }, "Cada persona queda caracterizada: qué vende, cómo vende (ambulante, puesto fijo o tienda), qué perdió, cuántas personas viven del negocio y, si quiere, el enfoque diferencial."),
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir con las alcaldías. "), "Referencia del reto: en Cali hay 7.263 unidades productivas afectadas."])]),
         el("div", { className: "meta" }, [
@@ -180,7 +200,7 @@
           el("p", { className: "chico" }, [el("b", {}, "Meta: por definir. "), "No inventamos metas: se comparan cuando la entidad las publique."]),
           el("p", { className: "chico" }, [el("b", {}, "Línea base: "), "hoy no hay medición. Se fija con la primera carga real de entregas de cada alcaldía y desde ahí YANA la mide todos los días."]),
           el("p", { className: "chico" }, el("a", { href: "/api/publico/apoyos.csv", download: "apoyos_publicos.csv" }, "Descargar todas las entregas (CSV)"))])]),
-      m.complementarios ? el("p", { className: "chico" }, "Otros indicadores: " + formatoCifraPublica(m.complementarios.duplicados_revisados) + " de " + formatoCifraPublica(m.complementarios.duplicados_detectados) + " posibles duplicados ya revisados · " + formatoCifraPublica(m.complementarios.reportes_con_estado_actualizado) + " de " + formatoCifraPublica(m.complementarios.reportes_recibidos) + " reportes ciudadanos con respuesta o en revisión.") : null,
+      m.complementarios ? el("p", { className: "chico" }, [el("b", {}, "Reportes ciudadanos: "), formatoCifraPublica(m.complementarios.reportes_recibidos) + " recibidos. " + formatoCifraPublica(m.complementarios.reportes_con_estado_actualizado) + " ya tienen respuesta o están en revisión. ", el("button", { type: "button", className: "b b-texto chico", onclick: () => reporte() }, "Reportar algo irregular")]) : null,
       el("p", { className: "suave chico" }, "Lo observado sale de los registros de YANA, que aún son de prueba.")]);
   }
 

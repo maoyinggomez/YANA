@@ -75,6 +75,8 @@
   }
   function nota() {
     const corte = capa.id === "contratos" && datos.contratos && datos.contratos.actualizado_al ? " Consultado: " + String(datos.contratos.actualizado_al).slice(0, 10) + "." : "";
+    const ver = document.getElementById("capa-actual");
+    if (ver) ver.textContent = capa.nombre + (capa.real ? "" : " (prueba)");
     document.getElementById("fuente-mapa").textContent = "Viendo: " + capa.nombre + " (" + (capa.real ? "dato oficial" : "registro de prueba") + ")." + corte;
   }
 
@@ -103,7 +105,8 @@
       API.obtenerContratosReales().catch(() => null), API.obtenerIndicadores().catch(() => null), API.obtenerDemostracion().catch(() => null)]);
     datos = { contratos, dane, demo };
     cifras();
-    if (!contratos) capa = dane ? CAPAS[1] : CAPAS[3];
+    // La portada es el mapa de apoyos: abre en las entregas. Si no cargan, en los contratos o el DANE.
+    capa = demo ? CAPAS[3] : contratos ? CAPAS[0] : dane ? CAPAS[1] : CAPAS[3];
     control = await window.YanaMapa.pintar(document.getElementById("mapa"), capa.puntos(), mostrarFicha);
     control.alCambiarFuente = nota;
     leyenda(); nota();

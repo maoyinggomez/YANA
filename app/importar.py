@@ -364,6 +364,32 @@ DESTINADO = {"cali": 150000000, "pereira": 100000000, "manizales": 60000000}
 # Nombres de las fuentes que cita el reto; los montos y las personas son ficticios.
 PROGRAMA = {"cali": "Fondo Solidario de Cali (ejemplo)", "pereira": "Paquete de reactivación de Pereira (ejemplo)",
             "manizales": "Paquete de reactivación de Manizales (ejemplo)"}
+# Variedad para que las entregas de prueba no se vean todas iguales: tipo, monto, lugar y fecha cambian.
+TIPOS_EJEMPLO = ("capital_semilla", "insumos", "arriendo")
+VALORES_EJEMPLO = {"capital_semilla": (1000000, 1500000, 1200000), "insumos": (800000, 600000, 900000),
+                   "arriendo": (700000, 500000, 600000)}
+LUGARES_EJEMPLO = {
+    "cali": ("Punto Galería Alameda", "Punto Siloé", "Punto Galería Santa Elena", "Punto El Calvario"),
+    "pereira": ("Punto Galería Central", "Punto Plaza de Bolívar", "Punto Cuba", "Punto Parque Olaya"),
+    "manizales": ("Punto Galería de Manizales", "Punto Chipre", "Punto Parque Caldas", "Punto La Enea"),
+}
+# Personas que ya estaban en el archivo de una alcaldía y piden otra vez por el chat en otra ciudad.
+# (documento, nombre, ciudad donde piden, se revisa ya o queda la alerta abierta)
+DUPLICADOS_EJEMPLO = (
+    ("FIC-000103", "Cata Sol", "pereira", True), ("FIC-000105", "Eli Luz", "manizales", True),
+    ("FIC-000203", "Ciro Sol", "cali", True), ("FIC-000303", "Cami Rey", "pereira", False),
+    ("FIC-000205", "Ema Rey", "manizales", False),
+)
+# Reportes ciudadanos anónimos de ejemplo: (ciudad, tipo, qué pasó, estado, respuesta de la alcaldía, días atrás)
+REPORTES_EJEMPLO = (
+    ("cali", "Cobraron por la ayuda", "En el punto un señor pedía 50 mil para anotar en la lista.", "atendido",
+     "Se avisó a la Personería y se puso un aviso de «es gratis» en el punto.", 9),
+    ("pereira", "Demora sin explicación", "Me aprobaron hace dos semanas y no me han llamado.", "en_revision", None, 4),
+    ("manizales", "Entregaron menos", "Me dijeron un millón y me dieron 600 mil.", "en_revision", None, 3),
+    ("cali", "Otra cosa", "El punto de entrega estaba cerrado el día que dijeron.", "cerrado",
+     "Ese día se cambió de lugar. Se publicó el nuevo horario.", 12),
+    ("pereira", "Cobraron por la ayuda", "Alguien ofrece «agilizar» el apoyo por WhatsApp.", "recibido", None, 1),
+)
 
 
 def _enfoque_ficticio(n: int) -> Any:
@@ -391,11 +417,12 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
     limite = (datetime.now(base.ZONA).date() + timedelta(days=45)).isoformat()
     numero = 0
 
-    def registrar(ciudad: str, nombre: str, documento: str) -> int:
+    def registrar(ciudad: str, nombre: str, documento: str, tipo: str = "capital_semilla") -> int:
         solicitudes.registrar(solicitudes.Nueva(
             autoriza=True, nombre=nombre, documento=documento, telefono="FIC-%07d" % (5000000 + numero),
             ciudad=ciudad, barrio="Centro", tipo_negocio=("comidas", "ropa", "bebidas")[numero % 3],
-            perdida="puesto", tipo_apoyo="capital_semilla", clave_idempotencia="ejemplo-%d" % numero,
+            perdida=("puesto", "mercancia", "herramientas", "varias")[numero % 4], tipo_apoyo=tipo,
+            clave_idempotencia="ejemplo-%d" % numero,
             enfoque=_enfoque_ficticio(numero), forma_venta=("ambulante", "estacionario", "estacionario", "tienda")[numero % 4],
             personas_hogar=("1", "2_3", "2_3", "4_5", "4_5", "6_mas")[numero % 6]), con=con)
         return con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
@@ -413,36 +440,73 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
             grupos = [g for g, n in enumerate(TAMANOS[ciudad]) for _ in range(n)]
             for i, grupo in enumerate(grupos):
                 numero += 1
-                sid = registrar(ciudad, nombre_ficticio(numero), "FIC-%06d" % (500000 + numero))
-                if grupo == 5:
-                    continue  # sin decidir
-                eid = solicitudes.decidir(sid, solicitudes.Decision(
-                    decision="aprobada", motivo="Cumple las reglas publicadas.", programa_id=programa,
-                    valor=millon), con=con, usuario=gestor)["entrega_id"]
-                if grupo == 4:
-                    continue  # por retirar
-                entregas.registrar(eid, entregas.Registro(
-                    prueba="firma_testigo", valor=millon, lugar="Punto Centro", recibo="ACTA-%04d" % numero,
-                    clave_idempotencia="ejemplo-entrega-%d" % eid), con=con, usuario=operador)
+                # Las entregas ya respondidas ocurrieron hace días o semanas; las pendientes, hoy.
+                atras = 0.0 if grupo in (1, 4, 5) else (3 + (numero * 7) % 34) * 24 + (numero * 5) % 9
+                with base.reloj_de_ejemplo(atras):
+                    tipo = TIPOS_EJEMPLO[numero % 3]
+                    valor = VALORES_EJEMPLO[tipo][(numero // 3) % 3]
+                    lugar = LUGARES_EJEMPLO[ciudad][(numero // 2) % 4]
+                    sid = registrar(ciudad, nombre_ficticio(numero), "FIC-%06d" % (500000 + numero), tipo)
+                    if grupo == 5:
+                        continue  # sin decidir
+                    eid = solicitudes.decidir(sid, solicitudes.Decision(
+                        decision="aprobada", motivo="Cumple las reglas publicadas.", programa_id=programa,
+                        valor=valor), con=con, usuario=gestor)["entrega_id"]
+                    if grupo == 4:
+                        continue  # por retirar
+                    if numero % 3 == 0:  # con el código de la persona
+                        entregas.preparar(eid, entregas.Preparacion(valor=valor, lugar=lugar), con=con, usuario=operador)
+                        cifrado = con.execute("SELECT codigo_cifrado FROM entrega WHERE id = ?", (eid,)).fetchone()[0]
+                        entregas.registrar(eid, entregas.Registro(
+                            prueba="codigo", codigo=seguridad.descifrar(cifrado), valor=valor, lugar=lugar,
+                            clave_idempotencia="ejemplo-entrega-%d" % eid), con=con, usuario=operador)
+                    else:
+                        entregas.registrar(eid, entregas.Registro(
+                            prueba="firma_testigo", valor=valor, lugar=lugar, recibo="ACTA-%04d" % numero,
+                            clave_idempotencia="ejemplo-entrega-%d" % eid), con=con, usuario=operador)
                 if grupo == 1:
-                    continue  # pendiente de respuesta
+                    continue  # pendiente de respuesta: entrega reciente, dentro del plazo de 3 días
                 s = con.execute("SELECT * FROM solicitud WHERE id = ?", (sid,)).fetchone()
-                datos = {"recibio": "si"} if grupo == 0 else {"recibio": "parcial", "valor_recibido": millon // 2}
+                datos = {"recibio": "si"} if grupo == 0 else {"recibio": "parcial", "valor_recibido": valor // 2}
                 casos.guardar_testimonio(casos.Testimonio(canal="boton", **datos), con=con, solicitud=s)
                 if grupo != 3:
                     continue
                 caso = con.execute("SELECT id FROM caso WHERE entrega_id = ?", (eid,)).fetchone()[0]
+                prueba = "ACTA-%04d" % numero if numero % 3 else "Código usado en el punto"
                 casos.responder(caso, casos.Respuesta(
-                    respuesta="Hay un acta firmada con testigo.", prueba="ACTA-%04d" % numero),
-                    con=con, usuario=gestor)
+                    respuesta="Hay un acta firmada con testigo." if numero % 3 else "La persona dio su código en el punto.",
+                    prueba=prueba), con=con, usuario=gestor)
                 acepta = i % 2 == 0
                 casos.aceptar_o_escalar(casos.Aceptacion(acepta=acepta), con=con, solicitud=s)
                 if not acepta:
                     casos.decidir(caso, casos.Decision(
-                        decision="entrega_comprobada", motivo="El acta tiene firma y testigo."),
+                        decision="entrega_comprobada", motivo="El acta tiene firma y testigo." if numero % 3
+                        else "El código solo lo tenía la persona."),
                         con=con, usuario=tercero)
         numero += 1
         registrar("pereira", "Alma Ríos", "FIC-000101")  # también está en el archivo de Cali
+        # Más personas que ya estaban en un archivo y vuelven a pedir en otra ciudad: YANA alerta antes de aprobar.
+        for documento, nombre, ciudad, revisar in DUPLICADOS_EJEMPLO:
+            numero += 1
+            sid = registrar(ciudad, nombre, documento)
+            if revisar:
+                solicitudes.decidir(sid, solicitudes.Decision(
+                    decision="no_aprobada", motivo="Ya está en el programa de otra ciudad. Es un apoyo por persona."),
+                    con=con, usuario=gestor)
+        _sembrar_reportes(con, gestor)
+
+
+def _sembrar_reportes(con: sqlite3.Connection, gestor: Dict[str, Any]) -> None:
+    """Reportes ciudadanos de ejemplo, anónimos, con la respuesta de la alcaldía cuando ya la hay."""
+    for k, (ciudad, tipo, descripcion, estado, respuesta, dias) in enumerate(REPORTES_EJEMPLO):
+        creado = (datetime.now(base.ZONA) - timedelta(days=dias)).isoformat(timespec="seconds")
+        actualizado = None if estado == "recibido" else (datetime.now(base.ZONA) - timedelta(days=max(dias - 2, 0))).isoformat(timespec="seconds")
+        codigo = seguridad.nuevo_codigo_consulta("RP")
+        rid = con.execute("INSERT INTO reporte_ciudadano (codigo_hash, ciudad, tipo, descripcion, estado, creado, respuesta, actualizado) "
+                          "VALUES (?,?,?,?,?,?,?,?)", (seguridad.huella("reporte", codigo), ciudad, tipo, descripcion, estado,
+                                                     creado, respuesta, actualizado)).lastrowid
+        if estado != "recibido":
+            base.anotar(con, gestor["usuario"], "reporte_" + estado, "reporte:%d" % rid, respuesta)
 
 
 PERSONAJES = []  # type: List[Dict[str, str]]
@@ -480,12 +544,12 @@ def _crear_personajes(con: sqlite3.Connection, entregas: Any, seguridad: Any, so
             con=con, usuario=gestor)["entrega_id"]
         if nombre == "Rosa":
             entregas.registrar(eid, entregas.Registro(
-                prueba="ninguna", motivo_sin_codigo="No tenía el celular", valor=millon, lugar="Punto Centro",
+                prueba="ninguna", motivo_sin_codigo="No tenía el celular", valor=millon, lugar="Punto Galería Central",
                 clave_idempotencia="personaje-entrega-rosa"), con=con, usuario=operador)
         else:
-            entregas.preparar(eid, entregas.Preparacion(valor=millon, lugar="Punto Centro"), con=con, usuario=operador)
+            entregas.preparar(eid, entregas.Preparacion(valor=millon, lugar="Punto Galería Alameda"), con=con, usuario=operador)
             cifrado = con.execute("SELECT codigo_cifrado FROM entrega WHERE id = ?", (eid,)).fetchone()[0]
             entregas.registrar(eid, entregas.Registro(
-                prueba="codigo", codigo=seguridad.descifrar(cifrado), valor=millon, lugar="Punto Centro",
+                prueba="codigo", codigo=seguridad.descifrar(cifrado), valor=millon, lugar="Punto Galería Alameda",
                 recibo="R-0031", clave_idempotencia="personaje-entrega-carlos"), con=con, usuario=operador)
         PERSONAJES.append({"nombre": nombre, "ciudad": ciudad, "codigo": codigo})

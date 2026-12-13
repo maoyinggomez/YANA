@@ -22,6 +22,8 @@
     return promesa;
   }
 
+  /* Corrimiento del círculo respecto a la ciudad (en radios): Manizales arriba a la derecha, Pereira abajo a la izquierda. */
+  const DESPLAZA = { manizales: [-0.75, 0.75], pereira: [0.75, -0.75] };
   const radio = (p, escala) => (16 + 18 * Math.max(0, Math.min(1, p.tam))) * escala;
 
   function ficha(p) {
@@ -47,7 +49,12 @@
         }
         m.setTitle(p.titulo);
         m.setLabel({ text: p.rotulo, color: "#fffdf8", fontWeight: "700", fontSize: "14px" });
-        m.setIcon({ path: gm.SymbolPath.CIRCLE, scale: radio(p, 1), fillColor: p.color, fillOpacity: 0.95, strokeColor: "#fffdf8", strokeWeight: 4 });
+        const r = radio(p, caja.clientWidth < 600 ? 0.8 : 1), a = DESPLAZA[p.ciudad] || [0, 0];
+        // Pereira y Manizales quedan a 30 km: sin correrlos, un círculo tapa al otro. El punto exacto no importa:
+        // cada círculo es la ciudad entera.
+        m.setIcon({ path: gm.SymbolPath.CIRCLE, scale: r, fillColor: p.color, fillOpacity: 0.95, strokeColor: "#fffdf8", strokeWeight: 4,
+          anchor: new gm.Point(a[0], a[1]), labelOrigin: new gm.Point(0, 0) });
+        m.setZIndex(Math.round(100 - r));
         m.setVisible(true);
       });
     }

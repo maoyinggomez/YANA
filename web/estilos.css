@@ -900,3 +900,5 @@ html.acc-contraste .chat-pagina .glo,html.acc-contraste .chat-pagina .pie .b{bor
 .glo.yo .hora{color:#3f6f86}
 @media(max-width:600px){.chat-pagina .acc-barra{top:auto!important;bottom:96px!important}}
 @media(max-width:420px){.chat-pagina .chat-cab .b-texto{padding:6px 10px;font-size:.95rem}}
+/* Capa que se está viendo en el mapa de la portada, visible aunque la leyenda esté cerrada. */
+#leyenda-plegable>summary .capa-actual{flex:1;min-width:0;font-weight:500;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

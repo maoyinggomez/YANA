@@ -100,7 +100,10 @@ def test_ejemplos_coherentes(cliente, con, sesion):
     pendientes = [s for s in lista if s["estado"] in ("recibida", "en_revision")]
     assert sum(s["apta_lote"] for s in pendientes) == 18
     con_alerta = [s for s in pendientes if not s["apta_lote"]]
-    assert len(con_alerta) == 1 and con_alerta[0]["ciudad"] == "pereira"
+    # Alma Ríos y los duplicados de ejemplo que siguen sin revisar
+    from app.importar import DUPLICADOS_EJEMPLO
+    abiertos = sorted(["pereira"] + [c for _, _, c, revisar in DUPLICADOS_EJEMPLO if not revisar])
+    assert sorted(s["ciudad"] for s in con_alerta) == abiertos
     assert con_alerta[0]["alertas"][0]["nivel"] == "alta"
     for caso in cliente.get("/api/gestor/casos", headers=sesion("gestor")).json():
         assert cliente.post("/api/gestor/casos/%d/resumen" % caso["id"], headers=sesion("gestor")).status_code == 200
@@ -134,9 +137,17 @@ def test_metricas_del_reto_sin_reconstruir_grupos_pequenos(cliente, con):
     m = cliente.get("/api/publico/demostracion").json()["metricas"]
     r, a = m["registro_unico"], m["apoyos"]
     assert [c["ciudad"] for c in r["por_ciudad"]] == ["cali", "pereira", "manizales"]
-    # Alma Ríos está en Cali y Pereira: es menos de 5, así que el total exacto no se publica
-    assert r["repetidas_entre_fuentes"] == "menos de 5"
-    assert isinstance(r["personas_unicas"], str) and "registros" not in r
+    # Alma Ríos y otras cinco personas están en un archivo y piden por chat en otra ciudad: 5 o más, se publica exacto
+    assert isinstance(r["repetidas_entre_fuentes"], int) and r["repetidas_entre_fuentes"] >= 5
+    assert isinstance(r["personas_unicas"], int) and "registros" not in r
+    c = m["complementarios"]
+    # Duplicados: los revisados que no se aprobaron se frenaron antes de entregar; los demás siguen en revisión
+    assert c["duplicados_detectados"] >= 5 and c["duplicados_frenados"] >= 3
+    assert c["duplicados_revisados"] < c["duplicados_detectados"]
+    # Reportes ciudadanos de ejemplo, algunos ya con respuesta
+    assert c["reportes_recibidos"] >= 5 and 0 < c["reportes_con_estado_actualizado"] < c["reportes_recibidos"]
+    # Una persona en dos ciudades cuenta en ambas: la suma por ciudad supera el total
+    assert sum(c["personas"] for c in r["por_ciudad"]) > r["personas_unicas"]
     assert a["reportados"] == a["consultables"] and 0 < a["confirmados_por_quien_recibe"] < a["reportados"]
 
 
@@ -217,11 +228,15 @@ def test_directorio_filtra_por_tipo_fuente_y_periodo(cliente, con):
     r = cliente.get("/api/publico/apoyos?ciudad=cali").json()
     assert r["actualizado_al"] and r["origen"]
     assert r["opciones"]["fuentes"] == ["Fondo Solidario de Cali (ejemplo)"]
-    periodo = r["opciones"]["periodos"][0]
+    from collections import Counter
+    todos = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "cuantos": 60}).json()["apoyos"]
+    meses = Counter(a["fecha"][:7] for a in todos if a["tipo"] == "capital_semilla")
+    periodo = max(meses, key=meses.get)  # con 5 o más: menos se ocultan (NEG-07)
     f = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "fuente": "Fondo Solidario de Cali (ejemplo)",
                                                    "tipo": "capital_semilla", "periodo": periodo, "cuantos": 60}).json()
     assert f["total"] > 0 and all(a["fecha"].startswith(periodo) and a["tipo"] == "capital_semilla" for a in f["apoyos"])
-    assert cliente.get("/api/publico/apoyos", params={"tipo": "arriendo"}).json()["total"] == 0
+    assert cliente.get("/api/publico/apoyos", params={"tipo": "arriendo"}).json()["total"] > 0  # los ejemplos varían el tipo
+    assert cliente.get("/api/publico/apoyos", params={"tipo": "otro"}).json()["total"] == 0
     assert cliente.get("/api/publico/apoyos", params={"fuente": "Otra"}).json()["total"] == 0
 
 
