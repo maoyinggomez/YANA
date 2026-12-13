@@ -20,6 +20,7 @@ router = APIRouter()
 
 class Nueva(BaseModel):
     autoriza: bool
+    tipo_documento: Literal["CC", "CE", "PPT", "TI"] = "CC"
     nombre: str = Field(min_length=1, max_length=80)
     documento: str = Field(pattern=r"^FIC-\d{6}$")
     telefono: str = Field(pattern=r"^FIC-\d{7}$")
@@ -74,9 +75,9 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
                     "mensaje": "Ya teníamos su solicitud. Este es su código."}
         persona_id = con.execute(
             "INSERT INTO persona (documento_hmac, telefono_hmac, telefono_cifrado, nombre_ficticio, "
-            "autorizacion_fecha) VALUES (?,?,?,?,?)",
+            "autorizacion_fecha, tipo_documento) VALUES (?,?,?,?,?,?)",
             (documento, huella("telefono", datos.telefono), cifrar(datos.telefono),
-             datos.nombre.strip(), ahora())).lastrowid
+             " ".join(datos.nombre.split()), ahora(), datos.tipo_documento)).lastrowid
         codigo = nuevo_codigo_consulta()
         solicitud_id = con.execute(
             "INSERT INTO solicitud (persona_id, codigo_hash, codigo_cifrado, ciudad, barrio, tipo_negocio, "

@@ -4,7 +4,8 @@ Revisado el 13 de diciembre de 2026. **71 pruebas automáticas pasan** (`python 
 
 | Prueba (README, sección 14) | Resultado | Cómo se comprobó |
 |---|---|---|
-| Rosa se registra solo con botones y recibe su código | ✅ Ciudad, negocio, pérdida y necesidad con botones; documento y teléfono de prueba con un botón. Nombre y barrio se escriben **o se dictan**. Código en ~6 s | Navegador |
+| El comerciante se registra con un formulario estándar y recibe su código | ✅ 3 pasos con barra de avance: tipo de documento (CC, CE, PPT, TI), número, nombres, apellidos, celular; ciudad, barrio, negocio y pérdida; apoyo y autorización Ley 1581. Errores junto a cada campo. Nombres, apellidos y barrio se pueden dictar | Navegador y `test_registro_estandar_guarda_tipo_de_documento` |
+| Funcionarios entran con correo y contraseña; el rol sale de la cuenta | ✅ Sin contraseña no se entra, tampoco en la demostración. La demostración muestra tres cuentas de prueba | `test_demo_muestra_cuentas_y_exige_contrasena` |
 | Los tres archivos de ciudad cargan al formato común | ✅ | `test_tres_archivos_normalizan_y_reportan_filas_rotas` |
 | Mismo documento en Cali y Pereira genera alerta; nadie pierde su registro | ✅ | `test_misma_persona_en_dos_ciudades_alerta_en_ambas` |
 | Nombre parecido y nada más en común: sin alerta | ✅ | `test_solo_nombre_no_alerta` |

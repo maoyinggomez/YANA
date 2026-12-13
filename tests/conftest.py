@@ -2,6 +2,8 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from app.seguridad import CUENTA
+
 
 @pytest.fixture(autouse=True)
 def entorno(monkeypatch, tmp_path):
@@ -38,7 +40,7 @@ def cliente(entorno):
 def sesion(cliente):
     """sesion('gestor') devuelve los encabezados de ese rol."""
     def abrir(rol):
-        r = cliente.post("/api/sesion", json={"usuario": rol, "clave": rol[0]})
+        r = cliente.post("/api/sesion", json={"usuario": CUENTA[rol], "clave": rol[0]})
         assert r.status_code == 200
         return {"Authorization": "Bearer " + r.json()["token"]}
     return abrir

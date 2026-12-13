@@ -4,19 +4,22 @@
   const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso, millones } = window.TC;
   const API = window.API;
   const raiz = document.getElementById("panel");
-  const K = "tc_sesiones";
-  const ROLES = [["gestor", "Aprobar", "Aprobar solicitudes", "Para el gestor de la alcaldía. Aprueba apoyos y responde reclamos."], ["operador", "Entregar", "Entregar la ayuda", "Para quien atiende el punto de entrega."], ["tercero", "Resolver", "Resolver disputas", "Para quien decide si no hay acuerdo. No es de la alcaldía."]];
+  const K = "tc_sesion";
+  const ROLES = { gestor: "Gestión de la alcaldía", operador: "Punto de entrega", tercero: "Tercero independiente" };
   const PALABRAS = { comidas: "Comidas", bebidas: "Bebidas", abarrotes: "Abarrotes", ropa: "Ropa", otro: "Otro negocio", puesto: "El puesto", inventario: "La mercancía", herramientas: "Las herramientas", varios: "Varias cosas", capital_semilla: "Capital semilla", insumos: "Mercancía", arriendo: "Arriendo" };
   const decir = (x) => PALABRAS[x] || x || "Sin dato";
   const PRUEBAS = { codigo: "Usaron el código de la persona", firma_testigo: "Firma con testigo", ninguna: "Ninguna" };
   const DIFERENCIAS = { no_llego: "No le llegó", llego_incompleto: "Llegó incompleto", valor_menor: "Recibió menos", cobro_indebido: "Le cobraron" };
 
-  let sesiones = {};
-  try { sesiones = JSON.parse(sessionStorage.getItem(K)) || {}; } catch (_) {}
-  const guardar = () => { try { sessionStorage.setItem(K, JSON.stringify(sesiones)); } catch (_) {} };
-  let rol = ROLES.map((r) => r[0]).includes(location.hash.slice(1)) ? location.hash.slice(1) : "gestor";
+  /* Una sola sesión. El rol lo da la cuenta, no la pantalla. */
+  let sesion = null;
+  try { sesion = JSON.parse(sessionStorage.getItem(K)); } catch (_) {}
+  if (!sesion || !ROLES[sesion.rol]) sesion = null;
+  let rol = sesion ? sesion.rol : null;
+  const guardar = () => { try { if (sesion) sessionStorage.setItem(K, JSON.stringify(sesion)); else sessionStorage.removeItem(K); } catch (_) {} };
+  const cerrar = () => { sesion = null; rol = null; seccion = "solicitudes"; ciudad = ""; guardar(); dibujar(); };
   let seccion = "solicitudes", ciudad = "", elegido = null, datos = {}, huella = "";
-  const token = () => sesiones[rol].token;
+  const token = () => sesion.token;
 
   function boton(texto, alTocar, clase) {
     const b = el("button", { type: "button", className: "b " + (clase || "") }, texto);
@@ -24,9 +27,8 @@
     return b;
   }
   async function intentar(f, exito) {
-    const de = rol;
     try { const r = await f(); if (exito) aviso(typeof exito === "function" ? exito(r) : exito); return r || true; } catch (e) {
-      if (e.estado === 401) { delete sesiones[de]; guardar(); dibujar(); aviso("Su sesión venció. Entre de nuevo.", true); } else aviso(e.mensaje, true);
+      if (e.estado === 401) { cerrar(); aviso("Su sesión venció. Entre de nuevo.", true); } else aviso(e.mensaje, true);
       return null;
     }
   }
@@ -45,36 +47,40 @@
   /* ---------- armazón ---------- */
   function dibujar() {
     limpiar(raiz); huella = ""; elegido = null;
-    const pest = el("div", { className: "roles", role: "group", "aria-label": "¿Qué va a hacer?" }, ROLES.map((r) => {
-      const b = el("button", { type: "button", "aria-pressed": String(r[0] === rol) }, r[1]);
-      b.addEventListener("click", () => { rol = r[0]; seccion = "solicitudes"; ciudad = ""; history.replaceState(null, "", "#" + rol); dibujar(); });
-      return b;
-    }));
-    const s = sesiones[rol];
-    raiz.appendChild(el("div", { className: "mesa", style: s ? "padding-bottom:0" : null }, el("div", { className: "cab" }, [pest,
-      s ? el("div", { className: "fila" }, [el("span", { className: "suave" }, s.nombre), boton("Salir", () => { delete sesiones[rol]; guardar(); dibujar(); }, "b-texto")]) : null])));
-    if (!s) { ingreso(); return; }
+    if (!sesion) { ingreso(); return; }
+    raiz.appendChild(el("div", { className: "mesa", style: "padding-bottom:0" }, el("div", { className: "cab" }, [
+      el("div", {}, [el("p", { style: "margin:0;font-weight:700" }, ROLES[rol]), el("p", { className: "suave chico", style: "margin:0" }, sesion.usuario || sesion.nombre)]),
+      boton("Cerrar sesión", cerrar, "b-texto")])));
     raiz.appendChild(el("div", { className: "mesa", id: "zona" }, el("p", { className: "vacio" }, "Cargando…")));
     refrescar();
   }
+  /* Ingreso estándar: correo institucional y contraseña. */
   function ingreso() {
-    const r = ROLES.find((x) => x[0] === rol);
+    const correo = el("input", { type: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", placeholder: "nombre@entidad.gov.co" });
     const clave = el("input", { type: "password", autocomplete: "current-password" });
-    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, r[2]), el("p", { className: "suave" }, r[3]), campo("clave", "Clave", clave), el("button", { type: "submit", className: "b b-si ancho" }, "Entrar")]);
+    const ver = el("button", { type: "button", className: "b b-texto chico", "aria-pressed": "false" }, "Mostrar contraseña");
+    ver.addEventListener("click", () => { const v = clave.type === "password"; clave.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar contraseña" : "Mostrar contraseña"; ver.setAttribute("aria-pressed", String(v)); });
+    const entrar = el("button", { type: "submit", className: "b b-si ancho" }, "Iniciar sesión");
+    const f = el("form", { noValidate: true }, [el("h1", { style: "font-size:1.6rem" }, "Ingreso de funcionarios"),
+      el("p", { className: "suave" }, "Para la alcaldía, los puntos de entrega y el tercero que resuelve disputas."),
+      campo("correo", "Correo institucional", correo), campo("clave", "Contraseña", clave), ver, entrar]);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const quien = rol;
-      try { sesiones[quien] = await API.iniciarSesion(quien, clave.value); guardar(); dibujar(); } catch (e) { aviso(e.mensaje, true); clave.select(); }
+      if (!correo.value.trim() || !clave.value) { aviso("Escriba su correo y su contraseña.", true); (correo.value.trim() ? clave : correo).focus(); return; }
+      entrar.disabled = true;
+      try { sesion = await API.iniciarSesion(correo.value.trim(), clave.value); rol = sesion.rol; guardar(); dibujar(); }
+      catch (e) { aviso(e.mensaje, true); clave.select(); } finally { entrar.disabled = false; }
     });
     raiz.appendChild(el("div", { className: "ingreso" }, f));
-    clave.focus();
+    correo.focus();
     API.estadoDemo().then((d) => {
-      if (!d.abierta || rol !== r[0]) return;
-      const quien = rol;
-      f.insertBefore(el("p", { className: "nota nota-bien" }, "Demostración: los datos son ficticios. Puede entrar sin clave."), f.children[2]);
-      f.appendChild(el("button", { type: "button", className: "b ancho", onclick: async () => {
-        try { sesiones[quien] = await API.iniciarSesion(quien, ""); guardar(); dibujar(); } catch (e) { aviso(e.mensaje, true); }
-      } }, "Entrar sin clave"));
+      if (!d.abierta || sesion || !d.cuentas || !d.cuentas.length) return;
+      f.appendChild(el("section", { className: "cuentas", "aria-labelledby": "cuentas-t" }, [
+        el("h2", { id: "cuentas-t", style: "font-size:1.1rem;margin:8px 0 0" }, "Cuentas de prueba"),
+        el("p", { className: "nota nota-ojo", style: "margin:0" }, "Demostración con datos ficticios. Elija una cuenta y toque «Iniciar sesión»."),
+        ...d.cuentas.map((c) => el("div", { className: "cuenta" }, [el("b", {}, ROLES[c.rol]), el("span", { className: "suave chico" }, c.que_hace),
+          el("span", { className: "chico" }, ["Correo: ", el("code", {}, c.usuario), " · Contraseña: ", el("code", {}, c.clave)]),
+          el("button", { type: "button", className: "b", onclick: () => { correo.value = c.usuario; clave.value = c.clave; entrar.focus(); } }, "Usar esta cuenta")]))]));
     }).catch(() => {});
   }
   async function traer() {
@@ -87,12 +93,12 @@
   async function refrescar() {
     const de = rol;
     const d = await intentar(traer);
-    if (!d || de !== rol || !sesiones[rol]) return;
+    if (!d || de !== rol || !sesion) return;
     const h = JSON.stringify(d);
     if (h === huella) return;
     huella = h; datos = d; pintar();
   }
-  setInterval(() => { if (!document.hidden && sesiones[rol] && document.getElementById("zona")) refrescar(); }, 5000);
+  setInterval(() => { if (!document.hidden && sesion && document.getElementById("zona")) refrescar(); }, 5000);
 
   /* Dibuja lista y tarea. La tarea abierta no se borra mientras alguien escribe. */
   function pintar(forzar) {

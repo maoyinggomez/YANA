@@ -7,7 +7,7 @@
   const pie = document.getElementById("pie");
   const sub = document.getElementById("sub");
   const cambiar = document.getElementById("cambiar");
-  const K_BORRADOR = "tc_registro";
+  const K_BORRADOR = "tc_formulario";
   const K_CODIGO = "tc_ultimo_codigo";
 
   const guardado = {
@@ -94,9 +94,9 @@
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
     bot("¿Qué quiere hacer?");
     const b = guardado.leer(K_BORRADOR);
-    const sigue = b && b.datos && Object.keys(b.datos).length > 0;
+    const sigue = b && b.datos && (b.paso > 0 || b.datos.documento);
     acciones(opciones([
-      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => registro(b), "b-si"),
+      boton(sigue ? "Seguir mi solicitud" : "Pedir un apoyo", () => { location.href = "./registro.html"; }, "b-si"),
       boton("Ver cómo va el mío", pedirCodigo)
     ], true));
   }
@@ -115,91 +115,6 @@
       boton("Volver", inicio, "b-texto"));
   }
 
-  /* ---------- registro ---------- */
-  const azar = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
-  const PASOS = [
-    { k: "autoriza", p: "Para ayudarle necesito guardar sus datos. Solo se usan para este apoyo y nunca se publican. ¿Está de acuerdo?", o: [["si", "Sí, de acuerdo"], ["no", "No"]] },
-    { k: "ciudad", p: "¿En qué ciudad trabaja?", o: [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]] },
-    { k: "tipo_negocio", p: "¿Qué vende?", o: [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]] },
-    { k: "perdida", p: "¿Qué perdió con el terremoto?", o: [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]] },
-    { k: "tipo_apoyo", p: "¿Qué necesita para volver a trabajar?", o: [["capital_semilla", "Dinero para empezar"], ["insumos", "Mercancía"], ["arriendo", "Pagar el arriendo"]] },
-    { k: "nombre", p: "¿Cómo se llama?", ej: "Su nombre", ok: (v) => v.length > 1 || "Escriba su nombre, por favor." },
-    { k: "barrio", p: "¿En qué barrio trabaja?", ej: "Centro", ok: (v) => v.length > 1 || "Escriba el barrio, por favor." },
-    { k: "documento", p: "Ahora su documento. Esta es una prueba: no use su cédula real.", ej: "FIC-000123", ok: (v) => /^FIC-\d{6}$/.test(v) || "Debe ser como FIC-000123. O toque «Usar uno de prueba».", prueba: () => "FIC-" + azar(6) },
-    { k: "telefono", p: "Por último, un teléfono de prueba.", ej: "FIC-3000001", ok: (v) => /^FIC-\d{7}$/.test(v) || "Debe ser como FIC-3000001. O toque «Usar uno de prueba».", prueba: () => "FIC-" + azar(7) }
-  ];
-  const textoDe = (paso, v) => (paso.o ? (paso.o.find((x) => x[0] === v) || [v, v])[1] : v);
-
-  function registro(previo) {
-    const b = previo && previo.datos ? previo : { datos: {}, clave: nuevaClaveIdempotencia("reg") };
-    limpiar(hilo);
-    cambiar.classList.remove("oculto");
-    bot("Vamos a pedir su apoyo. Toma unos dos minutos.");
-    const hechos = PASOS.filter((x) => x.k in b.datos);
-    hechos.forEach((x) => { bot(x.p); yo(textoDe(x, b.datos[x.k])); });
-    preguntar();
-
-    function corregir() {
-      const ultimo = PASOS.filter((x) => x.k in b.datos).pop();
-      if (!ultimo) { inicio(); return; }
-      delete b.datos[ultimo.k];
-      b.clave = nuevaClaveIdempotencia("reg");
-      guardado.poner(K_BORRADOR, b);
-      registro(b);
-    }
-    function responder(paso, v) {
-      yo(textoDe(paso, v));
-      if (paso.k === "autoriza" && v === "no") {
-        bot("Está bien. No guardamos nada. Puede volver cuando quiera.");
-        guardado.quitar(K_BORRADOR);
-        acciones(opciones([boton("Volver al inicio", inicio)], true));
-        return;
-      }
-      b.datos[paso.k] = v;
-      guardado.poner(K_BORRADOR, b);
-      preguntar();
-    }
-    function preguntar() {
-      const i = PASOS.findIndex((x) => !(x.k in b.datos));
-      sub.textContent = i < 0 ? "Revise y envíe" : "Pregunta " + (i + 1) + " de " + PASOS.length;
-      const atras = boton(i === 0 ? "Volver" : "Corregir lo anterior", corregir, "b-texto");
-      if (i < 0) { revisar(atras); return; }
-      const paso = PASOS[i];
-      bot(paso.p);
-      if (paso.o) {
-        acciones(opciones(paso.o.map((x) => boton(x[1], () => responder(paso, x[0])))), atras);
-        return;
-      }
-      acciones(
-        entrada({ etiqueta: paso.p, ejemplo: paso.ej,
-          limpiar: (v) => (paso.prueba ? v.trim().toUpperCase() : v.trim()),
-          revisar: (v) => { const r = paso.ok(v); return r === true ? "" : r; },
-          listo: (v) => responder(paso, v) }),
-        el("div", { className: "fila" }, [paso.prueba ? boton("Usar uno de prueba", () => responder(paso, paso.prueba())) : null, atras]));
-    }
-    function revisar(atras) {
-      bot("Listo, " + b.datos.nombre + ". Revise que todo esté bien:");
-      tarjeta([el("dl", { className: "datos" }, PASOS.slice(1).map((x) =>
-        el("div", {}, [el("dt", {}, { ciudad: "Ciudad", tipo_negocio: "Vende", perdida: "Perdió", tipo_apoyo: "Necesita", nombre: "Nombre", barrio: "Barrio", documento: "Documento", telefono: "Teléfono" }[x.k]), el("dd", {}, textoDe(x, b.datos[x.k]))])))]);
-      acciones(opciones([boton("Enviar mi solicitud", enviar, "b-si")], true), atras);
-    }
-    async function enviar() {
-      try {
-        const r = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave }));
-        guardado.quitar(K_BORRADOR);
-        guardado.poner(K_CODIGO, r.codigo);
-        limpiar(hilo);
-        sub.textContent = "Solicitud enviada";
-        bot("¡Listo! Recibimos su solicitud.");
-        tarjeta([el("h2", {}, "Guarde este código"), el("p", { className: "codigo codigo-consulta", id: "codigo-consulta" }, r.codigo),
-          el("p", {}, "Con él consulta su apoyo desde cualquier celular.")], "tar-bien");
-        acciones(opciones([boton("Ver cómo va", () => abrirApoyo(r.codigo), "b-si"), boton("Copiar código", () => copiar(r.codigo))]));
-      } catch (e) { bot(e.mensaje); }
-    }
-  }
-  async function copiar(t) {
-    try { await navigator.clipboard.writeText(t); aviso("Código copiado."); } catch (_) { aviso("No se pudo copiar. Anótelo, por favor.", true); }
-  }
 
   /* ---------- mi apoyo: se actualiza solo ---------- */
   let codigo = null, reloj = null, huella = "", contando = false;

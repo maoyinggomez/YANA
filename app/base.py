@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS persona (
   telefono_hmac TEXT,
   telefono_cifrado TEXT,
   nombre_ficticio TEXT NOT NULL,
-  autorizacion_fecha TEXT
+  autorizacion_fecha TEXT,
+  tipo_documento TEXT                -- CC, CE, PPT o TI
 );
 CREATE INDEX IF NOT EXISTS persona_documento ON persona(documento_hmac);
 CREATE INDEX IF NOT EXISTS persona_telefono ON persona(telefono_hmac);
@@ -220,6 +221,9 @@ def conectar(ruta: Optional[str] = None) -> sqlite3.Connection:
 
 def crear_tablas(con: sqlite3.Connection) -> None:
     con.executescript(ESQUEMA)
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(persona)")}
+    if "tipo_documento" not in columnas:  # bases creadas antes de este campo
+        con.execute("ALTER TABLE persona ADD COLUMN tipo_documento TEXT")
 
 
 @contextmanager

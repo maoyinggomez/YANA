@@ -19,12 +19,17 @@ router = APIRouter()
 
 ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0/O ni 1/I/L
 DURACION_SESION = 12 * 3600
-# usuario -> (rol, nombre visible, variable con la clave)
+# correo -> (rol, nombre visible, variable con la contraseña). Cuentas ficticias.
 USUARIOS = {
-    "gestor": ("gestor", "Gestor de demostración", "CLAVE_GESTOR"),
-    "operador": ("operador", "Operador 07", "CLAVE_OPERADOR"),
-    "tercero": ("tercero", "Tercero de demostración", "CLAVE_TERCERO"),
+    "gestor@demo.testimonioco.co": ("gestor", "Gestora de la alcaldía", "CLAVE_GESTOR"),
+    "operador@demo.testimonioco.co": ("operador", "Punto de entrega 07", "CLAVE_OPERADOR"),
+    "tercero@demo.testimonioco.co": ("tercero", "Tercero independiente", "CLAVE_TERCERO"),
 }
+CUENTA = {datos[0]: correo for correo, datos in USUARIOS.items()}  # rol -> correo
+QUE_HACE = {"gestor": "Aprueba solicitudes y responde reclamos.",
+            "operador": "Entrega la ayuda y deja la prueba.",
+            "tercero": "Decide si no hay acuerdo. No es de la alcaldía."}
+CLAVE_DEMO = "Demo2026"
 
 
 class ErrorApp(Exception):
@@ -44,18 +49,19 @@ def cargar_env() -> None:
             if signo and not nombre.startswith("#") and valor.strip():
                 os.environ.setdefault(nombre.strip(), valor.strip())
     if os.environ.get("DEMO_ABIERTA") == "1":
-        # Servidor de demostración: base temporal con datos ficticios, claves nuevas en cada arranque.
+        # Servidor de demostración: base temporal con datos ficticios. Llaves nuevas en cada arranque;
+        # las cuentas de prueba usan una contraseña pública que se muestra en la pantalla de ingreso.
         import secrets
         from cryptography.fernet import Fernet
         for nombre, valor in (("HMAC_KEY", secrets.token_hex(32)), ("CIFRADO_KEY", Fernet.generate_key().decode()),
-                              ("CLAVE_GESTOR", secrets.token_urlsafe(9)), ("CLAVE_OPERADOR", secrets.token_urlsafe(9)),
-                              ("CLAVE_TERCERO", secrets.token_urlsafe(9))):
+                              ("CLAVE_GESTOR", CLAVE_DEMO), ("CLAVE_OPERADOR", CLAVE_DEMO),
+                              ("CLAVE_TERCERO", CLAVE_DEMO)):
             if not os.environ.get(nombre):
                 os.environ[nombre] = valor
 
 
 def demo_abierta() -> bool:
-    """Solo en el servidor publicado para el jurado: se entra a cada rol sin clave. Todo es ficticio."""
+    """Solo en el servidor publicado para el jurado: muestra las cuentas de prueba. Todo es ficticio."""
     return os.environ.get("DEMO_ABIERTA") == "1"
 
 
@@ -159,18 +165,19 @@ class Ingreso(BaseModel):
 def demo() -> Dict[str, Any]:
     """En la demostración publicada, también los códigos de Rosa y Carlos (personajes ficticios)."""
     if not demo_abierta():
-        return {"abierta": False, "personajes": []}
+        return {"abierta": False, "personajes": [], "cuentas": []}
     from app.importar import PERSONAJES
-    return {"abierta": True, "personajes": PERSONAJES}
+    cuentas = [{"usuario": correo, "clave": os.environ.get(datos[2], ""), "rol": datos[0], "nombre": datos[1],
+                "que_hace": QUE_HACE[datos[0]]} for correo, datos in USUARIOS.items()]
+    return {"abierta": True, "personajes": PERSONAJES, "cuentas": cuentas}
 
 
 @router.post("/sesion")
 def abrir_sesion(ingreso: Ingreso) -> Dict[str, str]:
-    datos = USUARIOS.get(ingreso.usuario)
-    if datos and demo_abierta() and not ingreso.clave:
-        return {"token": crear_token(ingreso.usuario), "rol": datos[0], "nombre": datos[1]}
+    correo = ingreso.usuario.strip().lower()
+    datos = USUARIOS.get(correo)
     esperada = os.environ.get(datos[2], "") if datos else ""
     correcta = hmac.compare_digest(esperada.encode(), ingreso.clave.encode())
     if not datos or not esperada or not correcta:
-        raise ErrorApp("ingreso_invalido", "Usuario o clave incorrectos.", 401)
-    return {"token": crear_token(ingreso.usuario), "rol": datos[0], "nombre": datos[1]}
+        raise ErrorApp("ingreso_invalido", "Correo o contraseña incorrectos.", 401)
+    return {"token": crear_token(correo), "rol": datos[0], "nombre": datos[1], "usuario": correo}

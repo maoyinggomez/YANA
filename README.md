@@ -14,7 +14,7 @@ GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden se
 
 ## La solución
 
-1. **El comerciante pide el apoyo** desde un chat sencillo, con botones o con su voz. No necesita matrícula mercantil ni cuenta bancaria.
+1. **El comerciante pide el apoyo** con un formulario estándar de 3 pasos: tipo y número de documento, nombres, apellidos, celular, negocio y autorización de datos (Ley 1581). Puede dictar por voz. No necesita matrícula mercantil ni cuenta bancaria.
 2. **Registro único de las tres ciudades:** cruza los archivos de Cali, Pereira y Manizales y avisa de posibles duplicados **antes** de aprobar. Una persona decide, siempre con motivo.
 3. **La entrega deja una prueba:** un código de un solo uso que el comerciante da cuando tiene la ayuda en la mano, o una firma con testigo.
 4. **«¿Le llegó?»:** el comerciante confirma. Si las versiones no coinciden, se abre un caso. Ni la alcaldía ni el comerciante lo cierran solos: si no hay acuerdo, decide un tercero.
@@ -45,7 +45,7 @@ La IA **no decide nada**: unas reglas fijas contrastan las versiones. Nunca reci
 
 ## Probarla
 
-En la demostración publicada, la portada tiene atajos: **«Sea Rosa»** (entrega sin prueba) y **«Sea Carlos»** (código usado y recibo). El panel de funcionarios se abre sin clave.
+En la demostración publicada, la portada tiene atajos: **«Sea Rosa»** (entrega sin prueba) y **«Sea Carlos»** (código usado y recibo). Los funcionarios entran con correo y contraseña; la pantalla de ingreso muestra tres cuentas de prueba (alcaldía, punto de entrega y tercero), cada una con su rol.
 
 En su computador (Python 3.9 o más reciente):
 

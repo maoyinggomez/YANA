@@ -10,7 +10,7 @@ Si alguien recuerda una sola cosa, que sea esa.
 
 ## En tres frases (para cualquier persona)
 
-1. El vendedor informal pide el apoyo desde el celular, con botones, sin cuenta bancaria ni matrícula.
+1. El vendedor informal pide el apoyo desde el celular con un formulario corto de 3 pasos, sin cuenta bancaria ni matrícula.
 2. Cuando recibe la plata, entrega un código y la app le pregunta: **«¿Le llegó?»**.
 3. Si las dos versiones no coinciden, se abre un caso que no cierra ni la alcaldía ni el vendedor: decide un tercero. La ciudadanía ve los totales, sin nombres.
 
@@ -23,7 +23,7 @@ HMAC, SQLite, idempotencia, bolsas, estados, la vista del semáforo, Croma. Eso 
 | Seg. | Pantalla | Se dice |
 |---|---|---|
 | 0–12 | Tablero → **Datos reales** (el $0 grande y el DANE) | «En Pereira, siete de cada diez personas están en hogares con trabajo informal, y el desempleo subió de 7,5 a 9,6 % tras el sismo. Hay 642 contratos por el sismo; solo uno es para vendedores informales, y en SECOP figura con valor, facturado y pagado en cero pesos. ¿Cuánto les llegó? Nadie lo puede saber.» |
-| 12–30 | **Chat** → «Pedir un apoyo» | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular, solo con botones. Recibe un código para ver en qué va.» |
+| 12–30 | **Comerciante** → «Pedir un apoyo» (formulario de 3 pasos) | «Rosa vende arepas en Pereira. Pide su apoyo desde el celular en tres pasos, y puede dictar. Recibe un código para ver en qué va.» |
 | 30–40 | **Panel** (gestor): la alerta de duplicado | «La app cruza Cali, Pereira y Manizales y avisa si alguien ya recibió. Decide una persona, nunca la máquina.» |
 | 40–60 | **Chat** → «¿Le llegó?» → «🎤 Contarlo con mis palabras» | «Rosa no tiene que leer menús. Lo dice con su voz: me llegó la mitad y me cobraron 50 mil. La IA lo entiende y ella confirma. La IA no decide: unas reglas fijas abren el caso y la alcaldía debe probar la entrega.» |
 | 60–72 | **Panel** (tercero): «Entrega comprobada» | «Carlos dice que no le llegó, pero su código se usó y hay recibo. Un tercero revisa: entrega comprobada. La app es justa con los dos.» |

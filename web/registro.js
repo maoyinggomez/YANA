@@ -1,0 +1,187 @@
+/* TestimonioCo: solicitud de apoyo con formulario estándar en 3 pasos. */
+(function () {
+  "use strict";
+  const { el, limpiar, nuevaClaveIdempotencia, aviso } = window.TC;
+  const API = window.API;
+  const raiz = document.getElementById("registro");
+  const K = "tc_formulario";
+
+  const TIPOS_DOC = [["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería"], ["PPT", "Permiso por Protección Temporal (PPT)"], ["TI", "Tarjeta de identidad"]];
+  const CIUDADES = [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]];
+  const NEGOCIOS = [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]];
+  const PERDIDAS = [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]];
+  const APOYOS = [["capital_semilla", "Dinero para volver a empezar"], ["insumos", "Mercancía"], ["arriendo", "Pago del arriendo"]];
+
+  /* Cada campo: id, etiqueta, tipo, ayuda y regla. La regla devuelve el error o "". */
+  const PASOS = [
+    { titulo: "Sus datos", campos: [
+      { k: "tipo_documento", t: "Tipo de documento", lista: TIPOS_DOC, regla: (v) => (v ? "" : "Elija el tipo de documento.") },
+      { k: "documento", t: "Número de documento", ayuda: "Es una prueba: no use su número real. Ejemplo: FIC-000123.", arreglar: (v) => prefijo(v, 6),
+        regla: (v) => (/^FIC-\d{6}$/.test(v) ? "" : "Debe tener la forma FIC-000123.") },
+      { k: "nombres", t: "Nombres", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba sus nombres.") },
+      { k: "apellidos", t: "Apellidos", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba sus apellidos.") },
+      { k: "telefono", t: "Celular", ayuda: "Es una prueba: no use su número real. Ejemplo: FIC-3000001.", arreglar: (v) => prefijo(v, 7),
+        regla: (v) => (/^FIC-\d{7}$/.test(v) ? "" : "Debe tener la forma FIC-3000001.") }] },
+    { titulo: "Su negocio", campos: [
+      { k: "ciudad", t: "¿En qué ciudad trabaja?", opciones: CIUDADES, regla: (v) => (v ? "" : "Elija la ciudad.") },
+      { k: "barrio", t: "Barrio o sector donde trabaja", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba el barrio o sector.") },
+      { k: "tipo_negocio", t: "¿Qué vende?", opciones: NEGOCIOS, regla: (v) => (v ? "" : "Elija qué vende.") },
+      { k: "perdida", t: "¿Qué perdió con el sismo?", opciones: PERDIDAS, regla: (v) => (v ? "" : "Elija qué perdió.") }] },
+    { titulo: "Apoyo y autorización", campos: [
+      { k: "tipo_apoyo", t: "¿Qué necesita para volver a trabajar?", opciones: APOYOS, regla: (v) => (v ? "" : "Elija qué necesita.") },
+      { k: "autoriza", t: "Autorizo el tratamiento de mis datos para este apoyo (Ley 1581 de 2012). Solo se usan para este trámite y nunca se publican.", casilla: true,
+        regla: (v) => (v ? "" : "Sin su autorización no podemos recibir la solicitud.") }] }
+  ];
+  const TODOS = PASOS.reduce((a, p) => a.concat(p.campos), []);
+
+  function prefijo(v, n) {
+    v = v.trim().toUpperCase().replace(/\s/g, "");
+    return new RegExp("^\\d{" + n + "}$").test(v) ? "FIC-" + v : v;
+  }
+  const leer = () => { try { return JSON.parse(localStorage.getItem(K)) || null; } catch (_) { return null; } };
+  const borrador = leer() || { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
+  const guardar = () => { try { localStorage.setItem(K, JSON.stringify(borrador)); } catch (_) {} };
+  const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
+
+  const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function dictar(campo) {
+    if (!Reconocer) return null;
+    const b = el("button", { type: "button", className: "b mic", "aria-label": "Dictar " + campo.getAttribute("data-titulo") + " con la voz" }, "🎤");
+    b.addEventListener("click", () => {
+      const rec = new Reconocer(); rec.lang = "es-CO"; rec.interimResults = false;
+      b.disabled = true; b.textContent = "…";
+      rec.onresult = (ev) => { campo.value = ev.results[0][0].transcript.trim(); campo.dispatchEvent(new Event("input")); };
+      rec.onend = () => { b.disabled = false; b.textContent = "🎤"; };
+      rec.onerror = () => aviso("No pude oírle. Intente de nuevo o escriba.", true);
+      rec.start();
+    });
+    return b;
+  }
+
+  /* Un campo con su etiqueta, su ayuda y su error, todos enlazados para lectores de pantalla. */
+  function campo(c) {
+    const v = borrador.datos[c.k];
+    const ids = { ayuda: "ay-" + c.k, error: "er-" + c.k };
+    const error = el("p", { className: "error oculto", id: ids.error, role: "alert" });
+    const ayuda = c.ayuda ? el("p", { className: "suave chico", id: ids.ayuda }, c.ayuda) : null;
+    const describe = [c.ayuda ? ids.ayuda : null, ids.error].filter(Boolean).join(" ");
+    const poner = (valor) => { borrador.datos[c.k] = valor; guardar(); };
+    let nodo, foco;
+    if (c.opciones) {
+      foco = null;
+      nodo = el("fieldset", { className: "campo", "aria-describedby": describe }, [el("legend", {}, c.t),
+        el("div", { className: "opciones" }, c.opciones.map((o, i) => {
+          const r = el("input", { type: "radio", name: c.k, value: o[0], checked: v === o[0], id: c.k + "-" + i });
+          r.addEventListener("change", () => { poner(o[0]); marcar(""); });
+          if (!foco) foco = r;
+          return el("label", { className: "opcion", htmlFor: c.k + "-" + i }, [r, el("span", {}, o[1])]);
+        })), error]);
+    } else if (c.casilla) {
+      foco = el("input", { type: "checkbox", id: c.k, checked: v === true, "aria-describedby": describe });
+      foco.addEventListener("change", () => { poner(foco.checked); marcar(""); });
+      nodo = el("div", { className: "campo" }, [el("label", { className: "acepto", htmlFor: c.k }, [foco, el("span", {}, c.t)]), error]);
+    } else if (c.lista) {
+      foco = el("select", { id: c.k, "aria-describedby": describe }, c.lista.map((o) => el("option", { value: o[0], selected: v === o[0] }, o[1])));
+      foco.addEventListener("change", () => { poner(foco.value); marcar(""); });
+      nodo = el("div", { className: "campo" }, [el("label", { htmlFor: c.k }, c.t), foco, error]);
+    } else {
+      foco = el("input", { type: "text", id: c.k, value: v || "", autocomplete: "off", maxlength: "40", "data-titulo": c.t.toLowerCase(), "aria-describedby": describe,
+        autocapitalize: c.arreglar ? "characters" : "words" });
+      foco.addEventListener("input", () => { poner(foco.value); marcar(""); });
+      foco.addEventListener("blur", () => { if (c.arreglar && foco.value) { foco.value = c.arreglar(foco.value); poner(foco.value); } });
+      nodo = el("div", { className: "campo" }, [el("label", { htmlFor: c.k }, c.t), ayuda, el("div", { className: "con-mic" }, [foco, c.voz ? dictar(foco) : null]), error]);
+    }
+    function marcar(texto) {
+      error.textContent = texto; error.classList.toggle("oculto", !texto);
+      nodo.classList.toggle("con-error", Boolean(texto));
+      if (c.opciones) return;
+      if (texto) foco.setAttribute("aria-invalid", "true"); else foco.removeAttribute("aria-invalid");
+    }
+    return { nodo, revisar() {
+      let valor = borrador.datos[c.k];
+      if (typeof valor === "string") { valor = c.arreglar ? c.arreglar(valor) : valor.trim(); poner(valor); if (!c.opciones && !c.lista) foco.value = valor; }
+      const e = c.regla(valor === undefined ? "" : valor);
+      marcar(e);
+      return e ? (c.opciones ? nodo.querySelector("input") : foco) : null;
+    } };
+  }
+
+  function pasos(actual) {
+    const n = PASOS.length;
+    return el("div", { className: "avance" }, [
+      el("div", { className: "avance-barra", role: "progressbar", "aria-label": "Avance de la solicitud", "aria-valuemin": "1", "aria-valuemax": String(n),
+        "aria-valuenow": String(actual + 1), "aria-valuetext": "Paso " + (actual + 1) + " de " + n }, el("span", { style: "width:" + Math.round((actual + 1) * 100 / n) + "%" })),
+      el("p", { className: "suave chico" }, PASOS.map((p, i) => (i === actual ? "▸ " : "") + p.titulo).join("  ·  "))]);
+  }
+
+  function resumen() {
+    const d = borrador.datos;
+    const filas = [["Documento", textoDe(TODOS[0], d.tipo_documento) + " " + d.documento], ["Nombre", d.nombres + " " + d.apellidos], ["Celular", d.telefono],
+      ["Ciudad", textoDe(PASOS[1].campos[0], d.ciudad)], ["Barrio", d.barrio], ["Vende", textoDe(PASOS[1].campos[2], d.tipo_negocio)], ["Perdió", textoDe(PASOS[1].campos[3], d.perdida)]];
+    return el("section", { className: "resumen", "aria-label": "Revise sus datos" }, [el("h2", {}, "Revise sus datos"),
+      el("dl", { className: "datos" }, filas.map((f) => el("div", {}, [el("dt", {}, f[0]), el("dd", {}, f[1] || "Sin dato")])))]);
+  }
+
+  function dibujar(enfocar) {
+    const i = borrador.paso, paso = PASOS[i];
+    limpiar(raiz);
+    raiz.appendChild(el("h1", {}, "Solicitud de apoyo"));
+    raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo en Cali, Pereira y Manizales. Toma unos 3 minutos."));
+    const piezas = paso.campos.map(campo);
+    const titulo = el("h2", { tabindex: "-1" }, "Paso " + (i + 1) + " de " + PASOS.length + ": " + paso.titulo);
+    const botones = el("div", { className: "fila botones" }, [
+      i > 0 ? el("button", { type: "button", className: "b", onclick: () => { borrador.paso -= 1; guardar(); dibujar(true); } }, "Anterior") : el("a", { className: "b", href: "./chat.html" }, "Cancelar"),
+      el("button", { type: "submit", className: "b b-si" }, i === PASOS.length - 1 ? "Enviar solicitud" : "Siguiente")]);
+    const f = el("form", { noValidate: true }, [titulo, i === 0 ? demo() : null].concat(piezas.map((p) => p.nodo), [i === PASOS.length - 1 ? resumen() : null, botones]));
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const malos = piezas.map((p) => p.revisar()).filter(Boolean);
+      if (malos.length) { malos[0].focus(); aviso(malos.length === 1 ? "Revise el campo marcado." : "Revise los " + malos.length + " campos marcados.", true); return; }
+      if (i < PASOS.length - 1) { borrador.paso += 1; guardar(); dibujar(true); return; }
+      enviar(f.querySelector("[type=submit]"));
+    });
+    raiz.appendChild(pasos(i));
+    raiz.appendChild(f);
+    if (enfocar) { titulo.focus(); window.scrollTo({ top: 0 }); }
+  }
+
+  /* Demostración: llena datos ficticios para no inventarlos. */
+  function demo() {
+    const azar = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
+    return el("div", { className: "nota nota-ojo fila" }, [el("span", {}, "Demostración: no use datos reales."),
+      el("button", { type: "button", className: "b b-texto", onclick: () => {
+        Object.assign(borrador.datos, { tipo_documento: "CC", documento: "FIC-" + azar(6), telefono: "FIC-3" + azar(6),
+          nombres: borrador.datos.nombres || "Luz Marina", apellidos: borrador.datos.apellidos || "Ospina" });
+        guardar(); dibujar(); document.getElementById("nombres").focus();
+      } }, "Llenar con datos de prueba")]);
+  }
+
+  async function enviar(boton) {
+    const d = borrador.datos;
+    boton.disabled = true; boton.textContent = "Enviando…";
+    try {
+      const r = await API.crearSolicitud({ autoriza: true, tipo_documento: d.tipo_documento, documento: d.documento, telefono: d.telefono,
+        nombre: (d.nombres + " " + d.apellidos).trim(), ciudad: d.ciudad, barrio: d.barrio, tipo_negocio: d.tipo_negocio,
+        perdida: d.perdida, tipo_apoyo: d.tipo_apoyo, clave_idempotencia: borrador.clave });
+      try { localStorage.removeItem(K); localStorage.setItem("tc_ultimo_codigo", JSON.stringify(r.codigo)); } catch (_) {}
+      listo(r.codigo);
+    } catch (e) { aviso(e.mensaje, true); boton.disabled = false; boton.textContent = "Enviar solicitud"; }
+  }
+
+  function listo(codigo) {
+    limpiar(raiz);
+    const h = el("h1", { tabindex: "-1" }, "Solicitud recibida");
+    raiz.appendChild(h);
+    raiz.appendChild(el("section", { className: "tar tar-bien" }, [
+      el("p", {}, "Guarde este código de consulta. Con él ve cómo va su apoyo desde cualquier celular."),
+      el("p", { className: "codigo codigo-consulta", id: "codigo-consulta" }, codigo),
+      el("div", { className: "fila botones" }, [
+        el("button", { type: "button", className: "b", onclick: async () => {
+          try { await navigator.clipboard.writeText(codigo); aviso("Código copiado."); } catch (_) { aviso("No se pudo copiar. Anótelo, por favor.", true); }
+        } }, "Copiar código"),
+        el("a", { className: "b b-si", href: "./chat.html#" + codigo }, "Ver cómo va mi apoyo")])]));
+    h.focus();
+  }
+
+  dibujar();
+})();

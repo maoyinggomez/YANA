@@ -186,3 +186,29 @@ details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20
 #personajes{display:grid;gap:10px}
 .atajo{display:grid;gap:4px;padding:14px;border-radius:10px;background:var(--marca);color:#fff;text-decoration:none;min-height:56px}
 .atajo b{color:#fff;font-size:1.05rem}.atajo span{color:#d6e8ea}.atajo:hover{background:var(--marca-osc)}.atajo:focus-visible{outline:3px solid #e0a100}
+
+/* Formulario estándar de solicitud */
+.formulario{max-width:620px;margin:0 auto;padding:24px 18px 48px;display:grid;gap:16px}
+.formulario form{background:var(--papel);border-radius:var(--r);padding:22px;display:grid;gap:20px;box-shadow:var(--sombra)}
+.formulario h2{font-size:1.25rem;margin:0}
+.formulario h2:focus{outline:none}
+.formulario fieldset{border:0;padding:0;margin:0;min-width:0}
+.formulario legend{padding:0;margin-bottom:8px}
+.opciones{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.opcion{display:flex;align-items:center;gap:10px;min-height:52px;border:1.5px solid #9fb2b6;border-radius:12px;padding:8px 14px;cursor:pointer;background:#fff}
+.opcion:hover{border-color:var(--marca)}
+.opcion:has(input:checked){border-color:var(--marca);background:var(--marca-cl);font-weight:650}
+.opcion input,.acepto input{width:22px;height:22px;flex:none;accent-color:var(--marca)}
+.acepto{display:flex;gap:12px;align-items:flex-start;font-weight:500!important;cursor:pointer}
+.acepto input{margin-top:2px}
+.con-mic{display:flex;gap:8px}.con-mic input{flex:1}.con-mic .mic{min-width:56px}
+.error{color:#a02b12;font-weight:650;margin:0}
+.campo input[aria-invalid=true],.campo select[aria-invalid=true],.con-error .opcion{border-color:#a02b12}
+.botones{justify-content:space-between}.botones .b{flex:1;min-width:140px}
+.resumen{border-top:1px solid var(--linea);padding-top:16px;display:grid;gap:10px}
+.cuentas{display:grid;gap:10px}
+.cuenta{display:grid;gap:4px;border:1.5px solid var(--linea);border-radius:12px;padding:12px 14px;background:#fff}
+.cuenta code{font-size:.95rem;word-break:break-all}
+.avance{display:grid;gap:6px}.avance p{margin:0}
+.avance-barra{height:10px;border-radius:5px;background:#d5dfe1;overflow:hidden}
+.avance-barra span{display:block;height:100%;background:var(--marca);border-radius:5px}

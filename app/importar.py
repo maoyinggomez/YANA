@@ -106,17 +106,27 @@ async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any]
     return {"filas": importadas, "errores": errores}
 
 
-NOMBRES = (
-    "Ágata Quintero", "Baltasar Cifuentes", "Candelaria Urrutia", "Dámaso Echeverri",
-    "Esmeralda Buitrago", "Froilán Santacruz", "Genoveva Patiño", "Hermenegildo Zuluaga",
-    "Isolda Benavides", "Jovita Salamanca", "Kendry Murillo", "Leocadia Villamil",
-    "Melquíades Ospina", "Nicanora Fajardo", "Octavio Londoño", "Priscila Arboleda",
-    "Quirino Tovar", "Remedios Góngora", "Salvador Mazuera", "Teodora Villota",
-    "Ubaldo Cárdenas", "Valeriana Porras", "Wenceslao Burbano", "Ximena Santamaría",
-    "Ysidro Castañeda", "Zoraida Pemberthy", "Aureliano Mosquera", "Beatriz Ceballos",
-    "Crispín Arango", "Domitila Lizarazo", "Eulalia Poveda", "Fabio Chaves",
-    "Griselda Ocampo", "Horacio Tafur", "Iluminada Rosero", "Jacinto Olaya",
+PILA = (
+    "Ágata", "Baltasar", "Candelaria", "Dámaso", "Esmeralda", "Froilán", "Genoveva", "Hermenegildo",
+    "Isolda", "Jovita", "Kendry", "Leocadia", "Melquíades", "Nicanora", "Octavio", "Priscila",
+    "Quirino", "Remedios", "Salvador", "Teodora", "Ubaldo", "Valeriana", "Wenceslao", "Ximena",
+    "Ysidro", "Zoraida", "Aureliano", "Beatriz", "Crispín", "Domitila", "Eulalia", "Fabio",
+    "Griselda", "Horacio", "Iluminada", "Jacinto",
 )
+APELLIDOS = (
+    "Quintero", "Cifuentes", "Urrutia", "Echeverri", "Buitrago", "Santacruz", "Patiño", "Zuluaga",
+    "Benavides", "Salamanca", "Murillo", "Villamil", "Ospina", "Fajardo", "Londoño", "Arboleda",
+    "Tovar", "Góngora", "Mazuera", "Villota", "Cárdenas", "Porras", "Burbano", "Santamaría",
+    "Castañeda", "Pemberthy", "Mosquera", "Ceballos", "Arango", "Lizarazo", "Poveda", "Chaves",
+    "Ocampo", "Tafur", "Rosero", "Olaya",
+)
+
+
+def nombre_ficticio(k: int) -> str:
+    """Nombre distinto para cada k menor que 36 * 36: nadie se repite entre ciudades."""
+    return "%s %s" % (PILA[k % 36], APELLIDOS[(5 * k + k // 36) % 36])
+
+
 
 
 # Por ciudad: (confirmadas, pendientes, en disputa, resueltas, por retirar, sin decidir)
@@ -138,7 +148,7 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
 
     if con.execute("SELECT 1 FROM programa LIMIT 1").fetchone():
         return
-    gestor, operador, tercero = ({"usuario": u} for u in ("gestor", "operador", "tercero"))
+    gestor, operador, tercero = ({"usuario": seguridad.CUENTA[r]} for r in ("gestor", "operador", "tercero"))
     millon = 1000000
     limite = (datetime.now(base.ZONA).date() + timedelta(days=45)).isoformat()
     numero = 0
@@ -160,9 +170,9 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
                 "?, ?, ?, ?)", (ciudad, limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
                                 DESTINADO[ciudad] // 10, DESTINADO[ciudad] * 9 // 10)).lastrowid
             grupos = [g for g, n in enumerate(TAMANOS[ciudad]) for _ in range(n)]
-            for i, (nombre, grupo) in enumerate(zip(NOMBRES, grupos)):
+            for i, grupo in enumerate(grupos):
                 numero += 1
-                sid = registrar(ciudad, nombre, "FIC-%06d" % (500000 + numero))
+                sid = registrar(ciudad, nombre_ficticio(numero), "FIC-%06d" % (500000 + numero))
                 if grupo == 5:
                     continue  # sin decidir
                 eid = solicitudes.decidir(sid, solicitudes.Decision(
@@ -211,7 +221,7 @@ def cargar_personajes(con: sqlite3.Connection) -> None:
 
 
 def _crear_personajes(con: sqlite3.Connection, entregas: Any, seguridad: Any, solicitudes: Any) -> None:
-    gestor, operador = {"usuario": "gestor"}, {"usuario": "operador"}
+    gestor, operador = {"usuario": seguridad.CUENTA["gestor"]}, {"usuario": seguridad.CUENTA["operador"]}
     millon = 1000000
     for nombre, ciudad, doc, negocio in (("Rosa", "pereira", "FIC-000123", "comidas"),
                                           ("Carlos", "cali", "FIC-000456", "bebidas")):
