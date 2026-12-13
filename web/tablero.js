@@ -47,12 +47,12 @@
     return promesaGoogle;
   }
   function mapaGoogle(gm, contenedor, ciudades, elegir, pintarPanel) {
-    const mapa = new gm.Map(contenedor, { center: { lat: 4.3, lng: -75.9 }, zoom: 7, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: "cooperative" });
+    const mapa = new gm.Map(contenedor, { center: { lat: 4.25, lng: -76.0 }, zoom: 8, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: "cooperative" });
     ciudades.forEach((c) => {
       if (!CENTROS[c.ciudad]) return;
       const oculto = c.fuerza === null;
-      const m = new gm.Marker({ map: mapa, position: CENTROS[c.ciudad], title: etiquetaCiudad(c.ciudad), label: { text: etiquetaCiudad(c.ciudad), color: "#13262b", fontWeight: "700", className: "mapa-g-etiqueta" },
-        icon: { path: gm.SymbolPath.CIRCLE, scale: 16, fillColor: oculto ? "#ffffff" : "#c2500a", fillOpacity: oculto ? 1 : 0.25 + 0.75 * c.fuerza, strokeColor: oculto ? "#52666c" : "#c2500a", strokeWeight: 2 } });
+      const m = new gm.Marker({ map: mapa, position: CENTROS[c.ciudad], title: etiquetaCiudad(c.ciudad), label: { text: etiquetaCiudad(c.ciudad), color: "#13262b", fontWeight: "700", fontSize: "14px" },
+        icon: { path: gm.SymbolPath.CIRCLE, scale: 11, labelOrigin: new gm.Point(c.ciudad === "manizales" ? 0 : 0, c.ciudad === "manizales" ? -2.6 : 2.6), fillColor: oculto ? "#ffffff" : "#c2500a", fillOpacity: oculto ? 1 : 0.25 + 0.75 * c.fuerza, strokeColor: oculto ? "#52666c" : "#c2500a", strokeWeight: 2 } });
       m.addListener("click", () => { elegir(c.ciudad); });
     });
     return mapa;
