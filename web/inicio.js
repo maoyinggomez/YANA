@@ -95,7 +95,7 @@
     caja.appendChild(el("p", { className: "cifras-corte suave chico" }, "Fuente: SECOP I y II en datos.gov.co, sin duplicados." + (r.actualizado_al ? " Consultado: " + String(r.actualizado_al).slice(0, 10) + "." : "")));
     if (d) {
       const tasas = d.ciudades.map((x) => x.trabajo_informal.valor);
-      document.getElementById("problema").textContent = "La GEIH estima empleo informal entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas áreas metropolitanas. Es contexto laboral, no un conteo de vendedores afectados. Con los datos públicos aún no se puede saber cuánta ayuda recibió cada persona.";
+      document.getElementById("problema").textContent = "Empleo informal según el DANE: entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas ciudades. Con los datos públicos de hoy no se sabe cuánta ayuda recibió cada comerciante: eso es lo que YANA registra.";
     }
   }
 
