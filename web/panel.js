@@ -179,7 +179,7 @@
     const tab = (k, t) => { const b = el("button", { type: "button", "aria-pressed": String(seccion === k) }, t); b.addEventListener("click", () => { seccion = k; elegido = null; pintar(true); }); return b; };
     const filtros = el("div", { className: "fichas", role: "group", "aria-label": "Ciudad", style: "margin-bottom:12px" }, [["", "Todas"], ["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]].map((c) => {
       const b = el("button", { type: "button", className: "ficha", "aria-pressed": String(ciudad === c[0]) }, c[1]); b.addEventListener("click", () => { ciudad = c[0]; elegido = null; pintar(true); }); return b; }));
-    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:#dde7e8" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Reclamos (" + porResponder.length + ")")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
+    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:var(--marca-cl)" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Reclamos (" + porResponder.length + ")")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
     const aqui = (x) => !ciudad || x.ciudad === ciudad;
     if (seccion === "casos") {
       const orden = porResponder.concat(datos.casos.filter((c) => !porResponder.includes(c)));

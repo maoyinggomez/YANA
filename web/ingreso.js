@@ -10,16 +10,24 @@
 
   /* Al completar los números se envía solo */
   function cifras(o) {
-    const c = el("input", { type: o.secreto ? "password" : "text", inputmode: "numeric", maxlength: String(o.n), className: "digitos", "aria-label": o.etiqueta,
-      placeholder: "•".repeat(o.n), autocomplete: o.secreto ? (o.nueva ? "new-password" : "current-password") : "one-time-code" });
-    const nodo = el("div", { className: "casillas" }, c);
-    const revisar = async () => {
-      c.value = c.value.replace(/\D/g, "");
-      if (c.value.length !== o.n || c.readOnly) return;
+    const c = el("input", { type: o.secreto ? "password" : "text", inputmode: o.teclado ? "none" : "numeric", maxlength: String(o.n), className: "digitos", "aria-label": o.etiqueta,
+      placeholder: o.pesos ? "$" : "•".repeat(o.n), autocomplete: o.secreto ? (o.nueva ? "new-password" : "current-password") : "one-time-code" });
+    const nodo = el("div", { className: "casillas" + (o.teclado ? " con-teclado" : "") + (o.n > 6 ? " largas" : "") }, c);
+    const revisar = async (fin) => {
+      c.value = c.value.replace(/\D/g, "").slice(0, o.n);
+      if ((o.pesos ? fin !== true : c.value.length !== o.n) || c.readOnly) return;
       c.readOnly = true;
       try { await o.listo(c.value); } finally { c.readOnly = false; }
     };
     c.addEventListener("input", revisar);
+    /* Teclado como el de marcar: el mismo orden que el celular */
+    if (o.teclado) {
+      const tecla = (t, f, clase, nombre) => { const b = el("button", { type: "button", className: "tecla " + (clase || ""), "aria-label": nombre || t }, t); b.addEventListener("click", f); return b; };
+      const marcar = (n) => () => { if (!c.readOnly && c.value.length < o.n) { c.value += n; revisar(); } };
+      nodo.appendChild(el("div", { className: "teclado" }, "123456789".split("").map((n) => tecla(n, marcar(n))).concat([
+        tecla("⌫", () => { if (!c.readOnly) c.value = c.value.slice(0, -1); }, "borrar", "Borrar"), tecla("0", marcar("0")),
+        o.pesos ? tecla("✔", () => revisar(true), "ok", "Listo") : el("span", {})])));
+    }
     nodo.vaciar = () => { c.value = ""; c.focus(); };
     nodo.llenar = (v) => { c.value = v; return revisar(); };
     nodo.enfocar = () => c.focus({ preventScroll: true });
