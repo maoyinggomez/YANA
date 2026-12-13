@@ -124,4 +124,13 @@
   }).catch(() => {});
 
   iniciar();
+  /* Para quien no lee bien: un botón grande que lee en voz alta lo principal. */
+  const escuchar = document.getElementById("hero-escuchar"), V = window.TC && window.TC.voz;
+  if (escuchar) {
+    if (!window.speechSynthesis || !V) escuchar.classList.add("oculto");
+    else escuchar.addEventListener("click", () => {
+      const h = document.querySelector(".inicio-hero");
+      V.decir([...h.querySelectorAll("h1, .hero-gratis, .hero-pasos p, .hero-transparencia")].map((n) => n.textContent).join(". ") + ". Para empezar, toque el botón rojo: Pedir mi apoyo.", true);
+    });
+  }
 })();
