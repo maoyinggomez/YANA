@@ -24,6 +24,8 @@ async def ciclo(_: FastAPI):
         vacia = con.execute("SELECT 1 FROM programa LIMIT 1").fetchone() is None
         if vacia and os.environ.get("CARGAR_EJEMPLOS") != "0":
             importar.cargar_ejemplos(con)
+            if seguridad.demo_abierta():
+                importar.cargar_personajes(con)
     finally:
         con.close()
     yield

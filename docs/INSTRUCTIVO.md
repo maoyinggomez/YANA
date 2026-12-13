@@ -1,5 +1,7 @@
 # TestimonioCo: instructivo paso a paso con tres IA
 
+> **Documento histórico de planificación.** La app ya está construida. Para usarla y probarla, vea [`README.md`](../README.md) y [`ACEPTACION.md`](ACEPTACION.md).
+
 **Para qué sirve:** construir la app entre `claude`, `codex` y `agy` sin que se pisen, con un plan que evita los problemas antes de que ocurran.
 
 > Escrito el sábado 12 de diciembre de 2026, 8:00 p. m. La entrega cierra el **domingo 13 a las 9:50 a. m.**
@@ -7,7 +9,7 @@
 
 **Cómo se usa**
 - Una persona del equipo sigue los pasos en orden y copia cada encargo en la IA que corresponde.
-- El detalle de los requerimientos está en `README.md`. **Si algo choca, manda este instructivo**, porque es más reciente.
+- El detalle de los requerimientos está en `REQUERIMIENTOS.md`. **Si algo choca, manda este instructivo**, porque es más reciente.
 - Ningún paso se da por terminado hasta que pasa su prueba.
 
 ## Contenido
@@ -86,7 +88,7 @@ La idea: **cuesta menos evitar una disputa que resolverla.**
 
 ## 3. Qué se agrega al README
 
-El `README.md` tiene los requerimientos RF1 a RF14. Se suman estos:
+`REQUERIMIENTOS.md` tiene los requerimientos RF1 a RF14. Se suman estos:
 
 | Nuevo | Qué es | Se acepta cuando | Prioridad |
 |---|---|---|---|

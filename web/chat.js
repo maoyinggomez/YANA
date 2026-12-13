@@ -416,6 +416,9 @@
     if (codigo) guardado.quitar(K_CODIGO);
     inicio();
   });
+  // Enlace directo desde la portada de la demostración: chat.html#TC-XXXX-XXXX
+  const enlace = decodeURIComponent(location.hash.slice(1));
+  if (/^TC-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(enlace)) { guardado.poner(K_CODIGO, enlace); history.replaceState(null, "", location.pathname); }
   const previo = guardado.leer(K_CODIGO);
   if (typeof previo === "string") abrirApoyo(previo); else { guardado.quitar(K_CODIGO); inicio(); }
 })();

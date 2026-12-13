@@ -192,3 +192,48 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
                         con=con, usuario=tercero)
         numero += 1
         registrar("pereira", "Alma Ríos", "FIC-000101")  # también está en el archivo de Cali
+
+
+PERSONAJES = []  # type: List[Dict[str, str]]
+
+
+def cargar_personajes(con: sqlite3.Connection) -> None:
+    """Solo en el servidor de demostración: Rosa y Carlos quedan listos en «¿Le llegó?».
+
+    Rosa (Pereira): la entidad reporta $1.000.000 sin código de entrega.
+    Carlos (Cali): la entidad reporta $1.000.000 con su código y el recibo R-0031.
+    """
+    from app import entregas, seguridad, solicitudes  # aquí para evitar un ciclo
+
+    del PERSONAJES[:]
+    with base.transaccion(con):
+        _crear_personajes(con, entregas, seguridad, solicitudes)
+
+
+def _crear_personajes(con: sqlite3.Connection, entregas: Any, seguridad: Any, solicitudes: Any) -> None:
+    gestor, operador = {"usuario": "gestor"}, {"usuario": "operador"}
+    millon = 1000000
+    for nombre, ciudad, doc, negocio in (("Rosa", "pereira", "FIC-000123", "comidas"),
+                                          ("Carlos", "cali", "FIC-000456", "bebidas")):
+        programa = con.execute("SELECT id FROM programa WHERE ciudad = ? ORDER BY id LIMIT 1", (ciudad,)).fetchone()
+        if programa is None:
+            return
+        codigo = solicitudes.registrar(solicitudes.Nueva(
+            autoriza=True, nombre=nombre, documento=doc, telefono="FIC-3" + doc[-6:], ciudad=ciudad,
+            barrio="Centro", tipo_negocio=negocio, perdida="puesto", tipo_apoyo="capital_semilla",
+            clave_idempotencia="personaje-" + nombre.lower()), con=con)["codigo"]
+        sid = con.execute("SELECT MAX(id) FROM solicitud").fetchone()[0]
+        eid = solicitudes.decidir(sid, solicitudes.Decision(
+            decision="aprobada", motivo="Cumple las reglas publicadas.", programa_id=programa["id"], valor=millon),
+            con=con, usuario=gestor)["entrega_id"]
+        if nombre == "Rosa":
+            entregas.registrar(eid, entregas.Registro(
+                prueba="ninguna", motivo_sin_codigo="No tenía el celular", valor=millon, lugar="Punto Centro",
+                clave_idempotencia="personaje-entrega-rosa"), con=con, usuario=operador)
+        else:
+            entregas.preparar(eid, entregas.Preparacion(valor=millon, lugar="Punto Centro"), con=con, usuario=operador)
+            cifrado = con.execute("SELECT codigo_cifrado FROM entrega WHERE id = ?", (eid,)).fetchone()[0]
+            entregas.registrar(eid, entregas.Registro(
+                prueba="codigo", codigo=seguridad.descifrar(cifrado), valor=millon, lugar="Punto Centro",
+                recibo="R-0031", clave_idempotencia="personaje-entrega-carlos"), con=con, usuario=operador)
+        PERSONAJES.append({"nombre": nombre, "ciudad": ciudad, "codigo": codigo})

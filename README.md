@@ -1,1 +1,87 @@
-# YANA
+# TestimonioCo
+
+**Cada apoyo, con prueba de que llegó.**
+
+GovTech Hackathon 2026 · Track Transparencia · Reto [«Apoyos que se pueden seguir»](https://hack.usecroma.com/retos/apoyos-que-se-pueden-seguir) (MinTIC)
+
+> **Demostración:** las personas, solicitudes y entregas son ficticias (Ley 1581). Los contratos de SECOP y las cifras del DANE son reales.
+
+## El problema, con datos reales
+
+- En Pereira, Cali y Manizales, **siete de cada diez personas** están en hogares con trabajo informal (DANE, IPM).
+- Tras el sismo, el desempleo subió en Pereira de **7,5 % a 9,6 %** y en Cali de **8,9 % a 9,8 %** (DANE, GEIH).
+- Hay **642 contratos** por el sismo. Solo uno es para entregar ayudas a vendedores informales, y en SECOP II su valor, lo facturado y lo pagado aparecen en **$0**. Eso no prueba que no se pagó: muestra que con datos públicos nadie puede saber cuánto llegó.
+
+## La solución
+
+1. **El comerciante pide el apoyo** desde un chat sencillo, con botones o con su voz. No necesita matrícula mercantil ni cuenta bancaria.
+2. **Registro único de las tres ciudades:** cruza los archivos de Cali, Pereira y Manizales y avisa de posibles duplicados **antes** de aprobar. Una persona decide, siempre con motivo.
+3. **La entrega deja una prueba:** un código de un solo uso que el comerciante da cuando tiene la ayuda en la mano, o una firma con testigo.
+4. **«¿Le llegó?»:** el comerciante confirma. Si las versiones no coinciden, se abre un caso. Ni la alcaldía ni el comerciante lo cierran solos: si no hay acuerdo, decide un tercero.
+5. **Tablero público** con cifras por ciudad, sin nombres, con descarga en CSV y reporte anónimo de irregularidades.
+
+**Para el gobierno:** el funcionario honesto puede demostrar que entregó. Para la ciudadanía: cuentas que cuadran.
+
+## Inteligencia artificial (Claude), siempre con respaldo
+
+| Dónde | Qué hace | Si falla |
+|---|---|---|
+| Chat | Entiende «me llegó la mitad y me cobraron 50 mil», escrito o dictado. La persona confirma antes de guardar | Botones |
+| Panel | Resume cada caso para el funcionario | Plantilla |
+| Tablero | Explica las cifras públicas en palabras sencillas | Cifras en frases cortas |
+
+La IA **no decide nada**: unas reglas fijas contrastan las versiones. Nunca recibe nombres, documentos ni teléfonos, y la frase que cita debe existir en el relato.
+
+## Accesible y liviana
+
+- Dictar por voz y escuchar los mensajes en voz alta.
+- Botones grandes, frases cortas y sin errores en la revisión automática de accesibilidad (axe, WCAG 2 AA).
+- En 3G simulado: máximo **60 KB** y **3,3 s** por página.
+
+## Métricas del reto (en el tablero)
+
+1. Comerciantes en un registro único de las tres ciudades.
+2. Apoyos que cualquiera puede consultar: qué, cuánto, cuándo y dónde, y cuántos confirmó quien recibió.
+
+## Probarla
+
+En la demostración publicada, la portada tiene atajos: **«Sea Rosa»** (entrega sin prueba) y **«Sea Carlos»** (código usado y recibo). El panel de funcionarios se abre sin clave.
+
+En su computador (Python 3.9 o más reciente):
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m app.configurar          # crea .env con claves locales
+.venv/bin/uvicorn app.main:app --port 8000  # abra http://localhost:8000
+```
+
+- Para la IA, agregue `ANTHROPIC_API_KEY` en `.env`.
+- Para actualizar los datos del DANE y SECOP vía Croma, agregue `CROMA_API_KEY` y ejecute `.venv/bin/python -m app.croma`.
+- Pruebas: `.venv/bin/python -m pytest`. Resultados de aceptación en [`docs/ACEPTACION.md`](docs/ACEPTACION.md).
+- Publicación: `render.yaml` (Render, plan gratuito, con `DEMO_ABIERTA=1`).
+
+## Datos y fuentes
+
+| Fuente | Uso |
+|---|---|
+| datos.gov.co, SECOP II | Contratos del sismo en las tres ciudades |
+| Croma: DANE GEIH e IPM, SECOP II | Desempleo, trabajo informal y expediente del contrato de Pereira |
+
+El tablero lee siempre una copia local con su fecha, así que funciona aunque las fuentes no respondan.
+
+## Privacidad
+
+- Documentos y teléfonos guardados como huella (HMAC-SHA256) y cifrados, nunca tal cual.
+- Grupos de menos de 5 personas se muestran como «menos de 5», también en el CSV.
+- Roles separados: quien entrega no aprueba.
+- No se consultan cédulas, antecedentes ni Sisbén, aunque las fuentes lo permitan.
+
+## Límites
+
+- Los registros de ciudad son ficticios: no hay integraciones institucionales en el evento.
+- El código reduce el engaño, pero no lo elimina si alguien presiona al comerciante.
+- La app muestra lo que reporta la entidad y lo que cuenta la persona; no rastrea el dinero en los bancos.
+- WhatsApp sería el siguiente canal; hoy es un chat web que funciona en celulares sencillos.
+
+Documentos: [`docs/PITCH.md`](docs/PITCH.md) (guion del video) · [`docs/REQUERIMIENTOS.md`](docs/REQUERIMIENTOS.md) (diseño completo).

@@ -8,6 +8,7 @@ Tres usos, y ninguno decide nada:
 Si no hay clave, no hay internet o la respuesta no sirve, la app sigue con botones y plantillas.
 Claude nunca recibe nombres, documentos ni teléfonos.
 """
+import logging
 import os
 import re
 import sqlite3
@@ -23,6 +24,7 @@ from app.casos import buscar_caso, ficha
 from app.seguridad import ErrorApp, requiere_rol, solicitud_actual
 
 router = APIRouter()
+registro = logging.getLogger("testimonioco.ia")
 MAXIMO = 100000000
 NOMBRES = {"no_llego": "la persona dice que no le llegó", "llego_incompleto": "dice que llegó incompleto",
            "valor_menor": "dice que recibió un valor menor", "cobro_indebido": "dice que le cobraron"}
@@ -76,7 +78,9 @@ def _llamar(instruccion: str, contenido: str, formato: Optional[Type[BaseModel]]
             return None
         texto = "".join(b.text for b in r.content if b.type == "text").strip()
         return texto or None
-    except Exception:  # cualquier falla de red, clave o formato: la app sigue sin IA
+    except Exception as e:  # cualquier falla de red, clave o formato: la app sigue sin IA
+        # Al registro va solo el tipo de error, nunca el relato ni datos de personas.
+        registro.warning("IA no disponible (%s): %s", type(e).__name__, str(e)[:200])
         return None
 
 

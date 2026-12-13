@@ -156,8 +156,12 @@ class Ingreso(BaseModel):
 
 
 @router.get("/demo")
-def demo() -> Dict[str, bool]:
-    return {"abierta": demo_abierta()}
+def demo() -> Dict[str, Any]:
+    """En la demostración publicada, también los códigos de Rosa y Carlos (personajes ficticios)."""
+    if not demo_abierta():
+        return {"abierta": False, "personajes": []}
+    from app.importar import PERSONAJES
+    return {"abierta": True, "personajes": PERSONAJES}
 
 
 @router.post("/sesion")

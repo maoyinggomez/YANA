@@ -15,6 +15,7 @@ Revisado el 13 de diciembre de 2026. **71 pruebas automáticas pasan** (`python 
 | «Sí, completo» → confirmada, sin caso | ✅ | `test_confirmada_y_reclamo_posterior` |
 | Rosa: sin código, llegó la mitad y hubo cobro → la entidad debe probar | ✅ | `test_rosa_la_entidad_debe_probar` |
 | Carlos: código usado, dice que no llegó → el tercero concluye «entrega comprobada» | ✅ | `test_carlos_el_tercero_decide` |
+| Rosa y Carlos listos con un clic desde la portada (modo demostración) | ✅ Historia completa de Carlos recorrida en el navegador | `test_rosa_y_carlos_listos_en_le_llego` |
 | Relato que no se entiende → vuelve a preguntar | ✅ | `test_relato_confuso_vuelve_a_preguntar`, `test_frase_inventada_no_sirve` |
 | Un reclamo no crea otro pago ni quita el apoyo | ✅ | `test_un_reclamo_no_crea_otro_pago_ni_quita_el_apoyo` |
 | La entidad no cierra sola un caso; el operador no ve quién reclamó | ✅ | `test_roles_separados` |
