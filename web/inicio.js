@@ -23,7 +23,7 @@
 
   /* Capas: las tres primeras son datos reales. */
   const CAPAS = [
-    { id: "contratos", nombre: "Coincidencias en SECOP", fuente: "SECOP I y II · datos.gov.co", real: true, puntos: () => {
+    { id: "contratos", nombre: "Contratos que mencionan el sismo", fuente: "SECOP · datos.gov.co", real: true, puntos: () => {
       const r = datos.contratos; if (!r) return [];
       const max = Math.max.apply(null, r.resumen.map((x) => x.valor));
       return r.resumen.filter((x) => CENTROS[x.ciudad]).map((x) => {
@@ -34,14 +34,14 @@
           enlace: "./apoyos.html?vista=contratos&ciudad=" + x.ciudad, textoEnlace: "Ver los contratos" });
       });
     } },
-    { id: "informal", nombre: "Empleo informal", fuente: "DANE, GEIH, trimestre ago-oct 2026 (encuesta: estimación, no conteo)", real: true, puntos: () => {
+    { id: "informal", nombre: "Empleo informal", fuente: "DANE · estimación ago–oct 2026", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => Object.assign(base(x.ciudad), {
         rotulo: Math.round(x.trabajo_informal.valor) + "%", tam: x.trabajo_informal.valor / 60, color: "#7a5600",
         titulo: x.trabajo_informal.territorio + ": " + pct(x.trabajo_informal.valor) + " de población ocupada informal",
         lineas: ["Proporción de la población ocupada con empleo informal.", x.trabajo_informal.fuente + "."], enlace: "./tablero.html#reales", textoEnlace: "Ver las cifras del DANE" }));
     } },
-    { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE, GEIH (encuesta: estimación, antes y después del sismo)", real: true, puntos: () => {
+    { id: "desempleo", nombre: "Desempleo tras el sismo", fuente: "DANE · estimación antes/después", real: true, puntos: () => {
       const d = datos.dane; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const a = x.desempleo.antes, u = x.desempleo.ultimo, sube = u.valor > a.valor;
@@ -51,7 +51,7 @@
           enlace: "./tablero.html#reales", textoEnlace: "Ver la serie completa" });
       });
     } },
-    { id: "entregas", nombre: "Entregas registradas en YANA", fuente: "registros de prueba", real: false, puntos: () => {
+    { id: "entregas", nombre: "Entregas en YANA", fuente: "Registros de prueba", real: false, puntos: () => {
       const d = datos.demo; if (!d) return [];
       return d.ciudades.filter((x) => CENTROS[x.ciudad]).map((x) => {
         const s = x.semaforo, n = (k) => (typeof s[k] === "number" ? s[k] : "menos de 5");
@@ -77,8 +77,7 @@
   }
   function nota() {
     const corte = capa.id === "contratos" && datos.contratos && datos.contratos.actualizado_al ? " Consultado: " + String(datos.contratos.actualizado_al).slice(0, 10) + "." : "";
-    document.getElementById("fuente-mapa").textContent = (capa.real ? "Dato oficial: " : "Registro de prueba (personas inventadas): ") + capa.fuente + "." + corte +
-      " Cada círculo es una ciudad entera, no un lugar exacto. El tamaño solo compara ciudades: no son personas afectadas ni entregas confirmadas." + (control && control.fuente ? " " + control.fuente + "." : "");
+    document.getElementById("fuente-mapa").textContent = (capa.real ? "Dato oficial" : "Registro de prueba") + " · " + capa.fuente + "." + corte + " Cada círculo es una ciudad.";
   }
 
   function cifras() {
@@ -109,7 +108,7 @@
     control = await window.YanaMapa.pintar(document.getElementById("mapa"), capa.puntos(), mostrarFicha);
     control.alCambiarFuente = nota;
     leyenda(); nota();
-    if (window.matchMedia("(max-width: 720px)").matches) document.getElementById("leyenda-plegable").open = false;
+    if (window.matchMedia("(max-width: 960px)").matches) document.getElementById("leyenda-plegable").open = false;
   }
 
   /* Atajos de prueba: Rosa y Carlos, listos en «¿Le llegó?». */
