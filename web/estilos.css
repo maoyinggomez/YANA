@@ -173,3 +173,12 @@ details.caja{display:block;padding:8px 22px}details.caja[open]{padding-bottom:20
 #escuchar{white-space:nowrap}#escuchar[aria-pressed=true]{background:var(--bien-cl);color:var(--bien)}
 .explica{background:#fff;border-left:6px solid var(--marca);border-radius:var(--r);padding:20px;display:grid;gap:12px;box-shadow:var(--sombra)}
 .explica p{font-size:1.15rem;line-height:1.5}
+
+/* Guía de 4 pasos en la portada */
+.guia{background:#fff;border-radius:var(--r);padding:22px;box-shadow:var(--sombra);display:grid;gap:12px}
+.guia ol{margin:0;padding:0;list-style:none;counter-reset:p;display:grid;gap:10px}
+.guia li{counter-increment:p}
+.guia a{display:grid;grid-template-columns:44px 1fr;gap:2px 12px;align-items:center;padding:12px;border-radius:10px;border:2px solid var(--linea);color:inherit;text-decoration:none;min-height:56px}
+.guia a::before{content:counter(p);grid-row:span 2;width:40px;height:40px;border-radius:50%;background:var(--marca);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.2rem}
+.guia a:hover,.guia a:focus-visible{border-color:var(--marca);outline:none}
+.guia span{color:var(--suave)}

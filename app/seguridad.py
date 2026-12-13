@@ -38,12 +38,25 @@ class ErrorApp(Exception):
 def cargar_env() -> None:
     """Lee .env sin reemplazar lo que ya esté en el entorno."""
     ruta = RAIZ / ".env"
-    if not ruta.exists():
-        return
-    for linea in ruta.read_text(encoding="utf-8").splitlines():
-        nombre, signo, valor = linea.strip().partition("=")
-        if signo and not nombre.startswith("#") and valor.strip():
-            os.environ.setdefault(nombre.strip(), valor.strip())
+    if ruta.exists():
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
+            nombre, signo, valor = linea.strip().partition("=")
+            if signo and not nombre.startswith("#") and valor.strip():
+                os.environ.setdefault(nombre.strip(), valor.strip())
+    if os.environ.get("DEMO_ABIERTA") == "1":
+        # Servidor de demostración: base temporal con datos ficticios, claves nuevas en cada arranque.
+        import secrets
+        from cryptography.fernet import Fernet
+        for nombre, valor in (("HMAC_KEY", secrets.token_hex(32)), ("CIFRADO_KEY", Fernet.generate_key().decode()),
+                              ("CLAVE_GESTOR", secrets.token_urlsafe(9)), ("CLAVE_OPERADOR", secrets.token_urlsafe(9)),
+                              ("CLAVE_TERCERO", secrets.token_urlsafe(9))):
+            if not os.environ.get(nombre):
+                os.environ[nombre] = valor
+
+
+def demo_abierta() -> bool:
+    """Solo en el servidor publicado para el jurado: se entra a cada rol sin clave. Todo es ficticio."""
+    return os.environ.get("DEMO_ABIERTA") == "1"
 
 
 def _clave(nombre: str) -> bytes:
@@ -142,9 +155,16 @@ class Ingreso(BaseModel):
     clave: str
 
 
+@router.get("/demo")
+def demo() -> Dict[str, bool]:
+    return {"abierta": demo_abierta()}
+
+
 @router.post("/sesion")
 def abrir_sesion(ingreso: Ingreso) -> Dict[str, str]:
     datos = USUARIOS.get(ingreso.usuario)
+    if datos and demo_abierta() and not ingreso.clave:
+        return {"token": crear_token(ingreso.usuario), "rol": datos[0], "nombre": datos[1]}
     esperada = os.environ.get(datos[2], "") if datos else ""
     correcta = hmac.compare_digest(esperada.encode(), ingreso.clave.encode())
     if not datos or not esperada or not correcta:

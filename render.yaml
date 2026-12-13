@@ -1,0 +1,18 @@
+# Publicación de demostración en Render (https://render.com). Datos ficticios; base temporal.
+services:
+  - type: web
+    name: testimonioco
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DEMO_ABIERTA
+        value: "1"
+      - key: DB_PATH
+        value: /tmp/testimonioco.db
+      - key: ANTHROPIC_API_KEY
+        sync: false

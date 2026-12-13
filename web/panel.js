@@ -68,6 +68,14 @@
     });
     raiz.appendChild(el("div", { className: "ingreso" }, f));
     clave.focus();
+    API.estadoDemo().then((d) => {
+      if (!d.abierta || rol !== r[0]) return;
+      const quien = rol;
+      f.insertBefore(el("p", { className: "nota nota-bien" }, "Demostración: los datos son ficticios. Puede entrar sin clave."), f.children[2]);
+      f.appendChild(el("button", { type: "button", className: "b ancho", onclick: async () => {
+        try { sesiones[quien] = await API.iniciarSesion(quien, ""); guardar(); dibujar(); } catch (e) { aviso(e.mensaje, true); }
+      } }, "Entrar sin clave"));
+    }).catch(() => {});
   }
   async function traer() {
     if (rol === "gestor") {
