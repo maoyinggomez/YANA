@@ -139,7 +139,7 @@ def caso_del_comerciante(con: sqlite3.Connection, entrega_id: int) -> Optional[D
     if c is None:
         return None
     visibles = ("id", "estado", "que_no_coincide", "quien_prueba", "responsable", "fecha_limite",
-                "respuesta", "prueba_aportada", "decision", "motivo_decision")
+                "valor_reportado", "valor_confirmado", "prueba_que_falta", "respuesta", "prueba_aportada", "decision", "motivo_decision")
     completa = ficha(c)
     caso = {k: completa[k] for k in visibles}
     caso["puede_responder"] = c["estado"] == "respondido"

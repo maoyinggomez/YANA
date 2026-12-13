@@ -137,6 +137,9 @@ def test_prevencion_antes_de_dar_el_codigo(app_):
     assert app_.entregar(entrega, "codigo", codigo=codigo).json()["error"]["codigo"] == "sin_preparar"
     app_.preparar(entrega)
     assert app_.mio(persona)["entrega_preparada"]["alerta"] is None
+    fila = app_.c.get("/api/operador/entregas", headers=app_.rol["operador"]).json()[0]
+    assert fila["estado"] == "por_retirar"
+    assert fila["entrega_preparada"] == {"valor": MILLON, "lugar": "Punto Centro"}
     assert app_.preparar(entrega, MILLON + 1).status_code == 409
 
 
