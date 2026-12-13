@@ -25,6 +25,90 @@
   }
   const falla = (e, otra) => { limpiar(vista); vista.appendChild(el("div", { className: "caja" }, [el("p", {}, e.mensaje), boton("Intentar de nuevo", otra)])); };
 
+
+
+  /* ---------- Google Maps: se usa si hay clave y carga; si no, queda el mapa SVG ---------- */
+  const CENTROS = { cali: { lat: 3.4516, lng: -76.532 }, pereira: { lat: 4.8133, lng: -75.6961 }, manizales: { lat: 5.0703, lng: -75.5138 } };
+  let promesaGoogle = null;
+  function cargarGoogle() {
+    if (promesaGoogle) return promesaGoogle;
+    promesaGoogle = API.obtenerConfigPublica().then((c) => new Promise((ok, no) => {
+      if (!c.google_maps_key) { no(new Error("sin clave")); return; }
+      if (window.google && window.google.maps) { ok(window.google.maps); return; }
+      window.__tcMapaListo = () => ok(window.google.maps);
+      window.gm_authFailure = () => { no(new Error("clave rechazada")); window.dispatchEvent(new Event("tc-mapa-fallo")); };
+      const t = document.createElement("script");
+      t.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(c.google_maps_key) + "&callback=__tcMapaListo&loading=async&language=es&region=CO";
+      t.async = true; t.onerror = () => no(new Error("sin conexión"));
+      document.head.appendChild(t);
+      setTimeout(() => no(new Error("tardó demasiado")), 8000);
+    }));
+    promesaGoogle.catch(() => { /* se queda en null solo si falla la carga; con la clave rechazada no se reintenta */ });
+    return promesaGoogle;
+  }
+  function mapaGoogle(gm, contenedor, ciudades, elegir, pintarPanel) {
+    const mapa = new gm.Map(contenedor, { center: { lat: 4.25, lng: -76.0 }, zoom: 8, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: "cooperative" });
+    ciudades.forEach((c) => {
+      if (!CENTROS[c.ciudad]) return;
+      const oculto = c.fuerza === null;
+      const m = new gm.Marker({ map: mapa, position: CENTROS[c.ciudad], title: etiquetaCiudad(c.ciudad), label: { text: etiquetaCiudad(c.ciudad), color: "#13262b", fontWeight: "700", fontSize: "14px" },
+        icon: { path: gm.SymbolPath.CIRCLE, scale: 11, labelOrigin: new gm.Point(c.ciudad === "manizales" ? 0 : 0, c.ciudad === "manizales" ? -2.6 : 2.6), fillColor: oculto ? "#ffffff" : "#c2500a", fillOpacity: oculto ? 1 : 0.25 + 0.75 * c.fuerza, strokeColor: oculto ? "#52666c" : "#c2500a", strokeWeight: 2 } });
+      m.addListener("click", () => { elegir(c.ciudad); });
+    });
+    return mapa;
+  }
+
+  /* ---------- mapa esquemático (SVG, sin servicios externos) ---------- */
+  const SVGNS = "http://www.w3.org/2000/svg", PUNTOS = { cali: [75, 295, "left"], pereira: [190, 105, "left"], manizales: [225, 55, "left"] };
+  let elegida = "";
+  function sv(tag, attrs, hijos) {
+    const n = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach((k) => n.setAttribute(k === "className" ? "class" : k, attrs[k]));
+    (hijos || []).forEach((h) => n.appendChild(typeof h === "string" ? document.createTextNode(h) : h));
+    return n;
+  }
+  /* ciudades: [{ciudad, fuerza (0 a 1 o null), lineas: [[etiqueta, valor]]}] */
+  function mapa(titulo, nota, ciudades) {
+    const panel = el("div", { className: "mapa-panel", "aria-live": "polite" });
+    const dibujo = sv("svg", { viewBox: "0 0 300 360", role: "group", "aria-label": titulo, className: "mapa-svg" });
+    function pintarPanel() {
+      limpiar(panel);
+      const c = ciudades.find((x) => x.ciudad === elegida);
+      if (!c) { panel.appendChild(el("p", { className: "suave" }, "Toque una ciudad para ver sus cifras.")); return; }
+      panel.appendChild(el("h3", {}, etiquetaCiudad(c.ciudad)));
+      panel.appendChild(el("ul", { className: "ley" }, c.lineas.map((l) => el("li", {}, [l[0], el("b", { className: "num" }, l[1])]))));
+    }
+    function pintar() {
+      while (dibujo.firstChild) dibujo.removeChild(dibujo.firstChild);
+      dibujo.appendChild(sv("rect", { x: 4, y: 4, width: 292, height: 352, rx: 18, className: "mapa-fondo" }));
+      ciudades.forEach((c) => {
+        const p = PUNTOS[c.ciudad]; if (!p) return;
+        const sel = c.ciudad === elegida, oculto = c.fuerza === null;
+        const g = sv("g", { tabindex: "0", role: "button", "aria-pressed": String(sel), "aria-label": etiquetaCiudad(c.ciudad) + ". " + c.lineas.map((l) => l[0] + ": " + l[1]).join(". "), className: "mapa-ciudad" + (sel ? " sel" : "") }, [
+          sv("circle", { cx: p[0], cy: p[1], r: sel ? 26 : 22, className: oculto ? "mapa-punto vacio" : "mapa-punto", "fill-opacity": oculto ? 1 : (0.25 + 0.75 * c.fuerza).toFixed(2) }),
+          sv("text", { x: p[0] + (p[2] === "left" ? -32 : 32), y: p[1] + 5, "text-anchor": p[2] === "left" ? "end" : "start", className: "mapa-texto" }, [etiquetaCiudad(c.ciudad)])]);
+        const elegir = () => { elegida = sel ? "" : c.ciudad; pintar(); pintarPanel(); };
+        g.addEventListener("click", elegir);
+        g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegir(); } });
+        dibujo.appendChild(g);
+      });
+    }
+    pintar(); pintarPanel();
+    const cuerpo = el("div", { className: "mapa-cuerpo" }, [dibujo, panel]);
+    const pie = el("p", { className: "suave chico" }, nota + " Mapa esquemático: no está a escala y no muestra personas ni barrios. Más oscuro, más atención.");
+    cargarGoogle().then((gm) => {
+      const caja = el("div", { className: "mapa-google", role: "region", "aria-label": titulo + ". Mapa de Google" });
+      cuerpo.replaceChild(caja, dibujo);
+      window.addEventListener("tc-mapa-fallo", () => {
+        if (caja.parentNode === cuerpo) cuerpo.replaceChild(dibujo, caja);
+        pie.textContent = nota + " Mapa esquemático: Google Maps no está disponible. No está a escala y no muestra personas ni barrios.";
+      }, { once: true });
+      mapaGoogle(gm, caja, ciudades, (ciudad) => { elegida = ciudad; pintarPanel(); }, pintarPanel);
+      pie.textContent = nota + " Mapa de Google: solo marca las ciudades, no personas ni barrios. Más oscuro, más atención.";
+    }).catch(() => {});
+    return el("section", { className: "caja mapa" }, [el("h2", {}, titulo), cuerpo, pie]);
+  }
+
   /* ---------- demostración ---------- */
   let demoEnCurso = false;
   async function demo() {
@@ -48,6 +132,11 @@
       el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
       el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
     if (d.metricas) vista.appendChild(metas(d.metricas));
+    vista.appendChild(mapa("Mapa de entregas por revisar", "Datos ficticios. Color: parte de las entregas sin confirmar o en disputa.", d.ciudades.map((c) => {
+      const s = c.semaforo, ok = ["reportados", "pendientes", "en_disputa"].every((k) => typeof s[k] === "number") && s.reportados > 0;
+      return { ciudad: c.ciudad, fuerza: ok ? (s.pendientes + s.en_disputa) / s.reportados : null,
+        lineas: [["Entregas reportadas", formatoCifraPublica(s.reportados)]].concat(SEM.map((x) => [x[1], formatoCifraPublica(s[x[0]])]), [["Dinero destinado", millones(c.dinero.destinado)]]) };
+    })));
     vista.appendChild(el("div", { className: "cajas" }, d.ciudades.map((c) => el("article", { className: "caja", "data-ciudad": c.ciudad }, [
       el("div", { className: "cab" }, [el("h2", {}, etiquetaCiudad(c.ciudad)), el("span", { className: "suave" }, c.semaforo.reportados === null ? "Total oculto" : c.semaforo.reportados + " entregas")]),
       tira(SEM.map((s) => [c.semaforo[s[0]], s[2]]), "Respuestas en " + etiquetaCiudad(c.ciudad)),
@@ -145,12 +234,15 @@
     const total = reales.resumen.reduce((a, r) => a + r.valor, 0), max = Math.max(...reales.resumen.map((r) => r.valor));
     const informales = todos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
     vista.appendChild(el("header", { className: "titular" }, [
-      el("span", { className: "et et-bien sello" }, "Contratos reales de SECOP II"),
+      el("span", { className: "et et-bien sello" }, reales.origen === "croma" ? "Datos reales vía API de Croma" : "Contratos reales de SECOP II (datos.gov.co)"),
       el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
-      el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial.")]));
+      el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial."),
+      el("p", { className: "suave" }, Object.keys(reales.por_plataforma || {}).map((k) => reales.por_plataforma[k] + " de " + k).join(" · "))]));
     if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
     if (dane) pintarExplicacion();
     if (dane) pintarDane();
+    vista.appendChild(mapa("Mapa de contratos", "Datos reales (" + reales.fuente + "). Color: valor contratado.", reales.resumen.map((r) => ({ ciudad: r.ciudad, fuerza: max ? r.valor / max : 0,
+      lineas: [["Contratos", String(r.contratos)], ["Valor", millones(Math.round(r.valor / 1e6) * 1e6)]] }))));
     const lista = el("div", { className: "contratos" });
     const barras = el("div", { className: "barras" });
     function pintarBarras() {
@@ -172,7 +264,7 @@
         const bonito = o.charAt(0).toUpperCase() + o.slice(1);
         lista.appendChild(el("article", { className: "contrato" }, [el("span", {}, [el("b", {}, c.nombre_entidad), el("b", { className: "num" }, m === null ? "Sin dato" : formatoPesos(m))]),
           bonito.length > 130 ? el("details", {}, [el("summary", { style: "font-weight:400;color:inherit" }, bonito.slice(0, 120) + "…"), el("p", {}, bonito)]) : el("p", {}, bonito),
-          el("p", { className: "suave chico" }, [etiquetaCiudad(c.ciudad), formatoFecha(String(c.fecha_de_firma || "").slice(0, 10)), c.estado_contrato, c.id_contrato].filter(Boolean).join(" · "))]));
+          el("p", { className: "suave chico" }, [c.plataforma, etiquetaCiudad(c.ciudad), formatoFecha(String(c.fecha_de_firma || "").slice(0, 10)), c.estado_contrato, c.id_contrato].filter(Boolean).join(" · "))]));
       });
       if (f.length > cuantos) lista.appendChild(boton("Ver más", () => { cuantos += 20; pintarLista(); }));
     }

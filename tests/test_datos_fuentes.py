@@ -44,3 +44,65 @@ def test_valor_contractual_ausente_se_guarda_como_null(con):
     from app.fuentes import guardar_contratos
     guardar_contratos(con, [{"id_contrato":"sin-valor"}], fuente="fuente")
     assert con.execute("SELECT valor FROM contrato_publico WHERE id_contrato='sin-valor'").fetchone()[0] is None
+
+
+def _croma_falso(monkeypatch, fuentes, filas_por_depto, visto=None):
+    import json
+    class Resp:
+        def __init__(self, data): self.data = data
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self): return json.dumps({"data": {"results": self.data}}).encode()
+    def abrir(req, timeout):
+        cuerpo = json.loads(req.data.decode())
+        if visto is not None:
+            visto.append((req.full_url, req.get_header("Authorization"), cuerpo))
+        return Resp(filas_por_depto.get(cuerpo["department"], []))
+    monkeypatch.setattr(fuentes, "urlopen", abrir)
+
+
+FILA_CROMA = {"id": "secop_ii:1", "entity": "Alcaldía", "entity_city": "Pereira", "sign_date": "2026-09-01",
+              "value": 500, "status": "Celebrado", "object": "Apoyo sismo", "provider": "Persona X",
+              "provider_document": "123"}
+
+
+def test_croma_se_convierte_a_columnas_permitidas_y_usa_la_clave(monkeypatch):
+    from app import fuentes
+    visto = []
+    _croma_falso(monkeypatch, fuentes, {"Risaralda": [FILA_CROMA, dict(FILA_CROMA, entity_city="Dosquebradas", id="x")]}, visto)
+    filas = fuentes.descargar_croma("clave-de-prueba")
+    assert [f["id_contrato"] for f in filas] == ["secop_ii:1"]  # solo las tres ciudades, sin repetidos
+    assert filas[0]["valor_del_contrato"] == 500 and filas[0]["ciudad"] == "Pereira"
+    assert "provider" not in filas[0] and "123" not in str(filas)
+    assert visto[0][0] == "https://api.croma.run/co/secop/contracts-search/v1"
+    assert visto[0][1] == "Bearer clave-de-prueba"
+    assert visto[0][2]["from_date"] == "2026-08-10"
+
+
+def test_actualizar_usa_croma_si_hay_clave(monkeypatch, tmp_path, con):
+    from app import fuentes
+    monkeypatch.setenv("CROMA_API_KEY", "k")
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "c.json")
+    _croma_falso(monkeypatch, fuentes, {"Risaralda": [FILA_CROMA]})
+    assert fuentes.actualizar_copia(con) == 1
+    assert con.execute("SELECT fuente FROM contrato_publico").fetchone()[0] == fuentes.FUENTE_CROMA
+
+
+def test_si_croma_falla_se_usa_datos_gov(monkeypatch, tmp_path, con):
+    from app import fuentes
+    monkeypatch.setenv("CROMA_API_KEY", "k")
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "c.json")
+    def mal(*a): raise OSError("sin red")
+    monkeypatch.setattr(fuentes, "descargar_croma", mal)
+    monkeypatch.setattr(fuentes, "descargar", lambda: [{"id_contrato": "D", "valor_del_contrato": "5"}])
+    assert fuentes.actualizar_copia(con) == 1
+    assert con.execute("SELECT fuente FROM contrato_publico").fetchone()[0] == fuentes.FUENTE
+
+
+def test_sin_clave_no_se_llama_a_croma(monkeypatch, tmp_path, con):
+    from app import fuentes
+    monkeypatch.delenv("CROMA_API_KEY", raising=False)
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "c.json")
+    monkeypatch.setattr(fuentes, "descargar_croma", lambda k: (_ for _ in ()).throw(AssertionError("no debe llamarse")))
+    monkeypatch.setattr(fuentes, "descargar", lambda: [{"id_contrato": "D"}])
+    assert fuentes.actualizar_copia(con) == 1

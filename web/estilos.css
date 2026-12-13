@@ -266,3 +266,18 @@ dialog{border:2px solid var(--tinta);border-radius:2px;box-shadow:7px 7px 0 rgba
 .guia{grid-column:2;background:var(--papel);border:2px solid var(--tinta);border-radius:2px;box-shadow:5px 5px 0 var(--marca)}
 .guia a{border-color:var(--linea);border-radius:2px}.guia a::before{border-radius:2px;background:var(--marca);transform:rotate(-3deg)}
 @media(max-width:800px){.guia{grid-column:1}}
+
+/* Mapa esquemático */
+.mapa-cuerpo{display:grid;gap:16px;grid-template-columns:minmax(0,320px) 1fr;align-items:start}
+.mapa-svg{width:100%;height:auto;max-height:420px}
+.mapa-fondo{fill:var(--marca-cl);stroke:var(--linea)}
+.mapa-punto{fill:var(--disputa);stroke:var(--disputa);stroke-width:2}
+.mapa-punto.vacio{fill:var(--papel);stroke:var(--suave);stroke-dasharray:4 3}
+.mapa-ciudad{cursor:pointer;outline:none}
+.mapa-ciudad:focus-visible .mapa-punto,.mapa-ciudad.sel .mapa-punto{stroke:var(--tinta);stroke-width:4}
+.mapa-texto{font:700 15px system-ui,sans-serif;fill:var(--tinta)}
+.mapa-panel{min-height:120px}
+@media (max-width:640px){.mapa-cuerpo{grid-template-columns:1fr}}
+.mapa-google{width:100%;height:420px;border-radius:12px;overflow:hidden}
+@media (max-width:640px){.mapa-google{height:320px}}
+@media (min-width:641px){.mapa-cuerpo:has(.mapa-google){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}

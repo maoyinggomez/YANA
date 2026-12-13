@@ -1,11 +1,11 @@
 # YANA
 
-## 6. Reglas para las tres IA
+## 6. Reglas de trabajo
 
-Claude guarda esta sección como `AGENTS.md` en el paso 3. Las tres la leen antes de empezar.
+**Desde el 12 de diciembre de 2026 el proyecto lo construye solo Claude Code.** Claude puede editar cualquier archivo, incluidos los que antes eran de Codex y agy. Se mantienen las reglas de calidad, seguridad y honestidad.
 
 1. Lee `AGENTS.md`, `docs/INSTRUCTIVO.md` y la parte de `docs/REQUERIMIENTOS.md` que te toca.
-2. Edita **solo tus archivos**. Si necesitas otro, escribe un pedido en `docs/`.
+2. Puedes editar cualquier archivo del proyecto. Cambia solo lo que el encargo necesita.
 3. No cambies el contrato de la sección 7 por tu cuenta.
 4. El Mac tiene **Python 3.9**: usa `Optional[str]`, no `str | None`, ni `match`.
 5. No agregues librerías sin pedirlo. En las pantallas, ninguna.
@@ -28,19 +28,7 @@ SIMULADO: qué no es real
 PEDIDOS: qué necesito de otra IA
 ```
 
-### Dueño de cada archivo
-
-| Archivo | Dueño |
-|---|---|
-| `app/main.py`, `app/base.py`, `app/seguridad.py`, `requirements.txt` | Claude |
-| `app/solicitudes.py`, `app/entregas.py`, `app/contraste.py`, `app/bolsas.py`, `app/casos.py`, `app/ia.py` | Claude |
-| `app/importar.py`, `app/duplicados.py`, `app/publico.py`, `app/fuentes.py`, `datos/` | Codex |
-| `web/` completa | agy |
-| `tests/test_nucleo_*.py` | Claude |
-| `tests/test_datos_*.py`, `tests/test_publico_*.py`, `tests/test_seguridad_*.py` | Codex |
-| `AGENTS.md`, `docs/` | Claude |
-
-Si una IA necesita un cambio en un archivo ajeno, lo escribe en `docs/pedidos-claude.md`, `docs/pedidos-codex.md` o `docs/pedidos-agy.md`, **según quién lo pide**.
+Los pedidos en `docs/pedidos-*.md` ya no hacen falta.
 
 ## Aclaraciones de la base (completan el contrato)
 

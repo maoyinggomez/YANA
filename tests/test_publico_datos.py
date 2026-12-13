@@ -138,3 +138,25 @@ def test_metricas_del_reto_sin_reconstruir_grupos_pequenos(cliente, con):
     assert r["repetidas_entre_fuentes"] == "menos de 5"
     assert isinstance(r["personas_unicas"], str) and "registros" not in r
     assert a["reportados"] == a["consultables"] and 0 < a["confirmados_por_quien_recibe"] < a["reportados"]
+
+
+def test_contratos_dicen_su_plataforma_y_si_vienen_de_croma(cliente, con, monkeypatch, tmp_path):
+    from app import fuentes
+    monkeypatch.setattr(fuentes, "COPIA", tmp_path / "no.json")
+    filas = [{"id_contrato": "secop_i:1", "ciudad": "Cali"}, {"id_contrato": "secop_ii:2", "ciudad": "Cali"},
+             {"id_contrato": "CO1.PCCNTR.3", "ciudad": "Cali"}]
+    fuentes.guardar_contratos(con, filas, fuente=fuentes.FUENTE_CROMA)
+    d = cliente.get("/api/publico/contratos").json()
+    assert d["origen"] == "croma"
+    assert sorted(c["plataforma"] for c in d["contratos"]) == ["SECOP I", "SECOP II", "SECOP II"]
+    assert d["por_plataforma"] == {"SECOP I": 1, "SECOP II": 2}
+
+
+def test_config_publica_entrega_solo_la_clave_del_mapa(cliente, monkeypatch):
+    monkeypatch.setenv("GOOGLE_MAPS_KEY", "clave-mapa")
+    monkeypatch.setenv("CROMA_API_KEY", "secreta-croma")
+    r = cliente.get("/api/publico/config")
+    assert r.json() == {"google_maps_key": "clave-mapa"}
+    assert "secreta-croma" not in r.text
+    monkeypatch.setenv("GOOGLE_MAPS_KEY", "")
+    assert cliente.get("/api/publico/config").json() == {"google_maps_key": None}
