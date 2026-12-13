@@ -57,3 +57,13 @@ Si una IA necesita un cambio en un archivo ajeno, lo escribe en `docs/pedidos-cl
 - Dueño de `app/configurar.py` y `tests/conftest.py`: Claude.
 - Primera vez en cada carpeta: `python -m app.configurar` crea un `.env` local.
 - Pruebas: `~/Desktop/testimonioco/.venv/bin/python -m pytest`
+
+## Agregados del núcleo (E2)
+
+- `GET /api/gestor/programas`: programas con `id`, `ciudad`, `nombre`, `fecha_limite` y sus cuentas. El panel lo usa para elegir `programa_id`.
+- `GET /api/mi-apoyo` trae además `numero_entrega` (la persona lo dice en el punto de entrega), `valor_reportado`, `vence` y `motivo`.
+- Para registrar con `codigo`, la entrega debe estar **preparada con ese mismo valor**: la persona lo ve antes. `firma_testigo` exige `recibo` (número del acta).
+- `decision: en_revision` sobre una solicitud no aprobada la reabre.
+- Si se entrega menos de lo aprobado, el resto vuelve a `sin_asignar`.
+- Sin respuesta en 3 días: `sin_respuesta`. Caso sin acuerdo en 15 días: pasa al tercero.
+- `POST /api/mi-apoyo/interpretar` responde 503 `ia_no_disponible` mientras no haya IA: la pantalla muestra los botones.
