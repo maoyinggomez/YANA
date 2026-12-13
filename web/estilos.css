@@ -731,3 +731,5 @@ h2,h3,h4{font-weight:700}
 .rostro-paso .nota{width:100%;margin:0}
 .rostro-paso .b{min-width:260px;justify-content:center}
 .formulario form{background:#fff;border:1px solid rgba(33,30,26,.12)!important;border-radius:18px!important;box-shadow:0 4px 16px rgba(33,30,26,.06)!important}
+.olvido{text-align:center;margin:0}
+.boton-enlace{background:none;border:0;padding:6px;cursor:pointer;font:inherit;font-size:.95rem}

@@ -73,6 +73,7 @@
     /* Cuenta del comerciante */
     crearCuenta: function (datos) { return pedir("/cuentas", { method: "POST", cuerpoJson: datos }); },
     entrarCuenta: function (datos) { return pedir("/cuentas/entrar", { method: "POST", cuerpoJson: datos }); },
+    recuperarCuenta: function (datos) { return pedir("/cuentas/recuperar", { method: "POST", cuerpoJson: datos }); },
     rostroPrueba: function (telefono) { return pedir("/cuentas/rostro-prueba?telefono=" + encodeURIComponent(telefono), { method: "GET" }); },
     miCuenta: function (token) { return pedir("/cuentas/yo", { headers: headersAuth(token) }); },
     borrarCuenta: function (token) { return pedir("/cuentas/yo", { method: "DELETE", headers: headersAuth(token) }); },
