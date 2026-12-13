@@ -590,3 +590,29 @@ html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-
 .ley-resumen{padding:8px 10px;border-radius:12px;background:rgba(33,30,26,.05);line-height:1.4}
 #fuente-mapa{margin:6px 0 0;color:var(--tinta)}
 @media(max-width:960px){.leyenda{width:auto;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}}
+
+/* Encabezado compacto: franja, barra y cinta en menos alto para dejar más mapa. */
+.franja{padding:4px 12px;font-size:.8125rem}
+@media(min-width:961px){
+  .barra>div{flex-wrap:nowrap;padding:6px 24px;gap:12px 16px}
+  .barra nav{flex-wrap:nowrap}
+  .barra nav a{min-height:40px;padding:0 10px}
+  .barra .cta{min-height:40px;padding:6px 16px}
+  .marca{min-height:40px;flex-wrap:nowrap;white-space:nowrap}
+}
+@media(min-width:961px) and (max-width:1279px){.marca small{display:none}}
+@media(min-width:1280px){.marca{flex-wrap:wrap}.marca small{margin-top:1px}}
+.cinta{padding:6px 24px;font-size:.875rem;align-items:center}
+.cinta-fuente{font-size:.75rem;line-height:1.4}
+@media(max-width:1100px){.cinta>span:first-child{display:none}}
+@media(max-width:600px){
+  .barra>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 10px}
+  .barra .marca{margin-right:auto;min-height:40px}
+  .barra .ctas{display:flex;gap:4px;align-items:center;width:auto}
+  .barra .cta{flex:none;min-height:40px;padding:4px 12px;font-size:.9rem}
+  .barra .cta-sec{font-size:.875rem;padding:0 6px;min-height:40px}
+  .barra nav{order:3;width:100%;flex-wrap:wrap;justify-content:space-between;gap:0}
+  .barra nav a{flex:1 1 auto;min-height:40px;padding:0 4px;font-size:.84rem}
+  .cinta{padding:5px 12px}
+}
+@media(max-width:600px){.cinta-fuente{letter-spacing:.02em;font-size:.6875rem}}
