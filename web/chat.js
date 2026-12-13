@@ -99,9 +99,48 @@
     bot("Hola. Le ayudo con su apoyo, paso a paso.");
     bot("¿Qué quiere hacer?");
     acciones(opciones([
-      boton("Pedir un apoyo", () => { location.href = "./registro.html"; }, "b-si"),
+      boton("Pedir un apoyo", necesidad, "b-si"),
       boton("Ver cómo va el mío", pedirCodigo)
     ], true));
+  }
+
+  /* ---------- pedir un apoyo: primero entender qué necesita; después, la cuenta ---------- */
+  const PREGUNTAS = [
+    ["ciudad", "¿En qué ciudad trabaja?", [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]]],
+    ["tipo_negocio", "¿Qué vende?", [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]]],
+    ["perdida", "¿Qué perdió con el sismo?", [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]]],
+    ["tipo_apoyo", "¿Qué necesita para volver a trabajar?", [["capital_semilla", "Dinero para volver a empezar"], ["insumos", "Mercancía"], ["arriendo", "Pago del arriendo"]]]];
+  function necesidad() {
+    detener();
+    cambiar.classList.remove("oculto");
+    sub.textContent = "Pedir un apoyo";
+    const r = {}, textos = {};
+    bot("Primero cuénteme qué necesita. Son 4 preguntas.");
+    let i = 0;
+    function siguiente() {
+      if (i >= PREGUNTAS.length) return listo();
+      const [k, pregunta, lista] = PREGUNTAS[i];
+      bot(pregunta);
+      acciones(opciones(lista.map((o) => boton(o[1], () => { yo(o[1]); r[k] = o[0]; textos[k] = o[1]; i += 1; siguiente(); })), lista.length < 4));
+    }
+    function listo() {
+      try { sessionStorage.setItem("yana_borrador", JSON.stringify(r)); } catch (_) {}
+      tarjeta([el("p", { className: "cejilla" }, "Lo que usted necesita"),
+        el("p", {}, [el("b", {}, textos.tipo_apoyo), " para su negocio de " + textos.tipo_negocio.toLowerCase() + " en " + textos.ciudad + "."]),
+        el("p", { className: "suave chico" }, "Perdió: " + textos.perdida.toLowerCase() + ".")]);
+      let token = null;
+      try { token = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
+      if (token) {
+        bot("Ya entró a su cuenta. Sigamos con sus datos para enviar la solicitud.");
+        acciones(opciones([boton("Seguir con la solicitud", () => { location.href = "./registro.html"; }, "b-si")], true));
+        return;
+      }
+      bot("Listo. Para pedirlo necesita una cuenta: así solo usted ve y sigue su solicitud. Toma un minuto, con su celular y una contraseña.");
+      acciones(opciones([
+        boton("Crear mi cuenta", () => { location.href = "./cuenta.html?volver=registro"; }, "b-si"),
+        boton("Ya tengo cuenta", () => { location.href = "./cuenta.html?modo=entrar&volver=registro"; })], true));
+    }
+    siguiente();
   }
 
   function pedirCodigo() {
@@ -342,5 +381,6 @@
   const enlace = decodeURIComponent(location.hash.slice(1));
   if (/^TC-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(enlace)) { guardado.poner(K_CODIGO, enlace); history.replaceState(null, "", location.pathname); }
   const previo = guardado.leer(K_CODIGO);
-  if (typeof previo === "string") abrirApoyo(previo); else { guardado.quitar(K_CODIGO); inicio(); }
+  if (new URLSearchParams(location.search).get("pedir") === "1") { inicio(); yo("Pedir un apoyo"); necesidad(); }
+  else if (typeof previo === "string") abrirApoyo(previo); else { guardado.quitar(K_CODIGO); inicio(); }
 })();

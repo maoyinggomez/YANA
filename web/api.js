@@ -500,7 +500,7 @@
     for (var i = 0; i < nodos.length; i++) {
       var n = nodos[i], tipo = n.getAttribute("data-wa");
       n.href = tipo === "linea" ? whatsapp("Hola, escribo desde YANA. Necesito ayuda con el apoyo por el sismo.", true)
-        : whatsapp(COMPARTIR + location.origin + "/registro.html");
+        : whatsapp(COMPARTIR + location.origin + "/chat.html?pedir=1");
       n.target = "_blank"; n.rel = "noopener";
     }
   }
@@ -526,7 +526,7 @@
   window.TC = {
     enlacesLegales: enlacesLegales,
     whatsapp: whatsapp,
-    compartirRegistro: function () { return whatsapp(COMPARTIR + location.origin + "/registro.html"); },
+    compartirRegistro: function () { return whatsapp(COMPARTIR + location.origin + "/chat.html?pedir=1"); },
     millones: millones,
     aviso: aviso,
     el: el,
@@ -673,7 +673,7 @@
       el("div", { className: "acc-fila" }, (auto ? [auto] : []).concat(escuchar ? [escuchar] : []).concat(interruptores)),
       el("h3", {}, "¿Qué necesita hacer?"),
       el("ul", { className: "acc-ir" }, [
-        ir("./registro.html", "Pedir un apoyo", "Formulario de 3 minutos. Es gratis."),
+        ir("./chat.html?pedir=1", "Pedir un apoyo", "El asistente le pregunta qué necesita. Es gratis."),
         ir("./chat.html", "Ver cómo va mi apoyo", "Con el código que le dimos al registrarse."),
         ir("./cuenta.html", "Entrar o crear mi cuenta", "Se necesita para pedir el apoyo. Con su celular y una contraseña."),
         ir("./apoyos.html?vista=entregas", "Ver qué apoyos se entregaron", "Sin nombres ni documentos."),
@@ -681,7 +681,7 @@
       el("h3", {}, "Hablar con una persona"),
       el("ul", { className: "acc-ir" }, [
         ir(whatsapp("Hola, escribo desde YANA. Necesito ayuda con el apoyo por el sismo.", true), "Escribir por WhatsApp", "Línea de atención de YANA: +57 " + LINEA_WHATSAPP.slice(2, 5) + " " + LINEA_WHATSAPP.slice(5, 8) + " " + LINEA_WHATSAPP.slice(8)),
-        ir(whatsapp(COMPARTIR + location.origin + "/registro.html"), "Avisarle a otro comerciante", "Le manda el enlace para pedir apoyo por WhatsApp.")]),
+        ir(whatsapp(COMPARTIR + location.origin + "/chat.html?pedir=1"), "Avisarle a otro comerciante", "Le manda el enlace para pedir apoyo por WhatsApp.")]),
       el("h3", {}, "Sus datos"),
       el("ul", { className: "acc-ir" }, [
         ir("./privacidad.html", "Política de tratamiento de datos", "Qué datos pedimos, cómo los cuidamos y sus derechos."),

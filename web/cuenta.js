@@ -185,7 +185,7 @@
     pintar("Hola, " + nombre, [
       el("p", {}, "Entró a su cuenta."),
       el("div", { className: "fila botones" }, [
-        el("a", { className: "b b-si", href: "./registro.html" }, "Pedir apoyo"),
+        el("a", { className: "b b-si", href: "./chat.html?pedir=1" }, "Pedir apoyo"),
         el("a", { className: "b", href: "./chat.html" }, "Ver mi apoyo")]),
       el("div", { className: "fila botones" }, [
         el("button", { type: "button", className: "b b-texto", onclick: () => { sesion.quitar(); modo = "entrar"; formulario(); } }, "Cerrar sesión"),
