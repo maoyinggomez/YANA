@@ -1,3 +1,4 @@
+import json
 def test_consulta_descarga_y_guarda_solo_columnas_permitidas(monkeypatch, tmp_path, con):
     from app import fuentes
     respuesta = [{"id_contrato": "X", "nombre_entidad": "Entidad", "ciudad": "Cali", "fecha_de_firma": "2026-08-11",
@@ -106,3 +107,30 @@ def test_sin_clave_no_se_llama_a_croma(monkeypatch, tmp_path, con):
     monkeypatch.setattr(fuentes, "descargar_croma", lambda k: (_ for _ in ()).throw(AssertionError("no debe llamarse")))
     monkeypatch.setattr(fuentes, "descargar", lambda: [{"id_contrato": "D"}])
     assert fuentes.actualizar_copia(con) == 1
+
+
+def test_la_copia_incluye_el_contrato_de_vendedores_informales():
+    from app import fuentes
+    from app.base import RAIZ
+    filas = json.loads((RAIZ / "datos" / "contratos_datos_gov.json").read_text(encoding="utf-8"))["contratos"]
+    [fila] = [f for f in filas if f["id_contrato"].endswith("CO1.PCCNTR.9915421")]
+    assert "VENDEDORES INFORMALES" in fila["objeto_del_contrato"]
+    assert fila["fuente"] == fuentes.FUENTE and fila["conservar"] is True
+
+
+def test_actualizar_no_borra_los_contratos_conservados(monkeypatch, tmp_path, con):
+    from app import fuentes
+    copia = tmp_path / "c.json"
+    monkeypatch.setattr(fuentes, "COPIA", copia)
+    fijo = {"id_contrato": "secop_ii:F", "ciudad": "Pereira", "fuente": fuentes.FUENTE, "conservar": True}
+    copia.write_text(json.dumps({"contratos": [fijo, {"id_contrato": "viejo"}]}), encoding="utf-8")
+    for _ in range(2):
+        fuentes.guardar_contratos(con, [{"id_contrato": "secop_ii:N"}], fuente=fuentes.FUENTE_CROMA)
+    filas = json.loads(copia.read_text(encoding="utf-8"))["contratos"]
+    assert [f["id_contrato"] for f in filas] == ["secop_ii:N", "secop_ii:F"]
+    assert filas[1]["fuente"] == fuentes.FUENTE
+    assert con.execute("SELECT fuente FROM contrato_publico WHERE id_contrato='secop_ii:F'").fetchone()[0] == fuentes.FUENTE
+    # si la descarga nueva ya lo trae, no se repite y sigue marcado
+    fuentes.guardar_contratos(con, [{"id_contrato": "F"}])
+    filas = json.loads(copia.read_text(encoding="utf-8"))["contratos"]
+    assert [(f["id_contrato"], f["conservar"]) for f in filas] == [("F", True)]
