@@ -188,7 +188,7 @@
       el("div", {}, [el("h2", {}, s.nombre), el("p", { className: "suave" }, "Solicitud " + s.id + " · " + formatoFecha(s.creada))]),
       s.alertas.length ? el("div", { className: "nota nota-ojo" }, [el("b", {}, "Puede ser un duplicado. Revise antes de decidir."), el("ul", { style: "padding-left:20px" }, s.alertas.map((a) => el("li", {}, a.motivo)))]) : el("p", { className: "nota nota-bien" }, "No encontramos duplicados en las tres ciudades."),
       el("dl", { className: "datos" }, [["Vende", decir(s.tipo_negocio)], ["Perdió", decir(s.perdida)], ["Necesita", decir(s.tipo_apoyo)], ["Lugar", (s.barrio ? s.barrio + ", " : "") + etiquetaCiudad(s.ciudad)]].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
-      s.en_censo ? null : el("p", { className: "suave" }, "No está en los registros de la ciudad. Eso no es motivo de rechazo."),
+      s.en_censo ? null : el("p", { className: "suave" }, "Nueva en el registro único: no estaba en los archivos de la ciudad. Eso no es motivo de rechazo."),
       el("div", { className: "paso" }, [
         programas.length > 1 ? campo("programa", "Programa", sel) : null,
         campo("valor", "Valor del apoyo", valor, programa() ? "Quedan " + millones(programa().sin_asignar) + " por asignar en " + etiquetaCiudad(s.ciudad) + "." : "No hay programa en esta ciudad."),
