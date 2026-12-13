@@ -239,7 +239,7 @@ def ahora() -> str:
 
 
 def ruta_db() -> str:
-    return os.environ.get("DB_PATH") or str(RAIZ / "testimonioco.db")
+    return os.environ.get("DB_PATH") or str(RAIZ / "yana.db")
 
 
 def conectar(ruta: Optional[str] = None) -> sqlite3.Connection:

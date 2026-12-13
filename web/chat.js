@@ -1,286 +1,290 @@
-/* YANA para quien pide la ayuda. Pensado para personas que no saben leer:
-   una cosa por pantalla, dibujos grandes, voz y números. Las letras solo acompañan. */
+/* YANA: el comerciante conversa. Una pregunta a la vez. */
 (function () {
   "use strict";
-  const { el, limpiar, formatoPesos, formatoFecha, nuevaClaveIdempotencia } = window.TC;
+  const { el, limpiar, formatoPesos, formatoFecha, etiquetaCiudad, nuevaClaveIdempotencia, aviso } = window.TC;
   const API = window.API;
   const { cifras, smsPrueba, quitarSms, rostro } = window.INGRESO;
-  const app = document.getElementById("app"), bVoz = document.getElementById("voz"), bSalir = document.getElementById("salir");
-  const K_BORRADOR = "tc_registro", K_CODIGO = "tc_ultimo_codigo", K_CEL = "yana_celular", K_VOZ = "yana_voz";
+  const hilo = document.getElementById("hilo");
+  const pie = document.getElementById("pie");
+  const sub = document.getElementById("sub");
+  const cambiar = document.getElementById("cambiar");
+  const K_BORRADOR = "tc_registro";
+  const K_CODIGO = "tc_ultimo_codigo";
+
   const guardado = {
     leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
     poner(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
     quitar(k) { try { localStorage.removeItem(k); } catch (_) {} }
   };
 
-  /* ---------- voz ---------- */
-  const sintesis = window.speechSynthesis;
-  let conVoz = Boolean(sintesis) && guardado.leer(K_VOZ) !== false, turno = 0;
-  function vozEspanola() {
-    const es = sintesis.getVoices().filter((v) => /^es/i.test(v.lang));
-    const nota = (v) => (v.localService ? 4 : 0) + (/CO/i.test(v.lang) ? 3 : /(MX|US|419)/i.test(v.lang) ? 2 : 0); // primero las del equipo
-    return es.sort((a, b) => nota(b) - nota(a))[0];
-  }
-  function callar() { turno += 1; if (sintesis) sintesis.cancel(); document.querySelectorAll(".sonando").forEach((n) => n.classList.remove("sonando")); }
-  /* partes: textos, o [texto, nodo] para iluminar el dibujo mientras lo nombra */
-  function hablar(partes, aunque) {
-    if (!sintesis) return;
-    callar();
-    if (!conVoz && !aunque) return;
-    const mio = turno, voz = vozEspanola();
-    partes.filter(Boolean).forEach((p) => {
-      const [t, nodo] = Array.isArray(p) ? p : [p];
-      // "$1.000.000" se lee "1000000 pesos"
-      const u = new SpeechSynthesisUtterance(t.replace(/\$([\d.]+)/g, (_, n) => n.replace(/\./g, "") + " pesos"));
-      u.lang = voz ? voz.lang : "es-CO"; if (voz) u.voice = voz; u.rate = 0.92;
-      if (nodo) { u.onstart = () => { if (mio === turno) nodo.classList.add("sonando"); }; u.onend = () => nodo.classList.remove("sonando"); }
-      sintesis.speak(u);
-    });
-  }
-  function pintarVoz() { bVoz.textContent = conVoz ? "🔊 Voz" : "🔇 Sin voz"; bVoz.setAttribute("aria-pressed", String(conVoz)); }
-  bVoz.classList.toggle("oculto", !sintesis);
-  bVoz.addEventListener("click", () => { conVoz = !conVoz; guardado.poner(K_VOZ, conVoz); pintarVoz(); if (conVoz) repetir(); else callar(); });
-  pintarVoz();
+  /* ---------- piezas de la conversación ---------- */
+  function alFinal() { requestAnimationFrame(() => { hilo.scrollTop = hilo.scrollHeight; }); }
+  function poner(nodo) { nodo.classList.add("nuevo"); hilo.appendChild(nodo); alFinal(); return nodo; }
+  const bot = (t) => poner(el("p", { className: "glo" }, t));
+  const yo = (t) => poner(el("p", { className: "glo yo" }, t));
+  const tarjeta = (hijos, clase) => poner(el("section", { className: "tar " + (clase || "") }, hijos));
 
-  /* ---------- una pantalla, una cosa ---------- */
-  let repetir = () => {};
-  function tocar(nodo, f) {
-    nodo.addEventListener("click", async () => {
-      if (nodo.disabled) return;
-      nodo.disabled = true;
-      try { await f(); } finally { nodo.disabled = false; }
+  function boton(texto, alTocar, clase) {
+    const b = el("button", { type: "button", className: "b " + (clase || "") }, texto);
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await alTocar(); } finally { b.disabled = false; }
     });
-    return nodo;
+    return b;
   }
-  /* i: dibujo, t: nombre corto, c: color ("si", "no", "sol") */
-  const opcion = (o) => tocar(el("button", { type: "button", className: "dib " + (o.c ? "dib-" + o.c : "") }, [el("span", { className: "fig", "aria-hidden": "true" }, o.i), el("b", {}, o.t)]), o.f);
-  const enlace = (t, f) => tocar(el("button", { type: "button", className: "b" }, t), f);
-
-  function ver(p) {
-    quitarSms();
-    limpiar(app);
-    const ops = (p.ops || []).filter(Boolean), nodos = ops.map(opcion);
-    const partes = (p.voz ? [p.voz] : [p.t, p.d]).concat(p.callado ? [] : ops.map((o, i) => [o.voz || o.t, nodos[i]]));
-    repetir = () => hablar(partes, true);
-    const titulo = el("h1", { tabindex: "-1" }, p.t);
-    const esc = el("section", { className: "esc " + (p.tono ? "esc-" + p.tono : "") }, [
-      p.paso ? el("div", { className: "avance", role: "img", "aria-label": "Paso " + p.paso[0] + " de " + p.paso[1] }, Array.from({ length: p.paso[1] }, (_, i) => el("i", { className: i < p.paso[0] ? "ya" : "" }))) : null,
-      p.i ? el("div", { className: "dibujo", "aria-hidden": "true" }, p.i) : null,
-      el("div", { className: "pregunta" }, [titulo, sintesis ? tocar(el("button", { type: "button", className: "oir", "aria-label": "Escuchar" }, "🔊"), () => repetir()) : null]),
-      p.d ? el("p", { className: "dice" }, p.d) : null,
-      el("div", { id: "error", role: "alert" })
-    ].concat(p.mas || [], nodos.length ? [el("div", { className: "dibs dibs-" + (p.col || (nodos.length === 2 || nodos.length > 3 ? 2 : 1)) }, nodos)] : []));
-    app.appendChild(esc);
-    app.appendChild(el("div", { className: "abajo" }, [p.atras ? enlace("⬅️ Volver", p.atras) : null].concat(p.abajo || [], p.sinAyuda ? [] : [enlace("🙋 Ayúdenme", () => ayuda(p))])));
-    window.scrollTo(0, 0);
-    if (!p.sinFoco) titulo.focus({ preventScroll: true });
-    hablar(partes);
-    return esc;
+  function acciones(...nodos) { limpiar(pie); nodos.filter(Boolean).forEach((n) => pie.appendChild(n)); alFinal(); }
+  function opciones(lista, unaColumna) {
+    return el("div", { className: "ops" + (unaColumna ? " una" : "") }, lista);
   }
-  function malo(mensaje) {
-    const e = document.getElementById("error");
-    if (!e) return;
-    limpiar(e);
-    e.appendChild(el("p", { className: "error" }, "⚠️ " + mensaje));
-    hablar([mensaje]);
+  let fallos = 0;
+  function fallo(mensaje) {
+    fallos += 1;
+    bot(mensaje);
+    if (fallos >= 2) bot("Si prefiere, una persona le ayuda en el punto de atención. Es gratis.");
   }
-  function ayuda(desde) {
-    ver({ i: "🙋", t: "Pida ayuda a alguien de confianza", d: "También puede ir al punto de atención. Es gratis. Nunca diga su clave.", atras: () => ver(desde), sinAyuda: true,
-      abajo: [codigo ? null : enlace("Tengo un código TC", conCodigo)] });
+  function entrada(o) {
+    const campo = el("input", { type: "text", "aria-label": o.etiqueta, placeholder: o.ejemplo || "", autocomplete: "off", inputmode: o.numeros ? "numeric" : null, maxlength: "60" });
+    const f = el("form", { className: "entrada", noValidate: true }, [campo, el("button", { type: "submit", className: "b b-si" }, "Enviar")]);
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const v = o.limpiar ? o.limpiar(campo.value) : campo.value.trim();
+      const error = o.revisar(v);
+      if (error) { fallo(error); campo.focus(); return; }
+      fallos = 0;
+      o.listo(v);
+    });
+    setTimeout(() => campo.focus({ preventScroll: true }), 60);
+    return f;
   }
 
   /* ---------- inicio ---------- */
-  function inicio(mensaje) {
+  function inicio() {
     detener();
-    bSalir.classList.add("oculto");
-    const b = guardado.leer(K_BORRADOR), sigue = b && b.datos && Object.keys(b.datos).length > 0;
-    ver({ t: "Hola. ¿Qué necesita?", i: null, col: 1, sinFoco: true, voz: "Hola. Soy Yana. Le ayudo con su negocio después del terremoto. Es gratis. ¿Qué necesita?", ops: [
-      { i: "🤲", t: sigue ? "Seguir pidiendo ayuda" : "Pedir ayuda", voz: "Si es su primera vez, toque las manos.", c: "sol", f: () => registro(b) },
-      { i: "🔎", t: "Ya pedí ayuda", voz: "Si ya pidió ayuda, toque la lupa.", f: () => entrar() }
-    ] });
-    app.appendChild(el("footer", { className: "otros" }, [el("a", { href: "./panel.html" }, "Soy funcionario"), el("a", { href: "./tablero.html" }, "Ver las cuentas"), el("p", {}, "Demostración con personas ficticias.")]));
-    if (typeof mensaje === "string") malo(mensaje);
+    quitarSms();
+    limpiar(hilo);
+    cambiar.classList.add("oculto");
+    sub.textContent = "Asistente del apoyo";
+    bot("Hola. Le ayudo con su apoyo, paso a paso.");
+    bot("Si es su primera vez, cree su cuenta. Ahí mismo pide el apoyo.");
+    const b = guardado.leer(K_BORRADOR);
+    const sigue = b && b.datos && Object.keys(b.datos).length > 0;
+    acciones(opciones([
+      rostro.guardado("comerciante") ? boton("Entrar con la cara o la huella", conRostro, "b-si") : null,
+      boton(sigue ? "Seguir creando mi cuenta" : "Crear mi cuenta", () => registro(b), rostro.guardado("comerciante") ? "" : "b-si"),
+      boton("Ya tengo cuenta", entrarCuenta)
+    ].filter(Boolean), true));
   }
 
-  /* ---------- pedir ayuda ---------- */
+  /* ---------- entrar: celular, clave y código ---------- */
+  const CEL = { etiqueta: "Su celular", ejemplo: "FIC-3000001", limpiar: (v) => v.trim().toUpperCase(),
+    revisar: (v) => (/^FIC-\d{7}$/.test(v) ? "" : "Debe ser como FIC-3000001.") };
+  const volver = () => boton("Volver", inicio, "b-texto");
+  async function conRostro() {
+    try { abrirApoyo((await rostro.entrar("comerciante")).token); } catch (e) { bot(e.mensaje); }
+  }
+  function entrarCuenta() {
+    cambiar.classList.remove("oculto");
+    sub.textContent = "Entrar · Paso 1 de 2";
+    yo("Ya tengo cuenta");
+    bot("¿Con qué celular se registró?");
+    acciones(entrada(Object.assign({ listo: (v) => { yo(v); pedirClave(v); } }, CEL)),
+      el("div", { className: "fila" }, [boton("No tengo cuenta, crearla", () => registro(guardado.leer(K_BORRADOR)), "b-texto"), boton("No tengo celular, tengo un código", pedirCodigo, "b-texto"), volver()]));
+  }
+  function pedirClave(tel) {
+    bot("Escriba su clave de 4 números.");
+    const c = cifras({ n: 4, secreto: true, etiqueta: "Clave de 4 números", listo: async (v) => {
+      let r;
+      try { r = await API.ingresar(tel, v); } catch (e) { fallo(e.mensaje); c.vaciar(); return; }
+      yo("••••");
+      pedirSms(r, async (reto, cod) => entro((await API.verificarIngreso(reto, cod)).token));
+    } });
+    acciones(c, el("div", { className: "fila" }, [boton("Olvidé mi clave", () => olvido(tel), "b-texto"), boton("Cambiar el celular", entrarCuenta, "b-texto"), volver()]));
+  }
+  /* Paso 2: el mismo para entrar, registrarse y cambiar la clave */
+  function pedirSms(r, verificar) {
+    sub.textContent = "Confirme que es usted";
+    bot("Le enviamos un código de 6 números a su celular. Escríbalo aquí.");
+    let reto = r.reto;
+    const c = cifras({ n: 6, etiqueta: "Código de 6 números", listo: async (v) => {
+      try { await verificar(reto, v); quitarSms(); } catch (e) {
+        fallo(e.mensaje); c.vaciar();
+        if (e.codigo === "cuenta_existe") acciones(opciones([boton("Entrar a mi cuenta", entrarCuenta, "b-si")], true));
+        else if (e.estado === 410 || e.estado === 429) acciones(opciones([boton("Volver al inicio", inicio)], true));
+      }
+    } });
+    const otro = boton("Pedir otro código", async () => {
+      try { r = await API.reenviarCodigo(reto); reto = r.reto; smsPrueba(r.sms_prueba, c.llenar); c.vaciar(); esperar(); } catch (e) { fallo(e.mensaje); }
+    }, "b-texto");
+    function esperar() {
+      let s = 30;
+      const pinta = () => { otro.disabled = s > 0; otro.textContent = s > 0 ? "Pedir otro código en " + s + " s" : "Pedir otro código"; };
+      setTimeout(pinta); // después de que el botón termine su propio toque
+      const t = setInterval(() => { s -= 1; pinta(); if (s <= 0 || !otro.isConnected) clearInterval(t); }, 1000);
+    }
+    acciones(c, el("div", { className: "fila" }, [otro, volver()]));
+    esperar();
+    smsPrueba(r.sms_prueba, c.llenar);
+  }
+  function crearClave(listo) {
+    bot("Cree una clave de 4 números. Con ella entra la próxima vez.");
+    const una = cifras({ n: 4, secreto: true, nueva: true, etiqueta: "Clave nueva", listo: (v) => {
+      const d = new Set([1, 2, 3].map((i) => v[i] - v[i - 1]));
+      if (d.size === 1 && [0, 1, -1].includes([...d][0])) { fallo("Esa clave es fácil de adivinar. Elija otra."); una.vaciar(); return; }
+      yo("••••");
+      bot("Escríbala otra vez.");
+      const dos = cifras({ n: 4, secreto: true, nueva: true, etiqueta: "Repita la clave", listo: (w) => {
+        if (w !== v) { fallo("Las claves no son iguales. Empecemos de nuevo."); crearClave(listo); return null; }
+        yo("••••");
+        return listo(v);
+      } });
+      acciones(dos, volver());
+    } });
+    acciones(una, volver());
+  }
+  function olvido(tel) {
+    yo("Olvidé mi clave");
+    bot("No se preocupe. Escriba el documento con el que se registró.");
+    acciones(entrada({ etiqueta: "Documento", ejemplo: "FIC-000123", limpiar: (v) => v.trim().toUpperCase(),
+      revisar: (v) => (/^FIC-\d{6}$/.test(v) ? "" : "Debe ser como FIC-000123."),
+      listo: (v) => { yo(v); crearClave(async (clave) => {
+        try { pedirSms(await API.olvideClave(tel, v), async (reto, cod) => entro((await API.claveNueva(reto, cod, clave)).token)); } catch (e) { fallo(e.mensaje); olvido(tel); }
+      }); } }), volver());
+  }
+  async function entro(token) {
+    if (!(await rostro.ofrecer("comerciante"))) { abrirApoyo(token); return; }
+    limpiar(hilo);
+    sub.textContent = "Su cuenta";
+    bot("¡Listo! Ya entró.");
+    bot("¿Quiere entrar la próxima vez con la cara o la huella?");
+    tarjeta([el("p", {}, [el("b", {}, "Su cara no sale de este equipo."), " YANA no la recibe ni la guarda."])]);
+    acciones(opciones([
+      boton("Sí, activar", async () => {
+        try { await rostro.activar("comerciante", token); aviso("Activado. La próxima vez entra con la cara o la huella."); } catch (e) { aviso(e.mensaje, true); }
+        abrirApoyo(token);
+      }, "b-si"),
+      boton("Ahora no", () => { rostro.ahoraNo("comerciante"); abrirApoyo(token); })], true));
+  }
+
+  function pedirCodigo() {
+    yo("Tengo un código");
+    bot("Escriba el código que le dimos. Empieza por TC.");
+    acciones(
+      entrada({ etiqueta: "Código de consulta", ejemplo: "TC-XXXX-XXXX", limpiar: (v) => v.trim().toUpperCase(),
+        revisar: (v) => (v.length < 8 ? "Ese código está incompleto. Revíselo, por favor." : ""),
+        listo: async (v) => {
+          yo(v);
+          try { await API.consultarMiApoyo(v); } catch (e) { fallo(e.mensaje); return; }
+          abrirApoyo(v);
+        } }),
+      boton("Volver", inicio, "b-texto"));
+  }
+
+  /* ---------- registro ---------- */
   const azar = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
   const PASOS = [
-    { k: "autoriza", i: "🔒", t: "¿Podemos guardar sus datos?", d: "Son solo para darle la ayuda. No se los mostramos a nadie.", o: [["si", "👍", "Sí", "si"], ["no", "👎", "No", "no"]] },
-    { k: "ciudad", i: "📍", t: "¿Dónde trabaja?", o: [["pereira", "🌉", "Pereira"], ["cali", "💃", "Cali"], ["manizales", "🚡", "Manizales"]] },
-    { k: "tipo_negocio", t: "¿Qué vende?", o: [["comidas", "🍲", "Comida"], ["bebidas", "🥤", "Jugos"], ["abarrotes", "🍌", "Frutas y mercado"], ["ropa", "👕", "Ropa"], ["otro", "🧺", "Otra cosa"]] },
-    { k: "perdida", t: "¿Qué perdió?", o: [["puesto", "🏪", "El puesto"], ["inventario", "📦", "La mercancía"], ["herramientas", "🔧", "Las herramientas"], ["varios", "💔", "Varias cosas"]] },
-    { k: "tipo_apoyo", t: "¿Qué necesita más?", o: [["capital_semilla", "💵", "Plata para empezar"], ["insumos", "📦", "Mercancía"], ["arriendo", "🔑", "Pagar el arriendo"]] },
-    { k: "nombre", i: "🙂", t: "¿Cómo se llama?", nombre: true },
-    { k: "documento", i: "🪪", t: "Los números de su documento", d: "Es una prueba. No use su cédula real.", n: 6 },
-    { k: "telefono", i: "📱", t: "Los números de su celular", d: "Es una prueba. No use su número real.", n: 7 }
+    { k: "autoriza", p: "Para ayudarle necesito guardar sus datos. Solo se usan para este apoyo y nunca se publican. ¿Está de acuerdo?", o: [["si", "Sí, de acuerdo"], ["no", "No"]] },
+    { k: "ciudad", p: "¿En qué ciudad trabaja?", o: [["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]] },
+    { k: "tipo_negocio", p: "¿Qué vende?", o: [["comidas", "Comidas"], ["bebidas", "Jugos o bebidas"], ["abarrotes", "Frutas o abarrotes"], ["ropa", "Ropa o calzado"], ["otro", "Otra cosa"]] },
+    { k: "perdida", p: "¿Qué perdió con el terremoto?", o: [["puesto", "El puesto"], ["inventario", "La mercancía"], ["herramientas", "Las herramientas"], ["varios", "Varias cosas"]] },
+    { k: "tipo_apoyo", p: "¿Qué necesita para volver a trabajar?", o: [["capital_semilla", "Dinero para empezar"], ["insumos", "Mercancía"], ["arriendo", "Pagar el arriendo"]] },
+    { k: "nombre", p: "¿Cómo se llama?", ej: "Su nombre", ok: (v) => v.length > 1 || "Escriba su nombre, por favor." },
+    { k: "barrio", p: "¿En qué barrio trabaja?", ej: "Centro", ok: (v) => v.length > 1 || "Escriba el barrio, por favor." },
+    { k: "documento", p: "Ahora su documento. Esta es una prueba: no use su cédula real.", ej: "FIC-000123", ok: (v) => /^FIC-\d{6}$/.test(v) || "Debe ser como FIC-000123. O toque «Usar uno de prueba».", prueba: () => "FIC-" + azar(6) },
+    { k: "telefono", p: "Por último, un teléfono de prueba.", ej: "FIC-3000001", ok: (v) => /^FIC-\d{7}$/.test(v) || "Debe ser como FIC-3000001. O toque «Usar uno de prueba».", prueba: () => "FIC-" + azar(7) }
   ];
-  const TOTAL = PASOS.length + 2; // más la clave y el mensaje
-  const deFrente = (n) => Array.from({ length: n - 1 }); // evita claves como 1234 o 1111
-  const facil = (v) => { const d = new Set(deFrente(v.length).map((_, i) => v[i + 1] - v[i])); return d.size === 1 && [0, 1, -1].includes([...d][0]); };
+  const textoDe = (paso, v) => (paso.o ? (paso.o.find((x) => x[0] === v) || [v, v])[1] : v);
 
   function registro(previo) {
     const b = previo && previo.datos ? previo : { datos: {}, clave: nuevaClaveIdempotencia("reg") };
-    bSalir.classList.remove("oculto");
-    const poner = (k, v) => { b.datos[k] = v; guardado.poner(K_BORRADOR, b); seguir(); };
-    function atras() {
+    limpiar(hilo);
+    cambiar.classList.remove("oculto");
+    bot("Vamos a crear su cuenta y pedir su apoyo. Toma unos dos minutos.");
+    bot("Son 9 preguntas cortas. Al final crea su clave.");
+    const hechos = PASOS.filter((x) => x.k in b.datos);
+    hechos.forEach((x) => { bot(x.p); yo(textoDe(x, b.datos[x.k])); });
+    preguntar();
+
+    function corregir() {
       const ultimo = PASOS.filter((x) => x.k in b.datos).pop();
-      if (!ultimo) { guardado.quitar(K_BORRADOR); inicio(); return; }
+      if (!ultimo) { inicio(); return; }
       delete b.datos[ultimo.k];
       b.clave = nuevaClaveIdempotencia("reg");
       guardado.poner(K_BORRADOR, b);
-      seguir();
+      registro(b);
     }
-    function seguir() {
-      const n = PASOS.findIndex((x) => !(x.k in b.datos));
-      if (n < 0) { clave(); return; }
-      const s = PASOS[n], base = { i: s.i, t: s.t, d: s.d, paso: [n + 1, TOTAL], atras };
-      if (s.o) {
-        ver(Object.assign(base, { ops: s.o.map((x) => ({ i: x[1], t: x[2], c: x[3], f: () => (x[0] === "no" ? noQuiso() : poner(s.k, x[0])) })) }));
-      } else if (s.nombre) {
-        pedirNombre(base, (v) => poner("nombre", v));
-      } else {
-        const c = cifras({ n: s.n, teclado: true, etiqueta: s.t, listo: (v) => poner(s.k, "FIC-" + v) });
-        ver(Object.assign(base, { sinFoco: true, mas: [c, el("div", { className: "centro" }, enlace("🎲 Usar números de prueba", () => poner(s.k, "FIC-" + azar(s.n))))] }));
+    function responder(paso, v) {
+      yo(textoDe(paso, v));
+      if (paso.k === "autoriza" && v === "no") {
+        bot("Está bien. No guardamos nada. Puede volver cuando quiera.");
+        guardado.quitar(K_BORRADOR);
+        acciones(opciones([boton("Volver al inicio", inicio)], true));
+        return;
       }
+      b.datos[paso.k] = v;
+      guardado.poner(K_BORRADOR, b);
+      preguntar();
     }
-    function noQuiso() {
-      guardado.quitar(K_BORRADOR);
-      ver({ i: "👌", t: "Está bien. No guardamos nada.", ops: [{ i: "🏠", t: "Volver al inicio", f: () => inicio() }] });
+    function preguntar() {
+      const i = PASOS.findIndex((x) => !(x.k in b.datos));
+      sub.textContent = i < 0 ? "Revise y envíe" : "Pregunta " + (i + 1) + " de " + PASOS.length;
+      const atras = boton(i === 0 ? "Volver" : "Corregir lo anterior", corregir, "b-texto");
+      if (i < 0) { revisar(atras); return; }
+      const paso = PASOS[i];
+      bot(paso.p);
+      if (paso.o) {
+        acciones(opciones(paso.o.map((x) => boton(x[1], () => responder(paso, x[0])))), atras);
+        return;
+      }
+      acciones(
+        entrada({ etiqueta: paso.p, ejemplo: paso.ej,
+          limpiar: (v) => (paso.prueba ? v.trim().toUpperCase() : v.trim()),
+          revisar: (v) => { const r = paso.ok(v); return r === true ? "" : r; },
+          listo: (v) => responder(paso, v) }),
+        el("div", { className: "fila" }, [paso.prueba ? boton("Usar uno de prueba", () => responder(paso, paso.prueba())) : null, atras]));
     }
-    function clave() {
-      crearClave([PASOS.length + 1, TOTAL], atras, async (v) => {
-        try {
-          const r = await API.codigoRegistro(b.datos.telefono);
-          mensaje(r, [TOTAL, TOTAL], async (reto, cod) => {
-            const s = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave, clave: v, reto, codigo_sms: cod }));
-            guardado.quitar(K_BORRADOR);
-            guardado.poner(K_CEL, b.datos.telefono);
-            if (s.token) entro(s.token); else inicio("Ya teníamos su pedido. Toque «Ya pedí ayuda».");
-          });
-        } catch (e) { clave(); malo(e.mensaje); }
+    function revisar(atras) {
+      bot("Listo, " + b.datos.nombre + ". Revise que todo esté bien:");
+      tarjeta([el("dl", { className: "datos" }, PASOS.slice(1).map((x) =>
+        el("div", {}, [el("dt", {}, { ciudad: "Ciudad", tipo_negocio: "Vende", perdida: "Perdió", tipo_apoyo: "Necesita", nombre: "Nombre", barrio: "Barrio", documento: "Documento", telefono: "Teléfono" }[x.k]), el("dd", {}, textoDe(x, b.datos[x.k]))])))]);
+      acciones(opciones([boton("Todo está bien", asegurar, "b-si")], true), atras);
+    }
+    function asegurar() {
+      yo("Todo está bien");
+      sub.textContent = "Último paso: su clave";
+      crearClave(async (clave) => {
+        try { pedirSms(await API.codigoRegistro(b.datos.telefono), (reto, cod) => enviar(clave, reto, cod)); } catch (e) { fallo(e.mensaje); }
       });
     }
-    seguir();
+    async function enviar(clave, reto, cod) {
+      const r = await API.crearSolicitud(Object.assign({}, b.datos, { autoriza: true, clave_idempotencia: b.clave, clave, reto, codigo_sms: cod }));
+      guardado.quitar(K_BORRADOR);
+      if (r.token) await entro(r.token); else { inicio(); bot(r.mensaje + " Entre con su celular y su clave."); }
+    }
   }
 
-  function pedirNombre(base, listo) {
-    const campo = el("input", { type: "text", maxlength: "60", autocomplete: "off", "aria-label": "Su nombre", className: "nombre" });
-    const f = el("form", { className: "nombre-f", noValidate: true }, [campo, el("button", { type: "submit", className: "b b-si" }, "Seguir ➡️")]);
-    f.addEventListener("submit", (ev) => { ev.preventDefault(); if (campo.value.trim().length > 1) listo(campo.value.trim()); else malo("Escriba su nombre o toque otro dibujo."); });
-    const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
-    ver(Object.assign(base, { sinFoco: true, mas: [f], col: 2, ops: [
-      Oido ? { i: "🎤", t: "Decirlo", voz: "Toque el micrófono y diga su nombre.", f: () => {
-        callar();
-        const o = new Oido(); o.lang = "es-CO"; o.maxAlternatives = 1;
-        o.onresult = (e) => { campo.value = e.results[0][0].transcript.slice(0, 60); hablar(["Entendí: " + campo.value + ". Si está bien, toque seguir."]); f.classList.add("listo"); };
-        o.onerror = () => malo("No le escuché bien. Intente otra vez.");
-        o.start();
-        campo.placeholder = "Hable ahora…";
-      } } : null,
-      { i: "⏭️", t: "No sé escribirlo", voz: "Si no lo sabe escribir, toque aquí. Después le ayudamos.", f: () => listo("Por completar") }
-    ] }));
-    if (Oido) f.after(el("p", { className: "suave chico centro" }, "Al usar el micrófono, su navegador convierte la voz en letras."));
-  }
-
-  function crearClave(paso, atras, listo) {
-    const pedir = (t, d, f, error) => {
-      const c = cifras({ n: 4, teclado: true, secreto: true, nueva: true, etiqueta: t, listo: f });
-      ver({ i: "🔑", t, d, paso, atras, sinFoco: true, mas: [c] });
-      if (error) malo(error);
-      return c;
-    };
-    const una = (error) => pedir("Invente una clave de 4 números", "Es su llave para volver a entrar. No se la diga a nadie.", (v) => {
-      if (facil(v)) { una("Esa clave es muy fácil. Invente otra."); return; }
-      pedir("Marque la misma clave otra vez", null, (w) => (w === v ? listo(v) : una("No son iguales. Empecemos otra vez.")));
-    }, error);
-    una();
-  }
-
-  /* El mensaje con el código: se toca y se llena solo */
-  function mensaje(r, paso, verificar) {
-    let reto = r.reto;
-    const c = cifras({ n: 6, teclado: true, etiqueta: "Código de 6 números", listo: async (v) => {
-      try { await verificar(reto, v); } catch (e) {
-        if (e.codigo === "cuenta_existe" || e.estado === 410 || e.estado === 429) inicio(e.mensaje); else { malo(e.mensaje); c.vaciar(); }
-      }
-    } });
-    const otro = enlace("📩 Mandar otro", async () => {
-      try { r = await API.reenviarCodigo(reto); reto = r.reto; c.vaciar(); smsPrueba(r.sms_prueba, c.llenar); } catch (e) { malo(e.mensaje); }
-    });
-    ver({ i: "💬", t: "Le llegó un mensaje", d: "Toque el mensaje de arriba. O marque los 6 números.", paso, atras: () => inicio(), sinFoco: true, mas: [c], abajo: [otro] });
-    smsPrueba(r.sms_prueba, c.llenar);
-  }
-
-  /* ---------- volver a entrar ---------- */
-  function entrar(tel) {
-    const cel = tel || guardado.leer(K_CEL);
-    if (rostro.guardado("comerciante") && !tel) {
-      ver({ t: "¿Cómo quiere entrar?", atras: () => inicio(), ops: [
-        { i: "👤", t: "Con la cara o la huella", c: "sol", f: async () => { try { abrir((await rostro.entrar("comerciante")).token); } catch (e) { malo(e.mensaje); } } },
-        { i: "🔢", t: "Con mi clave", f: () => (cel ? pedirClave(cel) : pedirCelular()) }] });
-    } else if (cel) pedirClave(cel); else pedirCelular();
-  }
-  function pedirCelular() {
-    ver({ i: "📱", t: "Marque su celular", d: "El que usó para pedir la ayuda.", atras: () => inicio(), sinFoco: true,
-      mas: [cifras({ n: 7, teclado: true, etiqueta: "Su celular", listo: (v) => pedirClave("FIC-" + v) })] });
-  }
-  function pedirClave(tel) {
-    const c = cifras({ n: 4, teclado: true, secreto: true, etiqueta: "Clave de 4 números", listo: async (v) => {
-      try {
-        mensaje(await API.ingresar(tel, v), null, async (reto, cod) => { const t = (await API.verificarIngreso(reto, cod)).token; guardado.poner(K_CEL, tel); await entro(t); });
-      } catch (e) { malo(e.mensaje); c.vaciar(); }
-    } });
-    ver({ i: "🔑", t: "Marque su clave", d: "Celular terminado en " + tel.slice(-3) + ".", voz: "Marque su clave de 4 números.", atras: () => inicio(), sinFoco: true, mas: [c],
-      abajo: [enlace("❓ La olvidé", () => olvido(tel)), enlace("📱 Otro celular", pedirCelular)] });
-  }
-  function olvido(tel) {
-    ver({ i: "🪪", t: "Los números de su documento", d: "El que usó para pedir la ayuda.", atras: () => pedirClave(tel), sinFoco: true, mas: [
-      cifras({ n: 6, teclado: true, etiqueta: "Los números de su documento", listo: (doc) => crearClave(null, () => pedirClave(tel), async (v) => {
-        try { mensaje(await API.olvideClave(tel, "FIC-" + doc), null, async (reto, cod) => entro((await API.claveNueva(reto, cod, v)).token)); } catch (e) { olvido(tel); malo(e.mensaje); }
-      }) })] });
-  }
-  function conCodigo() {
-    const campo = el("input", { type: "text", "aria-label": "Código TC", placeholder: "TC-XXXX-XXXX", autocomplete: "off", className: "nombre" });
-    const f = el("form", { className: "nombre-f", noValidate: true }, [campo, el("button", { type: "submit", className: "b b-si" }, "Seguir ➡️")]);
-    f.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const v = campo.value.trim().toUpperCase();
-      try { await API.consultarMiApoyo(v); abrir(v); } catch (e) { malo(e.mensaje); }
-    });
-    ver({ i: "🎫", t: "Escriba su código", d: "Se lo dieron en el punto de atención.", atras: () => inicio(), sinFoco: true, mas: [f] });
-  }
-  async function entro(token) {
-    if (!(await rostro.ofrecer("comerciante"))) { abrir(token); return; }
-    ver({ i: "👤", t: "¿Quiere entrar con la cara o la huella?", d: "Así no tiene que recordar la clave. Su cara no sale de este celular.", sinAyuda: true, ops: [
-      { i: "👍", t: "Sí", c: "si", f: async () => { try { await rostro.activar("comerciante", token); } catch (e) { malo(e.mensaje); return; } abrir(token); } },
-      { i: "👎", t: "Ahora no", c: "no", f: () => { rostro.ahoraNo("comerciante"); abrir(token); } }] });
-  }
-
-  /* ---------- mi ayuda: se actualiza sola ---------- */
+  /* ---------- mi apoyo: se actualiza solo ---------- */
   let codigo = null, reloj = null, huella = "", contando = false;
   function detener() { clearInterval(reloj); reloj = null; codigo = null; huella = ""; contando = false; }
-  function abrir(c) {
+  function abrirApoyo(c) {
     detener();
     codigo = c;
     guardado.poner(K_CODIGO, c);
-    bSalir.classList.remove("oculto");
+    cambiar.classList.remove("oculto");
     actualizar();
     reloj = setInterval(() => { if (!document.hidden) actualizar(); }, 4000);
   }
-  let sinRed = false;
   async function actualizar() {
     const pedido = codigo;
     let d;
     try { d = await API.consultarMiApoyo(pedido); } catch (e) {
       if (pedido !== codigo) return;
-      if (e.estado === 404 || e.estado === 401) { guardado.quitar(K_CODIGO); inicio(e.mensaje); return; }
-      if (!huella) ver({ i: "📡", t: "No hay internet", d: "Seguimos intentando. Espere un momento." });
-      else if (!sinRed) malo("No hay internet. Seguimos intentando.");
-      sinRed = true;
+      if (e.estado === 404 || e.estado === 401) { guardado.quitar(K_CODIGO); inicio(); bot(e.mensaje); return; }
+      sub.textContent = "Sin conexión. Reintentando…";
+      if (!huella) { limpiar(hilo); bot(e.mensaje); }
       return;
     }
     if (pedido !== codigo) return;
-    if (sinRed) { sinRed = false; const e = document.getElementById("error"); if (e) limpiar(e); }
+    sub.textContent = codigo.includes(".") ? "Su cuenta" : "Código " + codigo;
     const nueva = JSON.stringify(d);
     if (nueva === huella) return;
     if (contando && d.preguntar_llegada) return; // no interrumpir a quien está respondiendo
@@ -288,107 +292,163 @@
     huella = nueva;
     pintar(d);
   }
-  const otraVez = () => { contando = false; huella = ""; return actualizar(); };
 
-  function camino(n, mal) {
-    const pasos = [["📝", "Pedida"], ["👀", "Revisión"], ["💵", "Entrega"], ["👍", "Le llegó"]];
-    return el("ol", { className: "camino", "aria-label": "Cómo va su ayuda" }, pasos.map((p, i) => el("li", { className: i < n ? "ya" : i === n ? "va" + (mal ? " mal" : "") : "", "aria-current": i === n ? "step" : null }, [el("span", { "aria-hidden": "true" }, p[0]), p[1]])));
+  function pasos(d) {
+    const e = d.estado_entrega, c = d.caso;
+    const nombres = ["Solicitud", "Aprobación", "Entrega", "¿Llegó?"];
+    let actual = 1, mal = false;
+    if (d.estado === "aprobada") actual = 2;
+    if (e && !["por_retirar", "vencida"].includes(e)) actual = 3;
+    if (d.estado === "no_aprobada" || e === "vencida" || (c && c.estado !== "resuelto")) mal = true;
+    const fin = e === "confirmada" || (c && c.estado === "resuelto");
+    return el("ol", { className: "pasos", "aria-label": "Avance de su apoyo" }, nombres.map((n, i) =>
+      el("li", { className: i < actual || fin ? "ya" : i === actual ? "va" + (mal ? " mal" : "") : "", "aria-current": i === actual && !fin ? "step" : null }, n)));
   }
-  /* Diez billetes: se ve cuánto falta sin saber leer */
-  function billetes(valor, total, texto) {
-    const n = Math.max(0, Math.min(10, valor >= total ? 10 : Math.min(9, Math.round(10 * valor / total))));
-    return el("div", { className: "billetes" }, [el("span", {}, texto), el("div", { role: "img", "aria-label": n + " de 10 partes" }, Array.from({ length: 10 }, (_, i) => el("i", { className: i < n ? "" : "falta" }, "💵"))), el("b", { className: "num" }, formatoPesos(valor))]);
-  }
-  const fechas = (d) => el("details", { className: "fechas" }, [el("summary", {}, "📅 Ver las fechas"), el("ol", {}, d.pasaporte.map((p) => el("li", {}, [el("b", {}, p.texto), " ", formatoFecha(p.fecha)])))]);
 
   function pintar(d) {
-    const e = d.estado_entrega, c = d.caso;
-    const p = (o) => ver(Object.assign({}, o, { mas: (o.mas || []).concat(o.ops ? [] : fechas(d)) }));
+    limpiar(hilo);
+    limpiar(pie);
+    const c = d.caso, e = d.estado_entrega;
+    if (!d.preguntar_llegada) bot(d.mensaje);
+    tarjeta([pasos(d), historia(d)]);
     if (d.estado === "recibida" || d.estado === "en_revision") {
-      p({ i: "⏳", t: "Estamos revisando su pedido", d: "No tiene que hacer nada. Le avisamos aquí.", mas: [camino(1)] });
+      bot("Le avisamos aquí mismo. Esta pantalla se actualiza sola.");
     } else if (d.estado === "no_aprobada") {
-      p({ i: "😔", t: "Esta vez no fue aprobada", d: "El motivo fue: " + d.motivo + " Puede pedir que la revisen otra vez en el punto de atención.", mas: [camino(1, true)] });
-    } else if (e === "por_retirar") porRetirar(d, p);
-    else if (d.preguntar_llegada) llego(d);
-    else if (c) reclamo(c, p);
-    else if (e === "confirmada") {
-      p({ i: "🎉", t: "¡Gracias por contarnos!", d: "Su ayuda quedó confirmada.", tono: "bien", mas: [camino(4)], abajo: [enlace("⚠️ Tengo un problema", () => { contando = true; llego(d); })] });
-    } else p({ i: "📅", t: d.mensaje, d: d.que_sigue, mas: [camino(2, true)] });
+      bot("El motivo fue: " + d.motivo);
+      bot("Puede pedir que la revisen otra vez en el punto de atención.");
+    } else if (e === "por_retirar") {
+      porRetirar(d);
+    } else if (d.preguntar_llegada) {
+      preguntarLlegada(d);
+    } else if (c) {
+      caso(d, c);
+    } else if (e === "confirmada") {
+      bot("Gracias por contarnos. No tiene que hacer nada más.");
+      acciones(boton("Tengo un problema con esta entrega", () => preguntarLlegada(d, true), "b-texto"));
+    } else {
+      bot(d.que_sigue);
+    }
+    alFinal();
   }
 
-  function porRetirar(d, p) {
+  function historia(d) {
+    return el("details", {}, [el("summary", {}, "Ver fechas"),
+      el("ol", { className: "historia" }, d.pasaporte.map((p) => el("li", {}, [el("b", {}, p.texto), el("span", { className: "suave" }, formatoFecha(p.fecha))])))]);
+  }
+
+  function porRetirar(d) {
     const prep = d.entrega_preparada;
+    const numero = el("p", {}, ["En el punto, diga: ", el("b", {}, "entrega número " + d.numero_entrega), "."]);
     const cifra = el("p", { className: "codigo", id: "codigo-entrega" }, d.codigo_entrega);
-    if (!prep) {
-      p({ i: "🎉", t: "¡Le aprobaron la ayuda!", tono: "bien", voz: "¡Buenas noticias! Le aprobaron " + formatoPesos(d.valor_aprobado) + ". Vaya al punto de entrega y muestre este número: " + d.numero_entrega + ". Vaya antes del " + formatoFecha(d.vence) + ".",
-        mas: [el("p", { className: "plata num" }, formatoPesos(d.valor_aprobado)), el("div", { className: "muestre" }, [el("span", {}, "📍 Vaya al punto y muestre este número"), el("b", { id: "numero-entrega" }, String(d.numero_entrega))]), el("p", { className: "centro" }, "Antes del " + formatoFecha(d.vence) + "."), camino(2)] });
-    } else if (prep.alerta) {
-      p({ i: "✋", t: "¡Alto! Falta plata", tono: "mal", voz: "¡Alto! Falta plata. Le aprobaron " + formatoPesos(d.valor_aprobado) + ", pero le van a dar " + formatoPesos(prep.valor) + ". No reciba todavía. Pida que lo corrijan.",
-        d: "No reciba todavía. Pida que lo corrijan.", mas: [billetes(d.valor_aprobado, d.valor_aprobado, "Le aprobaron"), billetes(prep.valor, d.valor_aprobado, "Le van a dar")],
-        abajo: [enlace("Ver mi código de todas formas", () => p({ i: "🔢", t: "Su código", d: "Si lo muestra, acepta " + formatoPesos(prep.valor) + ".", mas: [cifra], atras: otraVez }))] });
-    } else {
-      p({ i: "🤲", t: "Cuente la plata", tono: "bien", d: "Si está completa, muestre esta pantalla.", voz: "Le van a dar " + formatoPesos(prep.valor) + ". Cuente la plata primero. Si está completa, muestre esta pantalla.",
-        mas: [el("p", { className: "plata num" }, formatoPesos(prep.valor)), cifra] });
+    if (prep && prep.alerta) {
+      tarjeta([el("h2", {}, "Alto. No dé su código."),
+        el("div", { className: "versiones" }, [
+          el("div", {}, ["Le aprobaron", el("b", { className: "num" }, formatoPesos(d.valor_aprobado))]),
+          el("div", {}, ["Van a registrar", el("b", { className: "num" }, formatoPesos(prep.valor))])]),
+        el("p", {}, "Falta dinero. Pida que lo corrijan antes de dar el código.")], "tar-ojo");
+      acciones(boton("Ver mi código de todas formas", () => { tarjeta([cifra]); limpiar(pie); }, "b-texto"));
+      return;
     }
+    if (prep) {
+      tarjeta([el("h2", {}, "Van a entregarle " + formatoPesos(prep.valor)),
+        el("p", {}, "Es el valor completo. Cuente la ayuda y después dé este código:"), cifra, el("p", { className: "suave" }, "Lugar: " + prep.lugar)], "tar-bien");
+      return;
+    }
+    tarjeta([el("p", {}, "Le aprobaron"), el("p", { className: "grande num" }, formatoPesos(d.valor_aprobado)), numero,
+      el("p", { className: "suave" }, "Retire antes del " + formatoFecha(d.vence) + ".")]);
+    tarjeta([el("h2", {}, "Su código de entrega"), cifra, el("p", {}, "No lo dé todavía. Primero verá aquí cuánto le van a entregar.")]);
   }
 
   /* ---------- ¿le llegó? ---------- */
-  function llego(d) {
-    const r = { canal: "boton", recibio: null, valor_recibido: null, le_cobraron: false, valor_cobrado: null }, total = d.valor_reportado;
-    const ir = (f) => () => { contando = true; return f(); };
-    ver({ i: "💵", t: "¿Le llegó la plata?", d: "Nos dijeron que le entregaron " + formatoPesos(total) + ".", col: 1, voz: "Nos dijeron que le entregaron " + formatoPesos(total) + ". ¿Le llegó la plata?", ops: [
-      { i: "👍", t: "Sí, completa", c: "si", f: ir(() => { r.recibio = "si"; cobro(); }) },
-      { i: "🤏", t: "Solo una parte", c: "sol", f: ir(() => { r.recibio = "parcial"; parte(); }) },
-      { i: "👎", t: "No me llegó", c: "no", f: ir(() => { r.recibio = "no"; r.valor_recibido = 0; cobro(); }) }] });
-    function parte() {
-      ver({ t: "¿Cuánto le llegó?", atras: otraVez, col: 1, ops: [[3, "Casi toda", 0.75], [2, "La mitad", 0.5], [1, "Poquita", 0.25]].map((x) => (
-        { i: el("span", { className: "cuatro" }, [0, 1, 2, 3].map((n) => el("i", { className: n < x[0] ? "" : "falta" }, "💵"))), t: x[1] + ": " + formatoPesos(Math.round(total * x[2])), f: () => { r.valor_recibido = Math.round(total * x[2]); cobro(); } })),
-      abajo: [enlace("🔢 Otro valor", () => otro("¿Cuánto le llegó?", parte, total, (v) => { r.valor_recibido = v; cobro(); }))] });
+  function preguntarLlegada(d, reclamo) {
+    const r = { canal: "boton", recibio: null, valor_recibido: null, le_cobraron: false, valor_cobrado: null };
+    const total = d.valor_reportado;
+    if (reclamo) contando = true;
+    bot(reclamo ? "Cuéntenos qué pasó. Reclamar no le quita su apoyo." : ["La entidad dice que ya le entregó ", el("b", {}, formatoPesos(total)), "."]);
+    if (!reclamo) bot("¿Le llegó?");
+    const tomar = (texto, f) => boton(texto, () => { contando = true; yo(texto); return f(); });
+    acciones(opciones([
+      reclamo ? null : tomar("Sí, completo", () => { r.recibio = "si"; return enviar(); }),
+      tomar("Solo una parte", () => { r.recibio = "parcial"; cuanto("¿Cuánto recibió?", [["La mitad: " + formatoPesos(total / 2), total / 2]], (v) => { r.valor_recibido = v; cobro(); }, total); }),
+      tomar("No me llegó", () => { r.recibio = "no"; r.valor_recibido = 0; cobro(); }),
+      tomar("Me cobraron", () => { r.le_cobraron = true; r.recibio = "si"; cuantoCobro(); })
+    ]), reclamo ? boton("Volver", otraVez, "b-texto") : null);
+
+    function otraVez() { contando = false; huella = ""; return actualizar(); }
+    const deNuevo = () => boton("Empezar esta respuesta de nuevo", otraVez, "b-texto");
+    function cuanto(pregunta, atajos, listo, maximo) {
+      bot(pregunta);
+      acciones(opciones(atajos.map((a) => boton(a[0], () => { yo(formatoPesos(a[1])); listo(a[1]); }))),
+        entrada({ etiqueta: pregunta, ejemplo: "Otro valor", numeros: true, limpiar: (v) => v.replace(/\D/g, ""),
+          revisar: (v) => (!v ? "Escriba el valor solo con números." : maximo && Number(v) >= maximo ? "Debe ser menos de " + formatoPesos(maximo) + "." : ""),
+          listo: (v) => { yo(formatoPesos(Number(v))); listo(Number(v)); } }), deNuevo());
     }
     function cobro() {
-      ver({ i: "🚫", t: "¿Alguien le pidió plata por dársela?", d: "La ayuda es gratis.", atras: otraVez, ops: [
-        { i: "👌", t: "No, nadie", c: "si", f: () => { r.le_cobraron = false; r.valor_cobrado = null; revisar(); } },
-        { i: "💸", t: "Sí, me cobraron", c: "no", f: () => { r.le_cobraron = true; cuanto(); } }] });
+      bot("¿Alguien le cobró por entregarle la ayuda?");
+      acciones(opciones([
+        boton("No", () => { yo("No"); confirmar(); }),
+        boton("Sí, me cobraron", () => { yo("Sí, me cobraron"); r.le_cobraron = true; cuantoCobro(); })]), deNuevo());
     }
-    function cuanto() {
-      ver({ i: "💸", t: "¿Cuánto le cobraron?", atras: cobro, col: 1, ops: [20000, 50000, 100000].map((v) => ({ i: "💵", t: formatoPesos(v), f: () => { r.valor_cobrado = v; revisar(); } })),
-        abajo: [enlace("🔢 Otro valor", () => otro("¿Cuánto le cobraron?", cuanto, null, (v) => { r.valor_cobrado = v; revisar(); }))] });
+    function cuantoCobro() {
+      cuanto("¿Cuánto le cobraron?", [20000, 50000, 100000].map((v) => [formatoPesos(v), v]), (v) => {
+        r.valor_cobrado = v;
+        if (r.recibio === "si") llegoConCobro(); else confirmar();
+      });
     }
-    function otro(t, atras, maximo, listo) {
-      const c = cifras({ n: 9, teclado: true, pesos: true, etiqueta: t, listo: (x) => {
-        const v = Number(x);
-        if (!v || (maximo && v >= maximo)) { malo(v ? "Debe ser menos de " + formatoPesos(maximo) + "." : "Marque cuánto fue."); c.vaciar(); return; }
-        listo(v);
-      } });
-      ver({ t, atras, sinFoco: true, mas: [c] });
+    function llegoConCobro() {
+      bot("Y la ayuda, ¿le llegó?");
+      acciones(opciones([
+        boton("Sí, completa", () => { yo("Sí, completa"); confirmar(); }),
+        boton("Solo una parte", () => { yo("Solo una parte"); r.recibio = "parcial"; cuanto("¿Cuánto recibió?", [["La mitad: " + formatoPesos(total / 2), total / 2]], (v) => { r.valor_recibido = v; confirmar(); }, total); }),
+        boton("No me llegó", () => { yo("No me llegó"); r.recibio = "no"; r.valor_recibido = 0; confirmar(); })]), deNuevo());
     }
-    function revisar() {
-      const recibido = r.recibio === "si" ? total : r.valor_recibido;
-      ver({ t: "¿Está bien así?", voz: (recibido ? "Le llegaron " + formatoPesos(recibido) : "No le llegó nada") + ". " + (r.le_cobraron ? "Le cobraron " + formatoPesos(r.valor_cobrado) : "Nadie le cobró") + ". ¿Está bien así?",
-        mas: [billetes(recibido, total, "Le llegó"), el("p", { className: "resumen" }, r.le_cobraron ? "💸 Le cobraron " + formatoPesos(r.valor_cobrado) : "👌 Nadie le cobró")],
-        ops: [{ i: "👍", t: "Sí", c: "si", f: async () => { try { await API.enviarTestimonio(codigo, r); } catch (e) { malo(e.mensaje); return; } await otraVez(); } }, { i: "✏️", t: "Corregir", f: otraVez }] });
+    function confirmar() {
+      bot("Entendí esto. ¿Es correcto?");
+      tarjeta([el("div", { className: "versiones" }, [
+        el("div", {}, ["Recibió", el("b", { className: "num" }, r.recibio === "si" ? "Todo" : formatoPesos(r.valor_recibido))]),
+        el("div", {}, ["Le cobraron", el("b", { className: "num" }, r.le_cobraron ? formatoPesos(r.valor_cobrado) : "Nada")])])]);
+      acciones(opciones([boton("Sí, enviar", enviar, "b-si"), boton("Corregir", otraVez)]));
+    }
+    async function enviar() {
+      try { await API.enviarTestimonio(codigo, r); } catch (e) { bot(e.mensaje); return; }
+      await otraVez();
     }
   }
 
-  /* ---------- reclamo ---------- */
-  function reclamo(c, p) {
-    const dice = c.valor_confirmado === null ? c.valor_reportado : c.valor_confirmado;
-    const dos = [billetes(c.valor_reportado, c.valor_reportado, "Ellos dicen"), billetes(dice, c.valor_reportado, "Usted dice")];
-    if (c.estado === "resuelto") {
-      const fin = c.decision === "acuerdo" ? "Quedaron de acuerdo." : c.decision === "entrega_comprobada" ? "Una persona de afuera revisó. La entrega quedó comprobada." : "Una persona de afuera revisó. La entrega no quedó comprobada.";
-      p({ i: "🤝", t: "Su reclamo terminó", d: fin + (c.motivo_decision ? " Explicó: " + c.motivo_decision : ""), tono: "bien", mas: dos });
-    } else if (c.estado === "respondido") {
-      const decidir = (si) => async () => { try { await API.responderCasoComerciante(codigo, si); } catch (e) { malo(e.mensaje); return; } await otraVez(); };
-      p({ i: "💬", t: "Le respondieron", d: "Dicen: " + c.respuesta + " ¿Está de acuerdo?", mas: dos, ops: [{ i: "👍", t: "Sí", c: "si", voz: "Sí, estoy de acuerdo.", f: decidir(true) }, { i: "👎", t: "No", c: "no", voz: "No. Que lo revise otra persona.", f: decidir(false) }] });
+  /* ---------- caso ---------- */
+  function caso(d, c) {
+    const cerrado = c.estado === "resuelto";
+    const dice = c.valor_confirmado === null ? "Sin dato" : formatoPesos(c.valor_confirmado);
+    tarjeta([
+      el("h2", {}, cerrado ? "Su caso se cerró" : "Su caso número " + c.id),
+      el("div", { className: "versiones" }, [
+        el("div", {}, ["La entidad dice", el("b", { className: "num" }, formatoPesos(c.valor_reportado))]),
+        el("div", {}, ["Usted dice", el("b", { className: "num" }, dice)])]),
+      c.que_no_coincide.includes("cobro_indebido") ? el("p", {}, "También contó que le cobraron.") : null,
+      cerrado ? null : el("p", { className: "nota nota-disputa" }, el("b", {}, c.quien_prueba === "entidad" ? "La entidad debe probar la entrega." : "Se revisan las pruebas de ambos.")),
+      c.estado === "abierto" ? el("p", {}, "Debe responderle antes del " + formatoFecha(c.fecha_limite) + ". Reclamar no le quita su apoyo.") : null
+    ], cerrado ? "tar-bien" : "tar-disputa");
+    if (c.respuesta) tarjeta([el("h3", {}, "La entidad respondió"), el("p", {}, c.respuesta), c.prueba_aportada ? el("p", { className: "suave" }, "Prueba: " + c.prueba_aportada) : null]);
+    if (c.estado === "respondido") {
+      bot("¿Está de acuerdo con esa respuesta?");
+      const decidir = (si) => async () => {
+        try { await API.responderCasoComerciante(codigo, si); } catch (e) { bot(e.mensaje); return; }
+        huella = ""; await actualizar();
+      };
+      acciones(opciones([boton("Sí, cerrar el caso", decidir(true)), boton("No, que decida un tercero", decidir(false), "b-si")], true));
     } else if (c.estado === "escalado") {
-      p({ i: "⚖️", t: "Otra persona lo va a decidir", d: "No trabaja con quienes entregan la ayuda. Le avisamos aquí.", mas: dos });
-    } else {
-      p({ i: "📣", t: "Recibimos su reclamo", d: (c.quien_prueba === "entidad" ? "Ellos deben probar que le entregaron. " : "Vamos a revisar las pruebas. ") + "Le responden antes del " + formatoFecha(c.fecha_limite) + ". Reclamar no le quita la ayuda.", mas: dos });
+      bot("Un tercero, que no es de la entidad, revisará las pruebas.");
+    } else if (cerrado) {
+      bot(c.decision === "acuerdo" ? "Se cerró porque hubo acuerdo." : "El tercero explicó: " + c.motivo_decision);
     }
   }
 
-  bSalir.addEventListener("click", () => { guardado.quitar(K_CODIGO); inicio(); });
-  window.addEventListener("pagehide", callar);
+  cambiar.addEventListener("click", () => {
+    if (codigo) guardado.quitar(K_CODIGO);
+    inicio();
+  });
   const previo = guardado.leer(K_CODIGO);
-  if (typeof previo === "string") abrir(previo); else inicio();
+  if (typeof previo === "string") abrirApoyo(previo);
+  else if (new URLSearchParams(location.search).get("registro") === "1") { guardado.quitar(K_CODIGO); registro(guardado.leer(K_BORRADOR)); }
+  else { guardado.quitar(K_CODIGO); inicio(); }
 })();

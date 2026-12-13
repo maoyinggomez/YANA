@@ -535,7 +535,7 @@ flowchart LR
 | pytest | Pruebas automáticas | Demuestra que las reglas funcionan |
 
 ```
-testimonioco/
+yana/
 ├── README.md
 ├── .env.example        # nombres de las claves, sin valores
 ├── requirements.txt

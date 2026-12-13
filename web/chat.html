@@ -2,8 +2,25 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>YANA</title>
-  <meta http-equiv="refresh" content="0; url=./index.html">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi apoyo · YANA</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./estilos.css">
 </head>
-<body><a href="./index.html">Entrar a YANA</a></body>
+<body class="chat-pagina">
+  <p class="franja">Este trámite es gratis. Nadie le puede cobrar.</p>
+  <header class="barra"><div><a class="marca" href="./index.html">YANA</a><nav aria-label="Pantallas"><a href="./login.html">Ingresar</a><a href="./chat.html" aria-current="page">Comerciante</a><a href="./panel.html">Funcionarios</a><a href="./tablero.html">Cuentas</a></nav></div></header>
+  <main class="chat">
+    <div class="chat-cab">
+      <span class="cara" aria-hidden="true">Y</span>
+      <div><h1 style="font-size:1.1rem;letter-spacing:0">YANA</h1><span id="sub" class="suave chico">Asistente del apoyo</span></div>
+      <button id="cambiar" class="b b-texto oculto" type="button">Salir</button>
+    </div>
+    <div id="hilo" class="hilo" role="log" aria-live="polite" tabindex="0" aria-label="Conversación"></div>
+    <div id="pie" class="pie"></div>
+  </main>
+  <script src="./api.js"></script>
+  <script src="./ingreso.js"></script>
+  <script src="./chat.js"></script>
+</body>
 </html>
