@@ -623,3 +623,47 @@ html.acc-contraste .leyenda,html.acc-contraste .ficha-flotante{background:#fff;-
 .sello-oficial{color:#1f5a3d;background:#eaf5ee;border-color:#b9dcc6}
 .sello-prueba{color:#5b4a1d;background:#fbf3dc;border-color:#e6d49a}
 @media(min-width:961px){.inicio-mapa{height:calc(100vh - 88px)}}  /* encabezado compacto, sin franja oscura */
+
+/* ===== Menos botones, menos ruido =====
+   Menú limpio en una línea, la página actual en un bloque de color, botones planos y
+   una barra de accesibilidad vertical en el borde derecho. */
+.barra .cta-sec{display:none}                     /* «Crear cuenta» pasa a Ayuda y a Mi apoyo */
+.barra nav a,.barra .cta{white-space:nowrap}
+@media(min-width:961px){
+  .barra>div{padding:0 24px;align-items:stretch;min-height:64px}
+  .barra .marca{align-self:center}
+  .barra nav{align-items:stretch;gap:0}
+  .barra nav a{min-height:64px;border-radius:0;padding:0 16px;font-size:.95rem;border-bottom:3px solid transparent}
+  .barra nav a:hover{background:#f3ece2;border-bottom-color:var(--marca)}
+  .barra nav a[aria-current]{background:var(--tinta);color:var(--papel);border-bottom-color:var(--tinta)}
+  .barra .ctas{align-self:center}
+}
+.b,.b:visited,.b-si,.b-si:visited,.barra .cta{box-shadow:none!important;border-width:1.5px}
+.b:hover{transform:none}
+.lado-acciones .b{min-height:48px}
+.enlace-wa{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#0b6b3a;text-decoration:underline;text-underline-offset:3px}
+.atajo{background:#fff!important;color:var(--tinta)!important;border:1.5px solid rgba(33,30,26,.18)!important;box-shadow:none!important;border-radius:14px}
+.atajo b{color:var(--marca)!important}
+.atajo span{color:var(--suave)!important}
+/* Barra de accesibilidad */
+.acc-boton{display:none}
+.acc-barra{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;display:flex;flex-direction:column;gap:2px;padding:6px 4px;
+  background:var(--tinta);border-radius:14px 0 0 14px;box-shadow:0 6px 20px rgba(33,30,26,.25)}
+.acc-barra-b{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#fffdf8;cursor:pointer;padding:0}
+.acc-barra-b:hover,.acc-barra-b[aria-pressed=true]{background:rgba(255,255,255,.16)}
+.acc-barra-b:focus-visible{outline:3px solid #ffd27a;outline-offset:-3px}
+.acc-ico svg{width:22px;height:22px;display:block}
+.acc-txt{font:700 1.05rem/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
+html.acc-contraste .acc-barra{background:#000}
+body:not(.chat-pagina) main{padding-bottom:24px}
+.inicio-lado{padding-bottom:28px}
+@media(max-width:600px){.acc-barra{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));transform:none}.acc-barra-b{width:40px;height:40px}}
+@media(max-width:600px){.chat-pagina .acc-barra{top:96px;bottom:auto}}
+@media(min-width:961px){.inicio-lado{padding-right:68px}}
+@media(max-width:960px){body:not(.chat-pagina) main{padding-right:0}}
+@media(max-width:600px){
+  .acc-barra{padding:4px;border-radius:999px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));top:auto}
+  .acc-barra .acc-barra-b:not(#acc-boton){display:none}
+  .acc-barra #acc-boton{width:48px;height:48px;border-radius:999px}
+  .chat-pagina .acc-barra{top:96px;bottom:auto}
+}
