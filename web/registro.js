@@ -219,5 +219,32 @@
     if (V && V.activo()) V.decir("Solicitud recibida. Ya quedó en el registro único. Su código de consulta es: " + codigo.replace(/-/g, " ").split("").join(" ") + ". Guárdelo.", true);
   }
 
-  dibujar();
+  /* Para pedir el apoyo se entra con la cuenta (celular y contraseña; el rostro es opcional).
+     Quien no puede crearla tiene ayuda por WhatsApp. */
+  function pedirCuenta() {
+    limpiar(raiz);
+    const h = el("h1", { tabindex: "-1" }, "Solicitud de apoyo");
+    raiz.appendChild(h);
+    raiz.appendChild(el("section", { className: "tar" }, [
+      el("h2", {}, "Primero, entre a su cuenta"),
+      el("p", {}, "Así solo usted puede ver y seguir su solicitud. Crearla toma un minuto: su celular y una contraseña. El rostro es opcional."),
+      el("div", { className: "fila botones" }, [
+        el("a", { className: "b b-si", href: "./cuenta.html?volver=registro" }, "Crear mi cuenta"),
+        el("a", { className: "b", href: "./cuenta.html?modo=entrar&volver=registro" }, "Ya tengo cuenta")]),
+      el("p", { className: "suave chico" }, ["¿No tiene celular propio o no puede crear la cuenta? ",
+        el("a", { href: window.TC.whatsapp("Hola, quiero pedir el apoyo por el sismo y necesito ayuda para crear la cuenta.", true), target: "_blank", rel: "noopener" }, "Escríbanos por WhatsApp"), " y le ayudamos."])]));
+    h.focus();
+    const V = window.TC.voz;
+    if (V && V.activo()) V.decir("Para pedir el apoyo, primero entre a su cuenta o créela. Toma un minuto.", true);
+  }
+  async function empezar() {
+    let token = null;
+    try { token = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
+    if (token) {
+      try { await API.miCuenta(token); dibujar(); return; }
+      catch (_) { try { sessionStorage.removeItem("yana_cuenta"); } catch (_) {} }
+    }
+    pedirCuenta();
+  }
+  empezar();
 })();
