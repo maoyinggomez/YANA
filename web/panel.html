@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de equipo — TestimonioCo</title>
+  <link rel="stylesheet" href="./estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <div class="franja-gratis" role="note">
+    Este trámite es gratis. Nadie le puede cobrar.
+  </div>
+
+  <header class="cabecera">
+    <div class="contenedor cabecera-interior">
+      <a class="marca" href="./index.html">TestimonioCo</a>
+      <nav class="nav-principal" aria-label="Pantallas principales">
+        <a class="nav-enlace" href="./chat.html">Comerciante</a>
+        <a class="nav-enlace" href="./panel.html" aria-current="page">Panel</a>
+        <a class="nav-enlace" href="./tablero.html">Tablero</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <div class="contenedor">
+      <h1>Panel por rol</h1>
+      <p>Cada rol ve solo las acciones que le corresponden.</p>
+
+      <div id="mensajes-panel" aria-live="polite"></div>
+
+      <!-- Inicio de sesion -->
+      <section id="seccion-ingreso" class="contenedor-angosto" style="padding:0">
+        <form id="form-ingreso" class="tarjeta" novalidate>
+          <h2>Iniciar sesión</h2>
+          <p class="ayuda">Las claves locales se configuran en el archivo .env del servidor.</p>
+
+          <div class="campo">
+            <label for="sel-usuario">Usuario / Rol</label>
+            <select id="sel-usuario" name="usuario" required>
+              <option value="gestor">gestor — Solicitudes, lotes y casos</option>
+              <option value="operador">operador — Preparar y registrar entregas</option>
+              <option value="tercero">tercero — Decidir casos escalados</option>
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="inp-clave">Clave</label>
+            <input id="inp-clave" name="clave" type="password" autocomplete="current-password" required>
+          </div>
+
+          <button id="btn-ingresar" class="btn btn-ancho" type="submit">Entrar al panel</button>
+        </form>
+      </section>
+
+      <!-- Barra de sesion activa -->
+      <section id="barra-sesion" class="tarjeta tarjeta-primaria oculto" aria-label="Sesión activa">
+        <div class="cabecera-interior">
+          <div>
+            <span id="sesion-rol" class="insignia insignia-primaria"></span>
+            <strong id="sesion-nombre" style="margin-left:0.5rem"></strong>
+          </div>
+          <div class="grupo-botones" style="margin-top:0">
+            <button id="btn-recargar" class="btn btn-secundario" type="button">Actualizar lista</button>
+            <button id="btn-salir" class="btn btn-neutro" type="button">Cerrar sesión</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista Gestor -->
+      <section id="vista-gestor" class="oculto" aria-label="Panel del gestor">
+        <div class="pestanas" role="tablist" aria-label="Secciones del gestor">
+          <button id="g-tab-solicitudes" class="pestana" type="button" role="tab" aria-selected="true" aria-controls="g-panel-solicitudes">
+            Solicitudes
+          </button>
+          <button id="g-tab-lotes" class="pestana" type="button" role="tab" aria-selected="false" aria-controls="g-panel-lotes">
+            Aprobar lotes
+          </button>
+          <button id="g-tab-casos" class="pestana" type="button" role="tab" aria-selected="false" aria-controls="g-panel-casos">
+            Casos en disputa
+          </button>
+          <button id="g-tab-fuentes" class="pestana" type="button" role="tab" aria-selected="false" aria-controls="g-panel-fuentes">
+            Cargar archivo
+          </button>
+        </div>
+
+        <div id="g-panel-solicitudes" role="tabpanel" aria-labelledby="g-tab-solicitudes"></div>
+        <div id="g-panel-lotes" class="oculto" role="tabpanel" aria-labelledby="g-tab-lotes"></div>
+        <div id="g-panel-casos" class="oculto" role="tabpanel" aria-labelledby="g-tab-casos"></div>
+        <div id="g-panel-fuentes" class="oculto" role="tabpanel" aria-labelledby="g-tab-fuentes"></div>
+      </section>
+
+      <!-- Vista Operador -->
+      <section id="vista-operador" class="oculto" aria-label="Panel del operador">
+        <h2>Entregas por retirar</h2>
+        <p class="ayuda">Por privacidad, esta vista no muestra nombres ni códigos de entrega.</p>
+        <div id="lista-entregas-operador"></div>
+      </section>
+
+      <!-- Vista Tercero -->
+      <section id="vista-tercero" class="oculto" aria-label="Panel del tercero revisor">
+        <h2>Casos escalados para decisión</h2>
+        <p class="ayuda">Revise las pruebas de ambas partes y decida con motivo.</p>
+        <div id="lista-casos-tercero"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="pie">
+    TestimonioCo · Este trámite es gratis. Nadie le puede cobrar.
+  </footer>
+
+  <script src="./api.js"></script>
+  <script src="./panel.js"></script>
+</body>
+</html>
