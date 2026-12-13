@@ -695,3 +695,15 @@ body:not(.chat-pagina) main{padding-bottom:24px}
   .barra .marca{grid-column:1;justify-self:start}
   .barra .ctas{grid-column:2;justify-self:end}
 }
+
+/* Entrada con cuenta antes de pedir el apoyo: tarjeta suave, igual a las del resto. */
+.entrada-cuenta{background:#fff;border:1px solid rgba(33,30,26,.12);border-radius:18px;padding:22px;box-shadow:0 4px 16px rgba(33,30,26,.06);display:grid;gap:12px}
+.entrada-cuenta .cejilla{margin:0}
+.entrada-cuenta h2{margin:0;font-size:1.35rem}
+.entrada-cuenta .suave{margin:0}
+.entrada-acciones{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.entrada-acciones .b{justify-content:center;text-align:center;min-height:48px}
+.entrada-ayuda{margin:0;padding-top:12px;border-top:1px solid var(--linea);color:var(--suave)}
+.entrada-ayuda .enlace-wa{min-height:32px}
+@media(max-width:420px){.entrada-acciones{grid-template-columns:1fr}}
+.formulario h1:focus:not(:focus-visible),.formulario h1[tabindex="-1"]:focus{outline:none}
