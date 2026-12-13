@@ -110,13 +110,13 @@
     const nombre = campo("nombre", "Nombre y apellidos", { autocomplete: "name", maxlength: "80" });
     const celular = campo("telefono", "Celular", { type: "tel", autocomplete: "tel-national", maxlength: "20" });
     const clave = campo("clave", "Contraseña (mínimo 8 letras o números)", { type: "password", autocomplete: crear ? "new-password" : "current-password", maxlength: "100" });
-    const datos = casilla("Autorizo el tratamiento de mis datos para mi cuenta (Ley 1581).");
+    const datos = casilla("Acepto los Términos de uso y autorizo el tratamiento de mis datos para mi cuenta, según la Política de tratamiento de datos (Ley 1581 de 2012).");
     const cara = casilla("Si uso mi rostro: autorizo usarlo, un dato sensible, solo para entrar. Puedo borrarlo.");
     leerCelular = () => celular.entrada.value.replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
     const enviar = el("button", { type: "submit", className: "b b-si" }, crear ? "Crear cuenta" : "Entrar");
     const f = el("form", { noValidate: true }, [
       crear ? nombre.nodo : null, celular.nodo, clave.nodo,
-      crear ? datos.nodo : null, crear ? cara.nodo : null,
+      crear ? datos.nodo : null, crear ? cara.nodo : null, crear ? window.TC.enlacesLegales() : null,
       pasoRostro(),
       el("div", { className: "fila botones" }, [
         el("button", { type: "button", className: "b b-texto", onclick: () => { modo = crear ? "entrar" : "crear"; formulario(); } },

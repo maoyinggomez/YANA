@@ -508,7 +508,15 @@
   }).catch(function () {});
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlacesWhatsapp); else enlacesWhatsapp();
 
+  /* Política y términos: se abren aparte para no perder lo escrito en el formulario. */
+  function enlacesLegales() {
+    var a = function (href, texto) { return el("a", { href: href, target: "_blank", rel: "noopener" }, texto); };
+    return el("p", { className: "suave chico legal-enlaces" }, ["Lea la ", a("./privacidad.html", "Política de tratamiento de datos"),
+      " y los ", a("./terminos.html", "Términos de uso"), " (se abren en otra pestaña)."]);
+  }
+
   window.TC = {
+    enlacesLegales: enlacesLegales,
     whatsapp: whatsapp,
     compartirRegistro: function () { return whatsapp(COMPARTIR + location.origin + "/registro.html"); },
     millones: millones,
@@ -665,6 +673,10 @@
       el("ul", { className: "acc-ir" }, [
         ir(whatsapp("Hola, escribo desde YANA. Necesito ayuda con el apoyo por el sismo.", true), "Escribir por WhatsApp", "Línea de atención de YANA: +57 " + LINEA_WHATSAPP.slice(2, 5) + " " + LINEA_WHATSAPP.slice(5, 8) + " " + LINEA_WHATSAPP.slice(8)),
         ir(whatsapp(COMPARTIR + location.origin + "/registro.html"), "Avisarle a otro comerciante", "Le manda el enlace para pedir apoyo por WhatsApp.")]),
+      el("h3", {}, "Sus datos"),
+      el("ul", { className: "acc-ir" }, [
+        ir("./privacidad.html", "Política de tratamiento de datos", "Qué datos pedimos, cómo los cuidamos y sus derechos."),
+        ir("./terminos.html", "Términos de uso", "Las reglas para usar YANA. Es gratis.")]),
       el("h3", {}, "Preguntas frecuentes"),
       el("details", {}, [el("summary", {}, "¿Tengo que pagar algo?"), el("p", {}, "No. El trámite es gratis. Si alguien le pide plata, repórtelo.")]),
       el("details", {}, [el("summary", {}, "¿Quién ve mis datos?"), el("p", {}, "Solo las personas que revisan su solicitud. Al público solo se muestran totales, nunca nombres, documentos ni celulares.")]),
