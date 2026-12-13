@@ -90,7 +90,8 @@
      [enMillones(total), "valor total de esos contratos", "No es lo que llegó a los comerciantes."],
      [valorInf === null ? "—" : formatoPesos(valorInf), "contrato para vendedores informales", valorInf === 0 ? "SECOP lo muestra en $0: el valor no está cargado. No quiere decir que no haya apoyo." : "Valor que reporta SECOP."]]
       .forEach((x) => caja.appendChild(el("div", { className: "cifra" }, [el("b", { className: "num" }, x[0]), el("span", {}, x[1]), el("small", { className: "cifra-nota" }, x[2])])));
-    caja.appendChild(el("p", { className: "cifras-corte suave chico" }, "Fuente: SECOP I y II en datos.gov.co, sin duplicados." + (r.actualizado_al ? " Consultado: " + String(r.actualizado_al).slice(0, 10) + "." : "")));
+    const viejo = document.getElementById("cifras-corte"); if (viejo) viejo.remove();
+    caja.after(el("p", { id: "cifras-corte", className: "cifras-corte suave chico" }, "Fuente: SECOP I y II en datos.gov.co, sin duplicados." + (r.actualizado_al ? " Consultado: " + String(r.actualizado_al).slice(0, 10) + "." : "")));
     if (d) {
       const tasas = d.ciudades.map((x) => x.trabajo_informal.valor);
       document.getElementById("problema").textContent = "Empleo informal según el DANE: entre " + pct(Math.min.apply(null, tasas)) + " y " + pct(Math.max.apply(null, tasas)) + " en estas ciudades. Con los datos públicos de hoy no se sabe cuánta ayuda recibió cada comerciante: eso es lo que YANA registra.";
