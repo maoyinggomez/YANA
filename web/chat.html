@@ -3,82 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Comerciante — TestimonioCo</title>
+  <title>Mi apoyo · TestimonioCo</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./estilos.css">
 </head>
-<body>
-  <a class="saltar" href="#contenido">Saltar al contenido</a>
-
-  <div class="franja-gratis" role="note">
-    Este trámite es gratis. Nadie le puede cobrar.
-  </div>
-
-  <header class="cabecera">
-    <div class="contenedor cabecera-interior">
-      <a class="marca" href="./index.html">TestimonioCo</a>
-      <nav class="nav-principal" aria-label="Pantallas principales">
-        <a class="nav-enlace" href="./chat.html" aria-current="page">Comerciante</a>
-        <a class="nav-enlace" href="./panel.html">Panel</a>
-        <a class="nav-enlace" href="./tablero.html">Tablero</a>
-      </nav>
+<body class="chat-pagina">
+  <p class="franja">Este trámite es gratis. Nadie le puede cobrar.</p>
+  <header class="barra"><div><a class="marca" href="./index.html">TestimonioCo</a><nav aria-label="Pantallas"><a href="./chat.html" aria-current="page">Comerciante</a><a href="./panel.html">Entidad</a><a href="./tablero.html">Cuentas</a></nav></div></header>
+  <main class="chat">
+    <div class="chat-cab">
+      <span class="cara" aria-hidden="true">T</span>
+      <div><h1 style="font-size:1.1rem;letter-spacing:0">TestimonioCo</h1><span id="sub" class="suave chico">Asistente del apoyo</span></div>
+      <button id="cambiar" class="b b-texto oculto" type="button">Salir</button>
     </div>
-  </header>
-
-  <main id="contenido">
-    <div class="contenedor-angosto">
-      <h1>Mi apoyo paso a paso</h1>
-      <p>Regístrese en pocos pasos o consulte con su código.</p>
-
-      <div class="pestanas" role="tablist" aria-label="Acciones del comerciante">
-        <button id="tab-registro" class="pestana" type="button" role="tab" aria-selected="true" aria-controls="panel-registro">
-          1. Registrarme
-        </button>
-        <button id="tab-consulta" class="pestana" type="button" role="tab" aria-selected="false" aria-controls="panel-consulta">
-          2. Consultar mi apoyo
-        </button>
-      </div>
-
-      <div id="mensajes-chat" aria-live="polite"></div>
-
-      <!-- Seccion de registro guiado -->
-      <section id="panel-registro" role="tabpanel" aria-labelledby="tab-registro">
-        <div id="zona-paso" class="tarjeta"></div>
-        <div id="ayuda-humana" class="tarjeta tarjeta-aviso oculto" role="status">
-          <h2>¿Necesita ayuda?</h2>
-          <p>Puede hablar con una persona en el punto de atención.</p>
-          <p>Lleve su código o sus datos. Este trámite es gratis.</p>
-        </div>
-        <div class="grupo-botones">
-          <button id="btn-reiniciar-borrador" class="btn btn-neutro" type="button">
-            Empezar de nuevo
-          </button>
-        </div>
-      </section>
-
-      <!-- Seccion de consulta con codigo -->
-      <section id="panel-consulta" class="oculto" role="tabpanel" aria-labelledby="tab-consulta">
-        <form id="form-consulta" class="tarjeta" novalidate>
-          <h2>Consulte su apoyo</h2>
-          <div class="campo">
-            <label for="input-codigo">Escriba su código de consulta</label>
-            <p class="ayuda">Formato: TC-XXXX-XXXX</p>
-            <input id="input-codigo" name="codigo" type="text" autocomplete="off" placeholder="TC-XXXX-XXXX" required>
-          </div>
-          <div class="grupo-botones">
-            <button id="btn-consultar" class="btn" type="submit">Consultar ahora</button>
-            <button id="btn-borrar-codigo" class="btn btn-neutro" type="button">Borrar código del celular</button>
-          </div>
-        </form>
-
-        <div id="resultado-apoyo" aria-live="polite"></div>
-      </section>
-    </div>
+    <div id="hilo" class="hilo" role="log" aria-live="polite" tabindex="0" aria-label="Conversación"></div>
+    <div id="pie" class="pie"></div>
   </main>
-
-  <footer class="pie">
-    TestimonioCo · Este trámite es gratis. Nadie le puede cobrar.
-  </footer>
-
   <script src="./api.js"></script>
   <script src="./chat.js"></script>
 </body>
