@@ -749,3 +749,25 @@ h2,h3,h4{font-weight:700}
 #problema{order:3}
 .carrusel-cab>span:last-child{white-space:nowrap}
 .pasos-lista.carrusel li{padding-top:22px;margin-top:10px;position:relative}
+
+/* Portada horizontal: el mapa en un recuadro redondeado que se desplaza con la página
+   y, debajo, la información en columnas. */
+.inicio{display:block!important;min-height:0}
+.inicio .inicio-mapa{position:relative!important;top:auto;height:clamp(460px,64vh,660px)!important;min-height:0!important;margin:20px 24px 0;border:1px solid rgba(33,30,26,.18)!important;border-radius:24px;overflow:hidden;box-shadow:0 8px 28px rgba(33,30,26,.10)}
+.inicio .inicio-mapa .mapa-lienzo{border-radius:inherit}
+.inicio-lado{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:20px 24px!important;padding:28px 24px 96px!important;align-items:start}
+.lado-intro{display:grid;gap:14px;align-content:start}
+.inicio-lado>.lado-tarjeta{grid-column:2;grid-row:1 / span 2}
+.inicio-lado>.wa-caja{grid-column:3;grid-row:1}
+.inicio-lado>section[aria-labelledby="como-t"]{grid-column:3;grid-row:2}
+.inicio-lado>.lado-intro{grid-column:1;grid-row:1 / span 2}
+.inicio-lado>#personajes{grid-column:1 / -1}
+#personajes:not(.oculto){display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+#personajes>.cejilla{grid-column:1 / -1;margin:0}
+@media(max-width:1100px){.inicio-lado{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inicio-lado>.lado-intro{grid-column:1 / -1;grid-row:auto}.inicio-lado>.lado-tarjeta{grid-column:1;grid-row:auto}
+  .inicio-lado>.wa-caja{grid-column:2;grid-row:auto}.inicio-lado>section[aria-labelledby="como-t"]{grid-column:2;grid-row:auto}}
+@media(max-width:700px){.inicio .inicio-mapa{margin:12px 12px 0;height:70vh!important;border-radius:20px}
+  .inicio-lado{grid-template-columns:1fr!important;padding:22px 16px 96px!important}
+  .inicio-lado>*{grid-column:1!important;grid-row:auto!important}}
+.inicio .inicio-mapa .mapa-lienzo{position:absolute!important;inset:0!important;height:auto!important;min-height:0!important}
