@@ -158,6 +158,16 @@ CREATE TABLE IF NOT EXISTS caso (
   resuelto TEXT
 );
 
+CREATE TABLE IF NOT EXISTS carga_fuente (  -- cada archivo cargado y sus filas rechazadas (RF-11, RF-29)
+  id INTEGER PRIMARY KEY,
+  fuente TEXT NOT NULL,
+  cargado TEXT NOT NULL,
+  por TEXT NOT NULL,
+  leidas INTEGER NOT NULL,
+  importadas INTEGER NOT NULL,
+  errores TEXT NOT NULL                -- lista JSON: fila y motivo, sin datos personales
+);
+
 CREATE TABLE IF NOT EXISTS reporte_ciudadano (
   id INTEGER PRIMARY KEY,
   codigo_hash TEXT NOT NULL UNIQUE,
@@ -165,7 +175,9 @@ CREATE TABLE IF NOT EXISTS reporte_ciudadano (
   tipo TEXT NOT NULL,
   descripcion TEXT NOT NULL,
   estado TEXT NOT NULL DEFAULT 'recibido',
-  creado TEXT NOT NULL
+  creado TEXT NOT NULL,
+  respuesta TEXT,
+  actualizado TEXT
 );
 
 CREATE TABLE IF NOT EXISTS bitacora (
@@ -240,6 +252,10 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(persona)")}
     if "tipo_documento" not in columnas:  # bases creadas antes de este campo
         con.execute("ALTER TABLE persona ADD COLUMN tipo_documento TEXT")
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(reporte_ciudadano)")}
+    for nueva in ("respuesta", "actualizado"):  # bases creadas antes de la gestión de reportes
+        if nueva not in columnas:
+            con.execute("ALTER TABLE reporte_ciudadano ADD COLUMN %s TEXT" % nueva)
 
 
 @contextmanager

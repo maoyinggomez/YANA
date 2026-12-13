@@ -92,4 +92,4 @@ La [herramienta OpenRefine](https://openrefine.org/docs) ayuda a normalizar ciud
 - La app muestra lo que reporta la entidad y lo que cuenta la persona; no rastrea el dinero en los bancos.
 - WhatsApp sería el siguiente canal; hoy es un chat web que funciona en celulares sencillos.
 
-Documentos: [`docs/PITCH.md`](docs/PITCH.md) (guion del video) · [`docs/REQUERIMIENTOS.md`](docs/REQUERIMIENTOS.md) (diseño completo).
+Documentos: [`docs/PITCH.md`](docs/PITCH.md) (guion del video) · [`docs/REQUERIMIENTOS.md`](docs/REQUERIMIENTOS.md) (diseño completo) · [`docs/CUMPLIMIENTO_RETO.md`](docs/CUMPLIMIENTO_RETO.md) (cada requisito del reto y dónde se cumple).

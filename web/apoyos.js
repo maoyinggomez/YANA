@@ -6,7 +6,7 @@
   const ESTADOS = [["", "Todos"], ["confirmados", "Confirmó que le llegó"], ["pendientes", "Falta que confirme"], ["en_disputa", "Versiones no coinciden"], ["resueltos", "Revisado por un tercero"]];
   const POR_PAGINA = 24;
   const url = new URLSearchParams(location.search);
-  const f = { vista: url.get("vista") === "entregas" ? "entregas" : "contratos", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "" };
+  const f = { vista: url.get("vista") === "entregas" ? "entregas" : "contratos", ciudad: url.get("ciudad") || "", estado: url.get("estado") || "", q: url.get("q") || "", tipo: url.get("tipo") || "", fuente: url.get("fuente") || "", periodo: url.get("periodo") || "" };
   let contratos = null, fuenteContratos = "SECOP Integrado de datos.gov.co", actualizadoContratos = "";
   let desde = 0, total = 0, pedido = 0;
   const lista = document.getElementById("lista"), cuenta = document.getElementById("cuenta"), mas = document.getElementById("mas");
@@ -24,12 +24,32 @@
     });
   }
 
+  /* Filtros de las entregas: tipo de apoyo, fuente y periodo (RF-18, RF-22). */
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const extra = el("div", { id: "mas-filtros", className: "dir-buscar oculto", role: "group", "aria-label": "Más filtros" });
+  document.getElementById("filtros").after(extra);
+  function selector(id, texto, todos, opciones) {
+    const s = el("select", { id }, [el("option", { value: "" }, todos)].concat(opciones.map((o) => el("option", { value: o[0] }, o[1]))));
+    s.value = opciones.some((o) => o[0] === f[id]) ? f[id] : "";
+    s.addEventListener("change", () => { f[id] = s.value; cargar(true); });
+    return [el("label", { className: "solo-lector", htmlFor: id }, texto), s];
+  }
+  function masFiltros(op, r) {
+    limpiar(extra);
+    if (!op) return;
+    const mes = (p) => { const [a, m] = p.split("-"); return MESES[Number(m) - 1] + " " + a; };
+    [].concat(selector("tipo", "Tipo de apoyo", "Todos los tipos", op.tipos.map((t) => [t.valor, t.texto])),
+      selector("fuente", "Fuente o programa", "Todas las fuentes", op.fuentes.map((x) => [x, x])),
+      selector("periodo", "Periodo", "Todo el periodo", op.periodos.map((p) => [p, mes(p)]))).forEach((n) => extra.appendChild(n));
+    extra.appendChild(el("p", { className: "suave chico", style: "margin:0;flex-basis:100%" }, "Origen: " + r.origen + ". Consultado: " + new Date(r.actualizado_al).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\.$/, "") + "."));
+  }
+
   function tarjeta(a) {
     return el("article", { className: "tarjeta-apoyo estado-" + a.estado }, [
       el("div", { className: "fila tarjeta-cab" }, [el("span", { className: "sello-estado" }, a.estado_texto), el("span", { className: "suave chico" }, "Entrega #" + a.numero)]),
       el("p", { className: "tarjeta-valor num" }, a.valor ? formatoPesos(a.valor) : "Sin valor reportado"),
       el("dl", { className: "tarjeta-datos" }, [
-        ["Qué", a.que], ["Dónde", a.lugar + ", " + etiquetaCiudad(a.ciudad)], ["Cuándo", a.fecha ? new Date(a.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"], ["Prueba", a.prueba_texto]
+        ["Qué", a.que], ["Dónde", a.lugar + ", " + etiquetaCiudad(a.ciudad)], ["Cuándo", a.fecha ? new Date(a.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"], ["Prueba", a.prueba_texto], ["Fuente", a.fuente]
       ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])])))]);
   }
 
@@ -114,12 +134,13 @@
     document.querySelector('label[for="q"]').textContent = c ? "Buscar por entidad, objeto o número de contrato" : "Buscar por número de entrega o lugar";
     document.getElementById("filtros").setAttribute("aria-label", c ? "Tipo de contrato" : "Estado del apoyo");
     document.getElementById("integracion").classList.toggle("oculto", !c);
+    extra.classList.toggle("oculto", c);
     document.getElementById("nota-dir").firstChild.textContent = c ? "Coincidencias textuales en contratos públicos. No muestran por sí solas qué ayuda recibió cada persona. " : "Registros de prueba hasta que una alcaldía use YANA. Los grupos de menos de 5 se muestran como «menos de 5». ";
   }
   document.querySelectorAll("#vistas .vista").forEach((b) => b.addEventListener("click", () => {
     const v = b.dataset.vista === "contratos" ? "contratos" : "entregas";
     if (v === f.vista) return;
-    f.vista = v; f.estado = ""; f.q = ""; q.value = ""; vistas(); cargar(true);
+    f.vista = v; f.estado = ""; f.q = ""; f.tipo = ""; f.fuente = ""; f.periodo = ""; q.value = ""; vistas(); cargar(true);
   }));
 
   async function cargar(nuevo) {
@@ -129,7 +150,7 @@
     const yo = ++pedido;
     if (nuevo) { limpiar(lista); lista.appendChild(el("p", { className: "vacio" }, "Cargando…")); }
     let r;
-    try { r = await API.listarApoyosPublicos(Object.assign({}, f, { desde, cuantos: POR_PAGINA })); } catch (e) {
+    try { r = await API.listarApoyosPublicos(Object.assign({}, f, { vista: "", desde, cuantos: POR_PAGINA })); } catch (e) {
       if (yo !== pedido) return;
       limpiar(lista); lista.appendChild(el("div", { className: "vacio" }, [el("p", {}, e.mensaje), el("button", { type: "button", className: "b", onclick: () => cargar(true) }, "Intentar de nuevo")]));
       return;
@@ -137,6 +158,7 @@
     if (yo !== pedido) return;
     if (nuevo) limpiar(lista);
     filtros(r.conteos);
+    masFiltros(r.opciones, r);
     total = r.total;
     r.apoyos.forEach((a) => lista.appendChild(tarjeta(a)));
     desde += r.apoyos.length;

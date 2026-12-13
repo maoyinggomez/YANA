@@ -155,6 +155,7 @@ def mi_apoyo(con: sqlite3.Connection = Depends(obtener_conexion),
         menor = e["valor_preparado"] < e["valor_aprobado"]
         preparada = {"valor": e["valor_preparado"], "lugar": e["lugar_preparado"],
                      "alerta": "Es menos de lo aprobado. No dé el código todavía." if menor else None}
+    pasaporte = _pasaporte(con, s, e)
     return {
         "estado": s["estado"], "estado_entrega": e["estado"] if e else None,
         "mensaje": mensaje, "que_sigue": que_sigue, "motivo": s["motivo"],
@@ -165,7 +166,8 @@ def mi_apoyo(con: sqlite3.Connection = Depends(obtener_conexion),
         "codigo_entrega": descifrar(e["codigo_cifrado"]) if por_retirar else None,
         "entrega_preparada": preparada,
         "preguntar_llegada": bool(e) and e["estado"] in ("reportada", "sin_respuesta"),
-        "pasaporte": _pasaporte(con, s, e), "caso": caso,
+        "pasaporte": pasaporte, "caso": caso,
+        "actualizado": max((p["fecha"] for p in pasaporte if p.get("fecha")), default=s["creada"]),  # HU-02
     }
 
 
@@ -226,8 +228,18 @@ def _aprobar(con: sqlite3.Connection, solicitud_id: int, programa_id: Optional[i
         con.execute("UPDATE solicitud SET estado = 'aprobada', motivo = ?, programa_id = ?, decidida = ?, "
                     "decidida_por = ? WHERE id = ?", (motivo, programa_id, ahora(), actor, solicitud_id))
         entrega_id = crear_entrega(con, solicitud_id, programa, valor)
+        _cerrar_alertas(con, solicitud_id, "aprobada", motivo, actor)
         anotar(con, actor, "aprobada_en_lote" if en_lote else "aprobada", "solicitud:%d" % solicitud_id, motivo)
     return entrega_id
+
+
+def _cerrar_alertas(con: sqlite3.Connection, solicitud_id: int, decision: str, motivo: str, actor: str) -> None:
+    """RF-14: cada coincidencia queda con quién la revisó, cuándo y qué se decidió."""
+    revision = json.dumps({"por": actor, "fecha": ahora(), "decision": decision, "motivo": motivo}, ensure_ascii=False)
+    abiertas = con.execute("UPDATE alerta_duplicado SET revision = ? WHERE solicitud_id = ? AND revision IS NULL",
+                           (revision, solicitud_id)).rowcount
+    if abiertas:
+        anotar(con, actor, "duplicado_revisado", "solicitud:%d" % solicitud_id, motivo)
 
 
 def _pendiente(con: sqlite3.Connection, solicitud_id: int, reabrir: bool = False) -> sqlite3.Row:
@@ -258,6 +270,8 @@ def decidir(solicitud_id: int, datos: Decision, con: sqlite3.Connection = Depend
         con.execute("UPDATE solicitud SET estado = ?, motivo = ?, decidida = ?, decidida_por = ? WHERE id = ?",
                     (datos.decision, motivo, ahora() if final else None,
                      usuario["usuario"] if final else None, solicitud_id))
+        if final:
+            _cerrar_alertas(con, solicitud_id, "no_aprobada", motivo, usuario["usuario"])
         anotar(con, usuario["usuario"], datos.decision, "solicitud:%d" % solicitud_id, motivo)
     return {"id": solicitud_id, "estado": datos.decision}
 

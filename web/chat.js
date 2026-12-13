@@ -165,7 +165,7 @@
     limpiar(pie);
     const c = d.caso, e = d.estado_entrega;
     if (!d.preguntar_llegada) bot(d.mensaje);
-    tarjeta([pasos(d), historia(d)]);
+    tarjeta([pasos(d), d.actualizado ? el("p", { className: "suave chico" }, "Última actualización: " + formatoFecha(d.actualizado)) : null, historia(d)].filter(Boolean));
     if (d.estado === "recibida" || d.estado === "en_revision") {
       bot("Le avisamos aquí mismo. Esta pantalla se actualiza sola.");
     } else if (d.estado === "no_aprobada") {

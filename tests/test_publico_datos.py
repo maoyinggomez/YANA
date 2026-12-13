@@ -171,7 +171,7 @@ def test_directorio_de_apoyos_sin_datos_personales(cliente, con):
     for prohibido in ("FIC-", "nombre", "documento", "barrio", "telefono"):
         assert prohibido not in texto
     a = r["apoyos"][0]
-    assert set(a) == {"numero", "ciudad", "estado", "estado_texto", "que", "valor", "fecha", "lugar", "prueba", "prueba_texto"}
+    assert set(a) == {"numero", "ciudad", "estado", "estado_texto", "que", "valor", "fecha", "lugar", "prueba", "prueba_texto", "tipo", "fuente"}
     cali = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "estado": "en_disputa"}).json()
     assert cali["apoyos"] and all(x["ciudad"] == "cali" and x["estado"] == "en_disputa" for x in cali["apoyos"])
     uno = cliente.get("/api/publico/apoyos", params={"q": "#%d" % a["numero"]}).json()
@@ -186,3 +186,40 @@ def test_cada_contrato_lleva_a_su_pagina_oficial_de_secop(cliente):
     r = cliente.get("/api/publico/contratos").json()
     for c in r["contratos"]:
         assert c["enlace_oficial"].startswith(("https://www.contratos.gov.co/", "https://community.secop.gov.co/")), c["id_contrato"]
+
+
+def test_personal_gestiona_reportes_y_la_persona_ve_el_avance(cliente, sesion, con):
+    """RF-26 y HU-08: solo el personal autorizado ve y cambia el reporte; queda en la bitácora."""
+    codigo = cliente.post("/api/publico/reportes", json={"ciudad": "pereira", "tipo": "demora", "descripcion": "Caso ficticio"}).json()["codigo"]
+    assert cliente.get("/api/gestor/reportes").status_code == 401
+    assert cliente.get("/api/gestor/reportes", headers=sesion("operador")).status_code == 403
+    gestor = sesion("gestor")
+    lista = cliente.get("/api/gestor/reportes", headers=gestor).json()
+    rid = lista[0]["id"]
+    assert lista[0]["estado"] == "recibido" and codigo not in json.dumps(lista)
+    assert cliente.post("/api/gestor/reportes/%d" % rid, json={"estado": "en_revision"}, headers=gestor).status_code == 200
+    assert cliente.get("/api/publico/reporte", headers={"X-Codigo": codigo}).json()["estado"] == "en_revision"
+    assert cliente.post("/api/gestor/reportes/%d" % rid, json={"estado": "atendido"}, headers=gestor).status_code == 422
+    r = cliente.post("/api/gestor/reportes/%d" % rid, json={"estado": "atendido", "respuesta": "Revisamos el punto de entrega."}, headers=gestor)
+    assert r.status_code == 200 and r.json()["actualizado"]
+    publico = cliente.get("/api/publico/reporte", headers={"X-Codigo": codigo}).json()
+    assert publico["estado"] == "atendido" and publico["respuesta"] == "Revisamos el punto de entrega."
+    c = cliente.get("/api/publico/demostracion").json()["metricas"]["complementarios"]
+    assert c["reportes_recibidos"] == 1 and c["reportes_con_estado_actualizado"] == 1
+    acciones = [f[0] for f in con.execute("SELECT accion FROM bitacora WHERE referencia = ?", ("reporte:%d" % rid,))]
+    assert acciones == ["reporte_en_revision", "reporte_atendido"]
+
+
+def test_directorio_filtra_por_tipo_fuente_y_periodo(cliente, con):
+    """RF-18 y RF-22: filtros por ciudad, tipo de apoyo, fuente y periodo, con fecha y origen."""
+    from app import importar
+    importar.cargar_ejemplos(con)
+    r = cliente.get("/api/publico/apoyos?ciudad=cali").json()
+    assert r["actualizado_al"] and r["origen"]
+    assert r["opciones"]["fuentes"] == ["Fondo Solidario de Cali (ejemplo)"]
+    periodo = r["opciones"]["periodos"][0]
+    f = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "fuente": "Fondo Solidario de Cali (ejemplo)",
+                                                   "tipo": "capital_semilla", "periodo": periodo, "cuantos": 60}).json()
+    assert f["total"] > 0 and all(a["fecha"].startswith(periodo) and a["tipo"] == "capital_semilla" for a in f["apoyos"])
+    assert cliente.get("/api/publico/apoyos", params={"tipo": "arriendo"}).json()["total"] == 0
+    assert cliente.get("/api/publico/apoyos", params={"fuente": "Otra"}).json()["total"] == 0

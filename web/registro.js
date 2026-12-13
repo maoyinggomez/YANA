@@ -183,7 +183,9 @@
         el("button", { type: "button", className: "b", onclick: async () => {
           try { await navigator.clipboard.writeText(codigo); aviso("Código copiado."); } catch (_) { aviso("No se pudo copiar. Anótelo, por favor.", true); }
         } }, "Copiar código"),
-        el("a", { className: "b b-si", href: "./chat.html#" + codigo }, "Ver cómo va mi apoyo")])]));
+        el("a", { className: "b", href: "https://wa.me/?text=" + encodeURIComponent("Mi código de YANA para consultar mi apoyo: " + codigo + " — " + location.origin + "/chat.html"), target: "_blank", rel: "noopener" }, "Guardarlo en mi WhatsApp"),
+        el("a", { className: "b b-si", href: "./chat.html#" + codigo }, "Ver cómo va mi apoyo")]),
+      el("p", { className: "suave chico" }, "En WhatsApp, envíeselo a usted mismo o a alguien de confianza. No lo publique: con él se ve su trámite.")]));
     h.focus();
   }
 

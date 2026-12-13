@@ -55,3 +55,19 @@ def test_alerta_baja_exige_nombre_similar_ciudad_negocio_y_sin_tildes(con):
     b = crear(con, "FIC-000222", "FIC-3000022", "cali", "comidas", "B")
     con.execute("UPDATE persona SET nombre_ficticio='Jose Alvarez' WHERE id=(SELECT persona_id FROM solicitud WHERE id=?)", (b,))
     assert buscar_alertas(con, b)[0]["nivel"] == "baja"
+
+
+def test_la_revision_de_la_coincidencia_queda_registrada(cliente, sesion, con):
+    """RF-14: la coincidencia no se borra; queda quién la revisó, cuándo y qué decidió."""
+    import json
+    from app.solicitudes import _guardar_alertas
+    crear(con, "FIC-000111", "FIC-3000011", "cali", "comidas", "Cali")
+    b = crear(con, "FIC-000111", "FIC-3000022", "pereira", "ropa", "Pereira")
+    _guardar_alertas(con, b)
+    con.commit()
+    r = cliente.post("/api/gestor/solicitudes/%d/decision" % b, headers=sesion("gestor"),
+                     json={"decision": "no_aprobada", "motivo": "Revisé la alerta: ya recibió apoyo en Cali."})
+    assert r.status_code == 200
+    revision = json.loads(con.execute("SELECT revision FROM alerta_duplicado WHERE solicitud_id=?", (b,)).fetchone()[0])
+    assert revision["decision"] == "no_aprobada" and revision["por"] and revision["fecha"]
+    assert con.execute("SELECT COUNT(*) FROM bitacora WHERE accion='duplicado_revisado'").fetchone()[0] == 1

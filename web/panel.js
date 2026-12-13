@@ -85,8 +85,8 @@
   }
   async function traer() {
     if (rol === "gestor") {
-      const [solicitudes, casos, programas] = await Promise.all([API.listarSolicitudesGestor(token()), API.listarCasosGestor(token()), API.listarProgramasGestor(token())]);
-      return { solicitudes, casos, programas };
+      const [solicitudes, casos, programas, reportes, consolidado] = await Promise.all([API.listarSolicitudesGestor(token()), API.listarCasosGestor(token()), API.listarProgramasGestor(token()), API.listarReportesGestor(token()), API.consolidadoGestor(token())]);
+      return { solicitudes, casos, programas, reportes, consolidado };
     }
     return rol === "operador" ? { entregas: await API.listarEntregasOperador(token()) } : { casos: await API.listarCasosTercero(token()) };
   }
@@ -140,15 +140,27 @@
   function vistaGestor() {
     const pend = datos.solicitudes.filter((s) => s.estado === "recibida" || s.estado === "en_revision");
     const porResponder = datos.casos.filter((c) => c.estado === "abierto" || c.estado === "en_revision");
+    const reportesAbiertos = datos.reportes.filter((r) => r.estado === "recibido" || r.estado === "en_revision");
     const tab = (k, t) => { const b = el("button", { type: "button", "aria-pressed": String(seccion === k) }, t); b.addEventListener("click", () => { seccion = k; elegido = null; pintar(true); }); return b; };
     const filtros = el("div", { className: "fichas", role: "group", "aria-label": "Ciudad", style: "margin-bottom:12px" }, [["", "Todas"], ["pereira", "Pereira"], ["cali", "Cali"], ["manizales", "Manizales"]].map((c) => {
       const b = el("button", { type: "button", className: "ficha", "aria-pressed": String(ciudad === c[0]) }, c[1]); b.addEventListener("click", () => { ciudad = c[0]; elegido = null; pintar(true); }); return b; }));
-    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:#dde7e8" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Reclamos (" + porResponder.length + ")")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
+    const cab = el("div", { className: "cab" }, [el("div", { className: "roles", role: "group", "aria-label": "Trabajo pendiente", style: "background:#dde7e8" }, [tab("solicitudes", "Solicitudes (" + pend.length + ")"), tab("casos", "Reclamos (" + porResponder.length + ")"), tab("reportes", "Reportes ciudadanos (" + reportesAbiertos.length + ")"), tab("consolidado", "Registro consolidado")]), boton("Cargar registros", cargarArchivo, "b-texto")]);
     const aqui = (x) => !ciudad || x.ciudad === ciudad;
     if (seccion === "casos") {
       const orden = porResponder.concat(datos.casos.filter((c) => !porResponder.includes(c)));
       return { arriba: [cab], antes: filtros, vacio: "No hay casos aquí.", invita: "Elija un caso para ver qué no coincide.",
         items: orden.filter(aqui).map((c) => itemCaso(c)), detalle: casoGestor };
+    }
+    if (seccion === "consolidado") {
+      const c = datos.consolidado, conProblemas = (x) => (x.ultima_carga && x.ultima_carga.errores.length) || x.incompletos || x.repetidos_en_la_misma_fuente || x.repetidos_en_otras_fuentes;
+      const resumen = el("p", { className: "nota" + (c.alertas_sin_revisar ? " nota-ojo" : " nota-bien") }, c.alertas_sin_revisar ? c.alertas_sin_revisar + " posibles duplicados esperan revisión en Solicitudes." : "No hay posibles duplicados sin revisar.");
+      return { arriba: [cab, resumen], antes: filtros, vacio: "No hay fuentes cargadas aquí.", invita: "Elija una fuente para ver su fecha de corte y las filas con problemas.",
+        items: c.fuentes.filter(aqui).map((x, i) => ({ id: "f" + i, dato: x, titulo: x.fuente, sub: etiquetaCiudad(x.ciudad) + " · " + x.registros + " registros · corte " + (x.corte_hasta || "sin fecha"), et: conProblemas(x) ? el("span", { className: "et et-ojo" }, "Revisar") : el("span", { className: "et et-bien" }, "Completa") })),
+        detalle: fuenteConsolidada };
+    }
+    if (seccion === "reportes") {
+      return { arriba: [cab, el("p", { className: "suave" }, "Reportes anónimos del tablero público. Solo los ve el personal autorizado.")], antes: filtros, vacio: "No hay reportes aquí.", invita: "Elija un reporte para revisarlo.",
+        items: datos.reportes.filter(aqui).map(itemReporte), detalle: reporteGestor };
     }
     const aptas = pend.filter((s) => s.apta_lote && aqui(s));
     const lote = aptas.length > 1 ? el("div", { className: "lote" }, [el("div", {}, [el("b", {}, aptas.length + " solicitudes no tienen alertas."), el("p", { className: "suave" }, "Puede aprobarlas juntas.")]), boton("Aprobar juntas", () => aprobarJuntas(aptas))]) : null;
@@ -227,6 +239,43 @@
         salida.appendChild(el("ul", {}, r.errores.slice(0, 5).map((e) => el("li", {}, (e.fila ? "Fila " + e.fila + ": " : "") + e.motivo))));
       }, "b-si"), boton("Cerrar", cerrar)])];
     });
+  }
+
+  /* ---------- registro consolidado (RF-29, HU-03) ---------- */
+  function fuenteConsolidada(x) {
+    const u = x.ultima_carga, filas = [["Ciudad", etiquetaCiudad(x.ciudad)], ["Registros", String(x.registros)],
+      ["Fecha de corte", x.corte_desde === x.corte_hasta ? (x.corte_hasta || "Sin fecha") : x.corte_desde + " a " + x.corte_hasta],
+      ["Incompletos (sin negocio o sin apoyo)", String(x.incompletos)]];
+    if (x.repetidos_en_otras_fuentes !== null) filas.push(["Documentos que también están en otra fuente", String(x.repetidos_en_otras_fuentes)], ["Repetidos dentro de esta fuente", String(x.repetidos_en_la_misma_fuente)]);
+    if (u) filas.push(["Última carga", formatoFecha(u.cargado) + " · " + u.por], ["Filas leídas / cargadas", u.leidas + " / " + u.importadas]);
+    const n = [el("h2", {}, x.fuente), el("dl", { className: "datos" }, filas.map((f) => el("div", {}, [el("dt", {}, f[0]), el("dd", {}, f[1])])))];
+    if (u && u.errores.length) n.push(el("div", { className: "nota nota-ojo" }, [el("b", {}, "Filas que no se cargaron"), el("ul", {}, u.errores.map((e) => el("li", {}, (e.fila ? "Fila " + e.fila + ": " : "") + e.motivo)))]), el("p", { className: "suave" }, "Corrija esas filas en el archivo de origen y cárguelo de nuevo. Las filas ya cargadas no se repiten."));
+    if (x.repetidos_en_otras_fuentes) n.push(el("p", { className: "nota" }, "Las personas repetidas no se unen solas: aparecen como alerta en Solicitudes para que alguien decida."));
+    return n;
+  }
+
+  /* ---------- reportes ciudadanos (RF-26, HU-08) ---------- */
+  const TIPOS_REPORTE = { cobro_indebido: "Cobraron por la ayuda", entrega_incompleta: "Entregaron menos", demora: "Demora sin explicación", otro: "Otra cosa" };
+  const ESTADO_REPORTE = { recibido: ["Nuevo", "et-disputa"], en_revision: ["En revisión", "et-ojo"], atendido: ["Atendido", "et-bien"], cerrado: ["Cerrado", ""] };
+  function itemReporte(r) {
+    const et = ESTADO_REPORTE[r.estado] || [r.estado, ""];
+    return { id: r.id, dato: r, titulo: "Reporte " + r.id, et: el("span", { className: "et " + et[1] }, et[0]), sub: (TIPOS_REPORTE[r.tipo] || r.tipo) + " · " + etiquetaCiudad(r.ciudad) + " · " + formatoFecha(r.creado) };
+  }
+  function reporteGestor(r) {
+    const n = [el("div", {}, [el("h2", {}, "Reporte " + r.id + ": " + (TIPOS_REPORTE[r.tipo] || r.tipo).toLowerCase()), el("p", { className: "suave" }, etiquetaCiudad(r.ciudad) + " · Recibido el " + formatoFecha(r.creado) + (r.actualizado ? " · Último cambio: " + formatoFecha(r.actualizado) : ""))]),
+      el("div", { className: "nota" }, [el("b", {}, "Lo que contó la persona"), el("p", {}, r.descripcion)])];
+    if (r.respuesta) n.push(el("div", { className: "nota" }, [el("b", {}, "Respuesta registrada"), el("p", {}, r.respuesta)]));
+    const m = motivo("respuesta-reporte", "Qué se hizo (la persona lo verá con su código)", ["Revisamos el caso con el punto de entrega.", "Trasladamos el reporte a control interno.", "No encontramos pruebas suficientes."]);
+    const enviar = (estado, texto) => {
+      const v = estado === "en_revision" ? null : m.valor();
+      if (estado !== "en_revision" && !v) return null;
+      return hecho(() => API.revisarReporteGestor(token(), r.id, { estado, respuesta: v }), texto);
+    };
+    const botones = [];
+    if (r.estado === "recibido") botones.push(boton("Empezar revisión", () => enviar("en_revision", "Quedó en revisión."), "b-texto"));
+    botones.push(boton("Marcar atendido", () => enviar("atendido", "Quedó atendido."), "b-si"), boton("Cerrar sin acción", () => enviar("cerrado", "Quedó cerrado."), "b-texto"));
+    n.push(el("div", { className: "paso" }, [m.nodo, el("div", { className: "fila" }, botones), el("p", { className: "suave" }, "Cada cambio queda en la bitácora con su fecha.")]));
+    return n;
   }
 
   /* ---------- casos: gestor y tercero ---------- */

@@ -37,7 +37,9 @@ def test_rosa_y_carlos_listos_en_le_llego(monkeypatch, cliente, con, sesion):
     p = {x["nombre"]: x["codigo"] for x in cliente.get("/api/demo").json()["personajes"]}
     assert set(p) == {"Rosa", "Carlos"}
     for nombre in p:
-        assert cliente.get("/api/mi-apoyo", headers={"X-Codigo": p[nombre]}).json()["preguntar_llegada"] is True
+        d = cliente.get("/api/mi-apoyo", headers={"X-Codigo": p[nombre]}).json()
+        assert d["preguntar_llegada"] is True
+        assert d["actualizado"] == max(x["fecha"] for x in d["pasaporte"])  # HU-02: cuándo se actualizó
     rosa = cliente.post("/api/mi-apoyo/testimonio", headers={"X-Codigo": p["Rosa"]}, json={
         "canal": "boton", "recibio": "parcial", "valor_recibido": 500000, "le_cobraron": True, "valor_cobrado": 50000})
     carlos = cliente.post("/api/mi-apoyo/testimonio", headers={"X-Codigo": p["Carlos"]},

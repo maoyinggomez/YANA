@@ -164,6 +164,22 @@
       });
     },
 
+    consolidadoGestor: function (token) {
+      return pedir("/gestor/consolidado", { method: "GET", headers: headersAuth(token) });
+    },
+
+    listarReportesGestor: function (token) {
+      return pedir("/gestor/reportes", { method: "GET", headers: headersAuth(token) });
+    },
+
+    revisarReporteGestor: function (token, id, datos) {
+      return pedir("/gestor/reportes/" + encodeURIComponent(id), {
+        method: "POST",
+        headers: headersAuth(token),
+        cuerpoJson: datos
+      });
+    },
+
     responderCasoGestor: function (token, id, datos) {
       return pedir("/gestor/casos/" + encodeURIComponent(id) + "/responder", {
         method: "POST",
@@ -462,4 +478,19 @@
     etiquetaMotivo: etiquetaMotivo,
     nuevaClaveIdempotencia: nuevaClaveIdempotencia
   };
+
+  /* Conectividad limitada (RNF-06): las páginas abren sin señal y se avisa cuando no hay conexión. */
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+  }
+  function senal() {
+    var b = document.getElementById("sin-senal");
+    if (navigator.onLine) { if (b) b.remove(); return; }
+    if (b || !document.body) return;
+    b = el("p", { id: "sin-senal", className: "sin-senal", role: "status" }, "Sin conexión. Puede seguir leyendo. Lo que escribió no se pierde: cuando vuelva la señal, toque Enviar otra vez.");
+    document.body.insertBefore(b, document.body.firstChild);
+  }
+  window.addEventListener("online", senal);
+  window.addEventListener("offline", senal);
+  document.addEventListener("DOMContentLoaded", senal);
 })();

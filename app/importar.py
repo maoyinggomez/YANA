@@ -39,13 +39,36 @@ def _normalizar_fila(row: Dict[str, Any], fuente: str, numero: int) -> Dict[str,
     obligatorios = ("documento", "nombre", "telefono", "ciudad", "tipo_negocio", "tipo_apoyo", "fecha_corte")
     if any(not out[x] for x in obligatorios):
         raise ValueError("Faltan campos obligatorios")
-    if not re.fullmatch(r"FIC-\d{6}", out["documento"], flags=re.IGNORECASE) or not re.fullmatch(r"FIC-\d{7}", out["telefono"], flags=re.IGNORECASE):
-        raise ValueError("Documento o teléfono ficticio inválido")
-    out["documento"] = out["documento"].upper()
-    out["telefono"] = out["telefono"].upper()
+    out["documento"], out["telefono"] = _documento(out["documento"]), _celular(out["telefono"])
+    if not out["documento"] or not out["telefono"]:
+        raise ValueError("Documento o celular con formato inválido")
     if out["ciudad"] not in base.CIUDADES:
         raise ValueError("Ciudad no reconocida")
     return out
+
+
+def _documento(valor: str) -> str:
+    """Igual que el registro: ficticio FIC-000123 o real de 6 a 11 dígitos."""
+    if re.fullmatch(r"FIC-\d{6}", valor, flags=re.IGNORECASE):
+        return valor.upper()
+    limpio = re.sub(r"[\s.\-]", "", valor)
+    return limpio if re.fullmatch(r"\d{6,11}", limpio) else ""
+
+
+def _celular(valor: str) -> str:
+    """Ficticio FIC-3000001 o celular colombiano de 10 dígitos que empieza en 3."""
+    if re.fullmatch(r"FIC-\d{7}", valor, flags=re.IGNORECASE):
+        return valor.upper()
+    limpio = re.sub(r"[\s\-().]", "", valor)
+    limpio = re.sub(r"^\+?57(?=3\d{9}$)", "", limpio)
+    return limpio if re.fullmatch(r"3\d{9}", limpio) else ""
+
+
+def anotar_carga(con: sqlite3.Connection, fuente: str, por: str, leidas: int, importadas: int,
+                 errores: List[Dict[str, Any]]) -> None:
+    con.execute("INSERT INTO carga_fuente (fuente, cargado, por, leidas, importadas, errores) VALUES (?,?,?,?,?,?)",
+                (fuente, base.ahora(), por, leidas, importadas,
+                 json.dumps([{"fila": e["fila"], "motivo": e["motivo"]} for e in errores], ensure_ascii=False)))
 
 
 def _leer_contenido(contenido: bytes, fuente: str) -> Tuple[List[Dict[str, str]], List[Dict[str, Any]]]:
@@ -103,7 +126,39 @@ async def cargar_fuente(archivo: UploadFile = File(...), usuario: Dict[str, Any]
         raise seguridad.ErrorApp("archivo_grande", "El archivo supera 1 MB.", 400)
     filas, errores = _leer_contenido(contenido, nombre)
     importadas = importar_filas(con, filas)
+    with base.transaccion(con):
+        anotar_carga(con, nombre, usuario["usuario"], len(filas) + len(errores), importadas, errores)
+        base.anotar(con, usuario["usuario"], "fuente_cargada", "fuente:%s" % nombre[:60])
     return {"filas": importadas, "errores": errores}
+
+
+@router.get("/gestor/consolidado")
+def consolidado(_: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor")),
+                con: sqlite3.Connection = Depends(base.obtener_conexion)) -> Dict[str, Any]:
+    """Vista consolidada (RF-29, HU-03): por fuente, ciudad y fecha de corte, con lo incompleto o inconsistente."""
+    fuentes = []
+    for f in con.execute("SELECT fuente, ciudad, COUNT(*) AS registros, MIN(fecha_corte) AS corte_desde, MAX(fecha_corte) AS corte_hasta, "
+                         "SUM(CASE WHEN tipo_negocio IS NULL OR tipo_negocio = '' OR tipo_apoyo IS NULL OR tipo_apoyo = '' THEN 1 ELSE 0 END) AS incompletos "
+                         "FROM registro_fuente GROUP BY fuente, ciudad ORDER BY ciudad, fuente"):
+        d = dict(f)
+        d["repetidos_en_otras_fuentes"] = con.execute(
+            "SELECT COUNT(DISTINCT p.documento_hmac) FROM registro_fuente rf JOIN persona p ON p.id = rf.persona_id "
+            "WHERE rf.fuente = ? AND rf.ciudad = ? AND EXISTS (SELECT 1 FROM registro_fuente o JOIN persona q ON q.id = o.persona_id "
+            "WHERE q.documento_hmac = p.documento_hmac AND o.fuente != rf.fuente)", (f["fuente"], f["ciudad"])).fetchone()[0]
+        d["repetidos_en_la_misma_fuente"] = con.execute(
+            "SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) AS n FROM registro_fuente rf JOIN persona p ON p.id = rf.persona_id "
+            "WHERE rf.fuente = ? AND rf.ciudad = ? GROUP BY p.documento_hmac HAVING n > 1)", (f["fuente"], f["ciudad"])).fetchone()[0]
+        carga = con.execute("SELECT cargado, por, leidas, importadas, errores FROM carga_fuente WHERE fuente = ? ORDER BY id DESC LIMIT 1",
+                            (f["fuente"],)).fetchone()
+        d["ultima_carga"] = dict(carga, errores=json.loads(carga["errores"])) if carga else None
+        fuentes.append(d)
+    chat = con.execute("SELECT ciudad, COUNT(*) AS registros, MIN(substr(creada,1,10)) AS corte_desde, MAX(substr(creada,1,10)) AS corte_hasta "
+                       "FROM solicitud GROUP BY ciudad ORDER BY ciudad").fetchall()
+    fuentes += [dict(c, fuente="Registro por chat y web de YANA", incompletos=0, repetidos_en_otras_fuentes=None,
+                     repetidos_en_la_misma_fuente=None, ultima_carga=None) for c in chat]
+    sin_revisar = con.execute("SELECT COUNT(*) FROM alerta_duplicado a JOIN solicitud s ON s.id = a.solicitud_id "
+                              "WHERE a.revision IS NULL AND s.estado IN ('recibida','en_revision')").fetchone()[0]
+    return {"fuentes": fuentes, "alertas_sin_revisar": sin_revisar, "actualizado_al": base.ahora()}
 
 
 PILA = (
@@ -137,6 +192,9 @@ TAMANOS = {
     "manizales": (11, 6, 6, 6, 1, 6),
 }
 DESTINADO = {"cali": 150000000, "pereira": 100000000, "manizales": 60000000}
+# Nombres de las fuentes que cita el reto; los montos y las personas son ficticios.
+PROGRAMA = {"cali": "Fondo Solidario de Cali (ejemplo)", "pereira": "Paquete de reactivación de Pereira (ejemplo)",
+            "manizales": "Paquete de reactivación de Manizales (ejemplo)"}
 
 
 def cargar_ejemplos(con: sqlite3.Connection) -> None:
@@ -162,12 +220,13 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
 
     with base.transaccion(con):
         for nombre in ("cali.csv", "pereira.csv", "manizales.json"):
-            importar_filas(con, cargar_archivo(str(RAIZ / "datos" / nombre))[0])
+            filas, errores = cargar_archivo(str(RAIZ / "datos" / nombre))
+            anotar_carga(con, nombre, "carga de ejemplo", len(filas) + len(errores), importar_filas(con, filas), errores)
         for ciudad in base.CIUDADES:
             programa = con.execute(
                 "INSERT INTO programa (ciudad, nombre, reglas, fecha_limite, para_informales, destinado, "
-                "reserva, sin_asignar) VALUES (?, 'Apoyo a vendedores (ficticio)', 'Datos ficticios', ?, "
-                "?, ?, ?, ?)", (ciudad, limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
+                "reserva, sin_asignar) VALUES (?, ?, 'Datos ficticios', ?, "
+                "?, ?, ?, ?)", (ciudad, PROGRAMA[ciudad], limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
                                 DESTINADO[ciudad] // 10, DESTINADO[ciudad] * 9 // 10)).lastrowid
             grupos = [g for g, n in enumerate(TAMANOS[ciudad]) for _ in range(n)]
             for i, grupo in enumerate(grupos):

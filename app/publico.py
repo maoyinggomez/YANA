@@ -3,14 +3,14 @@ import csv
 import io
 import os
 import sqlite3
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, field_validator
 
 from app import seguridad
-from app.base import CIUDADES, ahora, obtener_conexion
+from app.base import CIUDADES, ahora, anotar, obtener_conexion, transaccion
 from app.fuentes import leer_copia
 
 router = APIRouter()
@@ -56,6 +56,13 @@ def metricas(con: sqlite3.Connection) -> Dict[str, Any]:
                            "fuentes": ["Archivo de Cali", "Archivo de Pereira", "Archivo de Manizales", "Registro por chat"]},
         "apoyos": {"reportados": _privado(e[0]), "consultables": _privado(e[1] or 0),
                    "confirmados_por_quien_recibe": _privado(e[2] or 0)},
+        # Indicadores complementarios que sugiere el reto (no son metas oficiales).
+        "complementarios": {
+            "duplicados_detectados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado").fetchone()[0],
+            "duplicados_revisados": con.execute("SELECT COUNT(DISTINCT solicitud_id) FROM alerta_duplicado WHERE revision IS NOT NULL").fetchone()[0],
+            "reportes_recibidos": con.execute("SELECT COUNT(*) FROM reporte_ciudadano").fetchone()[0],
+            "reportes_con_estado_actualizado": con.execute("SELECT COUNT(*) FROM reporte_ciudadano WHERE estado != 'recibido'").fetchone()[0],
+        },
     }
 
 
@@ -66,23 +73,34 @@ APOYOS = {"capital_semilla": "Capital semilla", "insumos": "Mercancía", "arrien
 
 
 @router.get("/publico/apoyos")
-def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", desde: int = 0, cuantos: int = 24,
+def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", tipo: str = "", fuente: str = "", periodo: str = "",
+                    desde: int = 0, cuantos: int = 24,
                     con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
-    """Cada apoyo entregado: qué, cuánto, cuándo, dónde y con qué prueba. Sin nombre, documento, barrio ni negocio."""
+    """Cada apoyo entregado: qué, cuánto, cuándo, dónde, de qué fuente y con qué prueba. Sin nombre, documento, barrio ni negocio.
+
+    Filtros (RF-18, RF-22): ciudad, estado, tipo de apoyo, fuente (programa) y periodo (AAAA-MM).
+    """
     filas = con.execute(
-        "SELECT v.entrega_id, v.ciudad, v.grupo, s.tipo_apoyo, e.valor_reportado, r.fecha, r.lugar, r.prueba "
+        "SELECT v.entrega_id, v.ciudad, v.grupo, s.tipo_apoyo, e.valor_reportado, r.fecha, r.lugar, r.prueba, p.nombre "
         "FROM semaforo_entrega v JOIN entrega e ON e.id = v.entrega_id JOIN solicitud s ON s.id = e.solicitud_id "
+        "LEFT JOIN programa p ON p.id = s.programa_id "
         "LEFT JOIN retiro r ON r.entrega_id = e.id AND r.resultado = 'retirado' ORDER BY r.fecha DESC, v.entrega_id DESC").fetchall()
-    todos = [{"numero": f[0], "ciudad": f[1], "estado": f[2], "estado_texto": ESTADOS_APOYO[f[2]],
+    todos = [{"numero": f[0], "ciudad": f[1], "estado": f[2], "estado_texto": ESTADOS_APOYO[f[2]], "tipo": f[3],
               "que": APOYOS.get(f[3], "Otro apoyo"), "valor": f[4], "fecha": f[5], "lugar": f[6] or "Sin dato",
-              "prueba": f[7] or "ninguna", "prueba_texto": PRUEBAS.get(f[7] or "ninguna")} for f in filas]
+              "prueba": f[7] or "ninguna", "prueba_texto": PRUEBAS.get(f[7] or "ninguna"), "fuente": f[8] or "Sin fuente"} for f in filas]
+    opciones = {"tipos": [{"valor": k, "texto": v} for k, v in APOYOS.items()],
+                "fuentes": sorted({a["fuente"] for a in todos if not ciudad or a["ciudad"] == ciudad}),
+                "periodos": sorted({a["fecha"][:7] for a in todos if a["fecha"]}, reverse=True)}
     q = q.strip().lower().lstrip("#")
     en_ciudad = [a for a in todos if (not ciudad or a["ciudad"] == ciudad)
+                 and (not tipo or a["tipo"] == tipo) and (not fuente or a["fuente"] == fuente)
+                 and (not periodo or (a["fecha"] or "").startswith(periodo))
                  and (not q or q == str(a["numero"]) or q in a["lugar"].lower())]
     conteos = {g: _privado(sum(1 for a in en_ciudad if a["estado"] == g)) for g in ESTADOS_APOYO}
     elegidos = [a for a in en_ciudad if not estado or a["estado"] == estado]
     cuantos = max(1, min(cuantos, 60))
-    return {"total": len(elegidos), "desde": desde, "conteos": conteos, "apoyos": elegidos[desde:desde + cuantos],
+    return {"total": len(elegidos), "desde": desde, "conteos": conteos, "opciones": opciones, "apoyos": elegidos[desde:desde + cuantos],
+            "actualizado_al": ahora(), "origen": "Registros de YANA (entregas que reporta cada punto y confirmación de quien recibe)",
             "nota": "Sin nombres ni documentos. Cada fila es una entrega reportada por la entidad."}
 
 
@@ -135,12 +153,51 @@ def crear_reporte(reporte: Reporte, con: sqlite3.Connection = Depends(obtener_co
     return {"codigo": codigo}
 
 
+ESTADOS_REPORTE = {"recibido": "Recibido. Una persona lo va a revisar.",
+                   "en_revision": "Una persona de la alcaldía lo está revisando.",
+                   "atendido": "Lo revisaron y tomaron una acción.",
+                   "cerrado": "Lo revisaron y lo cerraron."}
+
+
 @router.get("/publico/reporte")
-def estado_reporte(x_codigo: str = Header(default=""), con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
-    row = con.execute("SELECT estado FROM reporte_ciudadano WHERE codigo_hash=?", (seguridad.huella("reporte", x_codigo),)).fetchone() if x_codigo else None
+def estado_reporte(x_codigo: str = Header(default=""), con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, Any]:
+    row = con.execute("SELECT estado, respuesta, actualizado FROM reporte_ciudadano WHERE codigo_hash=?",
+                      (seguridad.huella("reporte", x_codigo),)).fetchone() if x_codigo else None
     if row is None:
         raise seguridad.ErrorApp("reporte_no_encontrado", "No encontramos ese reporte.", 404)
-    return {"estado": row["estado"]}
+    return {"estado": row["estado"], "explicacion": ESTADOS_REPORTE.get(row["estado"], row["estado"]),
+            "respuesta": row["respuesta"], "actualizado": row["actualizado"]}
+
+
+@router.get("/gestor/reportes")
+def reportes_gestor(con: sqlite3.Connection = Depends(obtener_conexion),
+                    _: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor"))) -> List[Dict[str, Any]]:
+    """Solo personal autorizado (HU-08). El código del reporte nunca se guarda: solo su huella."""
+    filas = con.execute("SELECT id, ciudad, tipo, descripcion, estado, creado, respuesta, actualizado FROM reporte_ciudadano "
+                        "ORDER BY estado IN ('atendido','cerrado'), id DESC")
+    return [dict(f) for f in filas]
+
+
+class Revision(BaseModel):
+    estado: str
+    respuesta: Optional[str] = None
+
+
+@router.post("/gestor/reportes/{reporte_id}")
+def revisar_reporte(reporte_id: int, datos: Revision, con: sqlite3.Connection = Depends(obtener_conexion),
+                    usuario: Dict[str, Any] = Depends(seguridad.requiere_rol("gestor"))) -> Dict[str, Any]:
+    if datos.estado not in ESTADOS_REPORTE or datos.estado == "recibido":
+        raise seguridad.ErrorApp("estado_invalido", "Elija en revisión, atendido o cerrado.", 422)
+    respuesta = (datos.respuesta or "").strip()[:1000] or None
+    if datos.estado in ("atendido", "cerrado") and not respuesta:
+        raise seguridad.ErrorApp("falta_respuesta", "Explique qué se hizo. La persona lo verá con su código.", 422)
+    with transaccion(con):
+        if con.execute("SELECT 1 FROM reporte_ciudadano WHERE id=?", (reporte_id,)).fetchone() is None:
+            raise seguridad.ErrorApp("reporte_no_encontrado", "No encontramos ese reporte.", 404)
+        con.execute("UPDATE reporte_ciudadano SET estado=?, respuesta=COALESCE(?, respuesta), actualizado=? WHERE id=?",
+                    (datos.estado, respuesta, ahora(), reporte_id))
+        anotar(con, usuario["usuario"], "reporte_" + datos.estado, "reporte:%d" % reporte_id, respuesta)
+    return dict(con.execute("SELECT id, ciudad, tipo, descripcion, estado, creado, respuesta, actualizado FROM reporte_ciudadano WHERE id=?", (reporte_id,)).fetchone())
 
 
 @router.get("/publico/contratos")

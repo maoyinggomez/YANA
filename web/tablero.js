@@ -164,12 +164,16 @@
           el("p", { className: "suave" }, "1. Comerciantes en un registro único de las tres ciudades"),
           el("p", { className: "grande num" }, formatoCifraPublica(r.personas_unicas)),
           el("p", { className: "chico" }, r.por_ciudad.map((c) => etiquetaCiudad(c.ciudad) + ": " + formatoCifraPublica(c.personas)).join(" · ")),
-          el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta.")]),
+          el("p", { className: "suave chico" }, "Cruza los archivos de Cali, Pereira y Manizales con el registro por chat. Repetidas entre fuentes: " + formatoCifraPublica(r.repetidas_entre_fuentes) + ". Una persona revisa cada alerta."),
+          el("p", { className: "chico" }, [el("b", {}, "Meta: por definir con las alcaldías. "), "Referencia del reto: en Cali hay 7.263 unidades productivas afectadas."])]),
         el("div", { className: "meta" }, [
           el("p", { className: "suave" }, "2. Apoyos que cualquiera puede consultar"),
           el("p", { className: "grande num" }, pct(a.consultables, a.reportados)),
           el("p", { className: "chico" }, "Tienen qué, cuánto, cuándo y dónde."),
-          el("p", { className: "chico" }, [el("b", {}, pct(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."])])])]);
+          el("p", { className: "chico" }, [el("b", {}, pct(a.confirmados_por_quien_recibe, a.reportados)), " además tienen la confirmación de quien lo recibió."]),
+          el("p", { className: "chico" }, [el("b", {}, "Meta: por definir. "), "No inventamos metas: se comparan cuando la entidad las publique."])])]),
+      m.complementarios ? el("p", { className: "chico" }, "Otros indicadores: " + formatoCifraPublica(m.complementarios.duplicados_revisados) + " de " + formatoCifraPublica(m.complementarios.duplicados_detectados) + " posibles duplicados ya revisados · " + formatoCifraPublica(m.complementarios.reportes_con_estado_actualizado) + " de " + formatoCifraPublica(m.complementarios.reportes_recibidos) + " reportes ciudadanos con respuesta o en revisión.") : null,
+      el("p", { className: "suave chico" }, "Lo observado sale de los registros de YANA, que aún son de prueba.")]);
   }
 
   /* ---------- Indicadores DANE y detalle complementario vía Croma ---------- */
@@ -342,7 +346,7 @@
     const f = el("form", { noValidate: true }, [el("h2", { id: "dlg-t" }, "Ver mi reporte"), el("div", { className: "campo" }, [el("label", { htmlFor: "r-cod" }, "Código del reporte"), c]), sale, el("div", { className: "fila" }, [el("button", { type: "submit", className: "b b-si" }, "Consultar"), boton("Cerrar", () => dlg.close())])]);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault(); limpiar(sale);
-      try { const r = await API.consultarReporteAnonimo(c.value.trim()); sale.appendChild(el("p", { className: "nota nota-bien" }, r.estado === "recibido" ? "Recibido. Una persona lo va a revisar." : r.estado)); } catch (e) { sale.appendChild(el("p", { className: "nota nota-ojo" }, e.mensaje)); }
+      try { const r = await API.consultarReporteAnonimo(c.value.trim()); sale.appendChild(el("p", { className: "nota nota-bien" }, r.explicacion || r.estado)); if (r.respuesta) sale.appendChild(el("p", { className: "nota" }, [el("b", {}, "Respuesta de la alcaldía: "), r.respuesta])); } catch (e) { sale.appendChild(el("p", { className: "nota nota-ojo" }, e.mensaje)); }
     });
     dlg.appendChild(f);
   }

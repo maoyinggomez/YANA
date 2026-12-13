@@ -64,3 +64,28 @@ def test_carga_fuente_rechaza_extension_y_limite(cliente, sesion, tmp_path, monk
     headers = sesion("gestor")
     assert cliente.post("/api/gestor/fuentes", headers=headers, files={"archivo": ("carga.txt", b"x")}).status_code == 400
     assert cliente.post("/api/gestor/fuentes", headers=headers, files={"archivo": ("carga.csv", b"x" * (1024 * 1024 + 1))}).status_code == 400
+
+
+def test_vista_consolidada_muestra_fuente_corte_y_filas_con_problemas(cliente, sesion, con):
+    """RF-29 y HU-03: por fuente y ciudad, con fecha de corte, filas rechazadas y repetidos."""
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    assert cliente.get("/api/gestor/consolidado", headers=sesion("operador")).status_code == 403
+    r = cliente.get("/api/gestor/consolidado", headers=sesion("gestor")).json()
+    cali = next(f for f in r["fuentes"] if f["fuente"] == "cali.csv")
+    assert cali["ciudad"] == "cali" and cali["corte_hasta"] and cali["registros"] > 0
+    assert cali["ultima_carga"]["errores"] == [{"fila": 13, "motivo": "Documento o celular con formato inválido"}]
+    assert any(f["repetidos_en_otras_fuentes"] for f in r["fuentes"] if f["repetidos_en_otras_fuentes"] is not None)
+    assert any(f["fuente"].startswith("Registro por chat") for f in r["fuentes"])
+    texto = str(r)
+    assert "FIC-" not in texto and "nombre" not in texto
+
+
+def test_importa_formato_real_y_rechaza_numeros_raros(tmp_path):
+    ruta = tmp_path / "real.csv"
+    ruta.write_text("documento,nombre,telefono,ciudad,actividad,ayuda,fecha\n"
+                    "0000123456,Persona Uno,+57 300 000 0001,cali,ropa,capital,2026-12-01\n"
+                    "12.3,Persona Dos,3000000002,cali,ropa,capital,2026-12-01\n", encoding="utf-8")
+    filas, errores = cargar_archivo(str(ruta))
+    assert [f["telefono"] for f in filas] == ["3000000001"] and filas[0]["documento"] == "0000123456"
+    assert errores and errores[0]["fila"] == 3
