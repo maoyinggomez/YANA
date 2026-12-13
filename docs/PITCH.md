@@ -47,7 +47,7 @@ Consejos: graben cada tramo por separado y únanlos. Si un tramo falla, se quita
 - **¿Y si la alcaldía miente?** Sin código ni firma con testigo, la alcaldía debe probar la entrega. Es el caso de Rosa.
 - **¿Qué hace la IA?** Tres cosas, y ninguna decide: (1) entiende lo que el comerciante dice o escribe y él confirma; (2) le resume cada caso al funcionario; (3) explica las cifras públicas en palabras sencillas, con botón para escucharlas. Claude nunca recibe nombres, documentos ni teléfonos. Si falla, quedan los botones.
 - **¿Accesibilidad?** Dictar por voz, escuchar los mensajes en voz alta, botones grandes y frases cortas.
-- **¿Datos personales?** Son ficticios (`FIC-000123`). Los documentos se guardan como huella, no tal cual. El tablero oculta los grupos de menos de 5.
+- **¿Datos personales?** En la demostración son ficticios. El formulario usa el formato real de cédula y celular, pero el documento se guarda solo como huella (HMAC) y el celular y el nombre van cifrados. El tablero oculta los grupos de menos de 5.
 - **¿Por qué no WhatsApp?** El chat web funciona igual en un celular sencillo. WhatsApp es el siguiente paso, con el mismo flujo.
 - **¿Cómo lo adopta el Estado?** Piloto en una ciudad y un programa. La alcaldía opera y la personería hace de tercero.
 

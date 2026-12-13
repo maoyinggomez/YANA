@@ -57,4 +57,23 @@ def test_registro_estandar_guarda_tipo_de_documento(cliente, con):
     r = cliente.post("/api/solicitudes", json=dict(base, tipo_documento="PPT"))
     assert r.status_code in (200, 201) and r.json()["codigo"].startswith("TC-")
     fila = con.execute("SELECT tipo_documento, nombre_ficticio FROM persona ORDER BY id DESC").fetchone()
-    assert tuple(fila) == ("PPT", "Luz Marina Pérez")
+    from app.seguridad import nombre_legible
+    assert fila["tipo_documento"] == "PPT" and "Luz" not in fila["nombre_ficticio"]  # el nombre se guarda cifrado
+    assert nombre_legible(fila["nombre_ficticio"]) == "Luz Marina Pérez"
+
+
+def test_registro_acepta_formato_real_y_lo_protege(cliente, con):
+    """Cédula y celular como en cualquier trámite. Números de prueba que no existen (empiezan en 000 / 300 000)."""
+    base = {"autoriza": True, "nombre": "Ana Prueba", "ciudad": "cali", "barrio": "Centro", "tipo_negocio": "comidas",
+            "perdida": "puesto", "tipo_apoyo": "insumos", "tipo_documento": "CC"}
+    r = cliente.post("/api/solicitudes", json=dict(base, documento="0.000.123.456", telefono="+57 300 000 0001", clave_idempotencia="formato-real-1"))
+    assert r.status_code == 201, r.text
+    fila = con.execute("SELECT documento_hmac, telefono_cifrado, nombre_ficticio FROM persona ORDER BY id DESC").fetchone()
+    texto = " ".join(str(x) for x in tuple(fila))
+    assert "0000123456" not in texto and "3000000001" not in texto and "Ana" not in texto  # nada en claro
+    from app.seguridad import descifrar, huella
+    assert fila["documento_hmac"] == huella("documento", "0000123456") and descifrar(fila["telefono_cifrado"]) == "3000000001"
+    malos = [dict(documento="12345", telefono="3000000002"), dict(documento="0000123457", telefono="2000000002"),
+             dict(documento="00001234AB", telefono="3000000002"), dict(tipo_documento="TI", documento="000012345", telefono="3000000002")]
+    for i, m in enumerate(malos):
+        assert cliente.post("/api/solicitudes", json=dict(base, clave_idempotencia="formato-malo-%d" % i, **m)).status_code == 422, m

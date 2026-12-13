@@ -7,6 +7,8 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter
 
+from app.seguridad import nombre_legible
+
 router = APIRouter()
 
 
@@ -34,7 +36,7 @@ def buscar_alertas(conexion: sqlite3.Connection, solicitud_id: int) -> List[Dict
             nivel, motivo = "alta", "Documento y tipo de apoyo coinciden con una fuente de %s." % ciudad_legible
         elif row["telefono_hmac"] and row["telefono_hmac"] == actual["telefono_hmac"] and row["documento_hmac"] != actual["documento_hmac"]:
             nivel, motivo = "media", "Coincide el teléfono con otro documento."
-        elif ciudad == actual["ciudad"].lower() and normalizar(row["tipo_negocio"]) == normalizar(actual["tipo_negocio"]) and SequenceMatcher(None, normalizar(actual["nombre_ficticio"]), normalizar(row["nombre_ficticio"])).ratio() >= 0.75:
+        elif ciudad == actual["ciudad"].lower() and normalizar(row["tipo_negocio"]) == normalizar(actual["tipo_negocio"]) and SequenceMatcher(None, normalizar(nombre_legible(actual["nombre_ficticio"])), normalizar(nombre_legible(row["nombre_ficticio"]))).ratio() >= 0.75:
             nivel, motivo = "baja", "Nombre parecido y misma ciudad y actividad en %s." % ciudad_legible
         else:
             continue

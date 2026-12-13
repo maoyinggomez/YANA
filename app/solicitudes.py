@@ -5,14 +5,16 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import Literal
 
 from app import duplicados
 from app.base import ZONA, ahora, anotar, obtener_conexion, transaccion
 from app.casos import caso_del_comerciante, escalar_vencidos
 from app.entregas import MAXIMO, actualizar_plazos, crear_entrega
-from app.seguridad import (ErrorApp, cifrar, descifrar, huella,
+from app.seguridad import (ErrorApp, cifrar, descifrar, huella, nombre_legible,
                            nuevo_codigo_consulta, requiere_rol, solicitud_actual)
 
 router = APIRouter()
@@ -22,14 +24,40 @@ class Nueva(BaseModel):
     autoriza: bool
     tipo_documento: Literal["CC", "CE", "PPT", "TI"] = "CC"
     nombre: str = Field(min_length=1, max_length=80)
-    documento: str = Field(pattern=r"^FIC-\d{6}$")
-    telefono: str = Field(pattern=r"^FIC-\d{7}$")
+    documento: str = Field(min_length=5, max_length=20)
+    telefono: str = Field(min_length=7, max_length=20)
     ciudad: Literal["cali", "pereira", "manizales"]
     barrio: Optional[str] = Field(default=None, max_length=80)
     tipo_negocio: str = Field(min_length=1, max_length=60)
     perdida: Optional[str] = Field(default=None, max_length=60)
     tipo_apoyo: str = Field(min_length=1, max_length=60)
     clave_idempotencia: str = Field(min_length=8, max_length=100)
+
+    @field_validator("telefono")
+    @classmethod
+    def _celular(cls, v: str) -> str:
+        """Celular colombiano: 10 dígitos que empiezan en 3 (se aceptan espacios, guiones y +57)."""
+        if re.fullmatch(r"FIC-\d{7}", v.strip().upper()):
+            return v.strip().upper()  # datos de prueba del equipo
+        n = re.sub(r"[\s\-().]", "", v)
+        n = re.sub(r"^(\+?57)(?=3\d{9}$)", "", n)
+        if not re.fullmatch(r"3\d{9}", n):
+            raise ValueError("El celular debe tener 10 dígitos y empezar por 3.")
+        return n
+
+    @model_validator(mode="after")
+    def _documento(self) -> "Nueva":
+        """Cédula, CE o PPT: 6 a 10 dígitos. Tarjeta de identidad: 10 u 11. Sin puntos ni espacios."""
+        v = self.documento.strip().upper()
+        if re.fullmatch(r"FIC-\d{6}", v):
+            self.documento = v  # datos de prueba del equipo
+            return self
+        n = re.sub(r"[\s.\-]", "", v)
+        rango = (10, 11) if self.tipo_documento == "TI" else (6, 10)
+        if not (n.isdigit() and rango[0] <= len(n) <= rango[1]):
+            raise ValueError("El número de documento debe tener entre %d y %d dígitos." % rango)
+        self.documento = n
+        return self
 
 
 class Decision(BaseModel):
@@ -77,7 +105,7 @@ def registrar(datos: Nueva, con: sqlite3.Connection = Depends(obtener_conexion))
             "INSERT INTO persona (documento_hmac, telefono_hmac, telefono_cifrado, nombre_ficticio, "
             "autorizacion_fecha, tipo_documento) VALUES (?,?,?,?,?,?)",
             (documento, huella("telefono", datos.telefono), cifrar(datos.telefono),
-             " ".join(datos.nombre.split()), ahora(), datos.tipo_documento)).lastrowid
+             cifrar(" ".join(datos.nombre.split())), ahora(), datos.tipo_documento)).lastrowid
         codigo = nuevo_codigo_consulta()
         solicitud_id = con.execute(
             "INSERT INTO solicitud (persona_id, codigo_hash, codigo_cifrado, ciudad, barrio, tipo_negocio, "
@@ -173,7 +201,7 @@ def lista(con: sqlite3.Connection = Depends(obtener_conexion),
         "ORDER BY s.estado IN ('aprobada','no_aprobada'), s.id DESC" % EN_CENSO).fetchall()
     salida = []
     for f in filas:
-        d = dict(f, en_censo=bool(f["en_censo"]))
+        d = dict(f, en_censo=bool(f["en_censo"]), nombre=nombre_legible(f["nombre"]))
         pendiente = f["estado"] in ("recibida", "en_revision")
         d["alertas"] = duplicados.buscar_alertas(con, f["id"]) if pendiente else []
         d["apta_lote"] = pendiente and not d["alertas"]

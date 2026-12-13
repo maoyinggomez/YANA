@@ -92,6 +92,17 @@ def descifrar(texto: str) -> str:
     return Fernet(_clave("CIFRADO_KEY")).decrypt(texto.encode()).decode()
 
 
+def nombre_legible(valor: Optional[str]) -> str:
+    """Los nombres de quien se registra se guardan cifrados; los de prueba, no."""
+    texto = str(valor or "")
+    if not texto.startswith("gAAAA"):
+        return texto
+    try:
+        return descifrar(texto)
+    except Exception:  # clave distinta o dato dañado: no se muestra
+        return "Nombre protegido"
+
+
 def nuevo_codigo_consulta(prefijo: str = "TC") -> str:
     letras = [secrets.choice(ALFABETO) for _ in range(8)]
     return "%s-%s-%s" % (prefijo, "".join(letras[:4]), "".join(letras[4:]))

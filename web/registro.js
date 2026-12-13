@@ -16,12 +16,14 @@
   const PASOS = [
     { titulo: "Sus datos", campos: [
       { k: "tipo_documento", t: "Tipo de documento", lista: TIPOS_DOC, regla: (v) => (v ? "" : "Elija el tipo de documento.") },
-      { k: "documento", t: "Número de documento", ayuda: "Es una prueba: no use su número real. Ejemplo: FIC-000123.", arreglar: (v) => prefijo(v, 6),
-        regla: (v) => (/^FIC-\d{6}$/.test(v) ? "" : "Debe tener la forma FIC-000123.") },
+      { k: "documento", t: "Número de documento", ayuda: "Solo números, sin puntos ni espacios.", modo: "numeric", largo: "16", arreglar: soloDigitos,
+        regla: (v) => { const ti = borrador.datos.tipo_documento === "TI", r = ti ? [10, 11] : [6, 10];
+          return esPrueba(v, 6) || (/^\d+$/.test(v) && v.length >= r[0] && v.length <= r[1]) ? "" : "Debe tener entre " + r[0] + " y " + r[1] + " dígitos."; } },
       { k: "nombres", t: "Nombres", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba sus nombres.") },
       { k: "apellidos", t: "Apellidos", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba sus apellidos.") },
-      { k: "telefono", t: "Celular", ayuda: "Es una prueba: no use su número real. Ejemplo: FIC-3000001.", arreglar: (v) => prefijo(v, 7),
-        regla: (v) => (/^FIC-\d{7}$/.test(v) ? "" : "Debe tener la forma FIC-3000001.") }] },
+      { k: "telefono", t: "Celular", ayuda: "10 dígitos. Le escribiremos solo sobre este trámite.", modo: "tel", auto: "tel-national", largo: "20",
+        arreglar: (v) => soloDigitos(v).replace(/^57(?=3\d{9}$)/, ""),
+        regla: (v) => (esPrueba(v, 7) || /^3\d{9}$/.test(v) ? "" : "Debe tener 10 dígitos y empezar por 3.") }] },
     { titulo: "Su negocio", campos: [
       { k: "ciudad", t: "¿En qué ciudad trabaja?", opciones: CIUDADES, regla: (v) => (v ? "" : "Elija la ciudad.") },
       { k: "barrio", t: "Barrio o sector donde trabaja", voz: true, regla: (v) => (v.length > 1 ? "" : "Escriba el barrio o sector.") },
@@ -34,10 +36,10 @@
   ];
   const TODOS = PASOS.reduce((a, p) => a.concat(p.campos), []);
 
-  function prefijo(v, n) {
-    v = v.trim().toUpperCase().replace(/\s/g, "");
-    return new RegExp("^\\d{" + n + "}$").test(v) ? "FIC-" + v : v;
-  }
+  /* Quita puntos, espacios y guiones: 1.088.123 → 1088123. Los datos de prueba del equipo (FIC-…) se dejan igual. */
+  function soloDigitos(v) { v = String(v).trim().toUpperCase(); return /^FIC-/.test(v) ? v : v.replace(/[^\d]/g, ""); }
+  function esPrueba(v, n) { return new RegExp("^FIC-\\d{" + n + "}$").test(v); }
+  let modoPrueba = null;  // el botón de prueba solo aparece si la app corre en modo de prueba (DEMO_ABIERTA)
   const borrador = { paso: 0, datos: { tipo_documento: "CC" }, clave: nuevaClaveIdempotencia("reg") };
   const guardar = () => {};
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
@@ -84,8 +86,9 @@
       foco.addEventListener("change", () => { poner(foco.value); marcar(""); });
       nodo = el("div", { className: "campo" }, [el("label", { htmlFor: c.k }, c.t), foco, error]);
     } else {
-      foco = el("input", { type: "text", id: c.k, value: v || "", autocomplete: "off", maxlength: "40", "data-titulo": c.t.toLowerCase(), "aria-describedby": describe,
-        autocapitalize: c.arreglar ? "characters" : "words" });
+      foco = el("input", { type: c.modo === "tel" ? "tel" : "text", id: c.k, value: v || "", autocomplete: c.auto || "off", maxlength: c.largo || "40",
+        inputmode: c.modo || "text", "data-titulo": c.t.toLowerCase(), "aria-describedby": describe,
+        autocapitalize: c.modo ? "off" : "words" });
       foco.addEventListener("input", () => { poner(foco.value); marcar(""); });
       foco.addEventListener("blur", () => { if (c.arreglar && foco.value) { foco.value = c.arreglar(foco.value); poner(foco.value); } });
       nodo = el("div", { className: "campo" }, [el("label", { htmlFor: c.k }, c.t), ayuda, el("div", { className: "con-mic" }, [foco, c.voz ? dictar(foco) : null]), error]);
@@ -144,15 +147,17 @@
     if (enfocar) { titulo.focus(); window.scrollTo({ top: 0 }); }
   }
 
-  /* Demostración: llena datos ficticios para no inventarlos. */
+  /* Para probar sin escribir: números que no existen (cédula que empieza en 0000, celular 300 000 …). */
   function demo() {
     const azar = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
-    return el("div", { className: "nota nota-ojo fila" }, [el("span", {}, "Demostración: no use datos reales."),
+    const caja = el("div", { className: "fila" + (modoPrueba ? "" : " oculto") }, [
       el("button", { type: "button", className: "b b-texto", onclick: () => {
-        Object.assign(borrador.datos, { tipo_documento: "CC", documento: "FIC-" + azar(6), telefono: "FIC-3" + azar(6),
+        Object.assign(borrador.datos, { tipo_documento: "CC", documento: "0000" + azar(6), telefono: "300000" + azar(4),
           nombres: borrador.datos.nombres || "Luz Marina", apellidos: borrador.datos.apellidos || "Ospina" });
         guardar(); dibujar(); document.getElementById("nombres").focus();
       } }, "Llenar con datos de prueba")]);
+    if (modoPrueba === null) API.estadoDemo().then((d) => { modoPrueba = Boolean(d.abierta); caja.classList.toggle("oculto", !modoPrueba); }).catch(() => { modoPrueba = false; });
+    return caja;
   }
 
   async function enviar(boton) {

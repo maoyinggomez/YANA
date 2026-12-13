@@ -219,7 +219,7 @@ def test_registro_repetido_y_autorizacion(app_):
     assert app_.con.execute("SELECT COUNT(*) FROM solicitud").fetchone()[0] == 1
     assert app_.registrar(clave_idempotencia="misma-clave", documento="FIC-000778").status_code == 409
     assert app_.registrar(autoriza=False).status_code == 422
-    assert app_.registrar(documento="1088123456").status_code == 422
+    assert app_.registrar(documento="00012").status_code == 422  # muy corto
 
 
 def test_lote_omite_alertas_y_falta_de_fondos(app_, monkeypatch):

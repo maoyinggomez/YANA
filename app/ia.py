@@ -21,7 +21,7 @@ from typing_extensions import Literal
 
 from app.base import obtener_conexion
 from app.casos import buscar_caso, ficha
-from app.seguridad import ErrorApp, requiere_rol, solicitud_actual
+from app.seguridad import ErrorApp, nombre_legible, requiere_rol, solicitud_actual
 
 router = APIRouter()
 registro = logging.getLogger("testimonioco.ia")
@@ -170,7 +170,7 @@ def interpretar(datos: Relato, con: sqlite3.Connection = Depends(obtener_conexio
     if e is None or e["valor_reportado"] is None:
         raise ErrorApp("sin_pregunta", "No hay una entrega por confirmar.", 409)
     persona = con.execute("SELECT nombre_ficticio FROM persona WHERE id = ?", (solicitud["persona_id"],)).fetchone()
-    relato = proteger(datos.relato, [persona["nombre_ficticio"] if persona else ""])
+    relato = proteger(datos.relato, [nombre_legible(persona["nombre_ficticio"]) if persona else ""])
     reportado = e["valor_reportado"]
     p = _llamar(INSTRUCCION_RELATO, "Valor que la entidad reporta: %d pesos.\nRelato:\n<relato>%s</relato>"
                 % (reportado, relato), Interpretacion)

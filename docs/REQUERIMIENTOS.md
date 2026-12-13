@@ -629,7 +629,7 @@ caso:       abierto → en_revision → respondido → resuelto | escalado → r
 - **Roles separados:** quien entrega no aprueba, no responde el caso y no ve quién reclamó.
 - **Grupos de menos de 5** se muestran como «menos de 5», también en el mapa y el CSV.
 - La demo actualiza los totales al instante. Con personas reales se publicarían por cortes, por ejemplo diarios, para que un cambio no delate a alguien.
-- Documentos ficticios con formato `FIC-000123`, que no puede coincidir con una cédula.
+- Formulario con formato real (cédula de 6 a 10 dígitos, celular de 10 que empieza en 3). En la demostración, solo números que no existen (cédulas que empiezan en `0000`). Documento guardado como huella HMAC; celular y nombre cifrados.
 - La bitácora impide ediciones desde la app. En producción necesitaría además respaldo externo.
 
 | Norma | Cómo se atiende |
