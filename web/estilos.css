@@ -667,3 +667,13 @@ body:not(.chat-pagina) main{padding-bottom:24px}
   .acc-barra #acc-boton{width:48px;height:48px;border-radius:999px}
   .chat-pagina .acc-barra{top:96px;bottom:auto}
 }
+
+/* Logo solo, sin subtítulo, centrado. */
+.marca{align-self:center;align-items:center}
+.marca small{display:none!important}
+@media(max-width:600px){
+  .barra>div{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .barra .marca{grid-column:2;margin:0;justify-self:center}
+  .barra .ctas{grid-column:3;justify-self:end}
+  .barra nav{grid-column:1/-1}
+}
