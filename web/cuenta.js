@@ -122,7 +122,7 @@
       enviar.disabled = true;
       try {
         const r = await API.recuperarCuenta({ telefono: tel, rostro: rostro, clave_nueva: clave.entrada.value });
-        sesion.poner(r.token); aviso("Listo. Cambiamos su contraseña.");
+        sesion.poner(r.token); try { sessionStorage.setItem("yana_cuenta_datos", JSON.stringify({ nombre: r.nombre, telefono: tel })); } catch (_) {} aviso("Listo. Cambiamos su contraseña.");
         if (volver) { location.href = volver; return; }
         dentro(r.nombre);
       } catch (e) { aviso(e.mensaje, true); enviar.disabled = false; }
@@ -169,7 +169,7 @@
         const r = crear
           ? await API.crearCuenta(Object.assign(envio, { nombre: nombre.entrada.value.trim(), autoriza: true, autoriza_rostro: !!usarRostro }))
           : await API.entrarCuenta(envio);
-        sesion.poner(r.token);
+        sesion.poner(r.token); try { sessionStorage.setItem("yana_cuenta_datos", JSON.stringify({ nombre: r.nombre, telefono: tel })); } catch (_) {} 
         if (volver) { aviso("Listo. Ahora pida su apoyo."); location.href = volver; return; }
         dentro(r.nombre);
       } catch (e) { aviso(e.mensaje, true); enviar.disabled = false; }
