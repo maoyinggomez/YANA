@@ -72,9 +72,10 @@ def test_reporte_requiere_tipo_y_descripcion(cliente):
 
 def test_ejemplos_coherentes(cliente, con, sesion):
     from app import seguridad
-    from app.importar import cargar_ejemplos
+    from app.importar import TAMANOS, cargar_ejemplos
     cargar_ejemplos(con)
     for ciudad in ("cali", "pereira", "manizales"):
+        t = TAMANOS[ciudad]
         p = con.execute("SELECT * FROM programa WHERE ciudad=?", (ciudad,)).fetchone()
         # TODAS las entregas reportadas, no solo las pendientes de respuesta
         retirado, reportadas = con.execute(
@@ -83,11 +84,12 @@ def test_ejemplos_coherentes(cliente, con, sesion):
         aprobado = con.execute(
             "SELECT SUM(e.valor_aprobado) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id "
             "WHERE s.ciudad=? AND e.estado='por_retirar'", (ciudad,)).fetchone()[0]
-        assert (p["retirado"], p["aprobado_sin_retirar"], reportadas) == (retirado, aprobado, 24)
+        assert (p["retirado"], p["aprobado_sin_retirar"], reportadas) == (retirado, aprobado, sum(t[:4]))
         grupos = dict(con.execute("SELECT grupo, COUNT(*) FROM semaforo_entrega WHERE ciudad=? GROUP BY grupo",
                                   (ciudad,)).fetchall())
-        assert grupos == {"confirmados": 6, "pendientes": 6, "en_disputa": 6, "resueltos": 6}
-    assert con.execute("SELECT COUNT(*) FROM retiro WHERE resultado='retirado'").fetchone()[0] == 72
+        assert grupos == dict(zip(("confirmados", "pendientes", "en_disputa", "resueltos"), t))
+    assert con.execute("SELECT COUNT(*) FROM retiro WHERE resultado='retirado'").fetchone()[0] == \
+        sum(sum(t[:4]) for t in TAMANOS.values())
     # ninguna solicitud sin decidir tiene entrega
     assert con.execute("SELECT COUNT(*) FROM entrega e JOIN solicitud s ON s.id=e.solicitud_id "
                        "WHERE s.estado!='aprobada'").fetchone()[0] == 0

@@ -119,11 +119,20 @@ NOMBRES = (
 )
 
 
+# Por ciudad: (confirmadas, pendientes, en disputa, resueltas, por retirar, sin decidir)
+# y dinero destinado. Cantidades distintas para que el tablero no parezca copiado.
+TAMANOS = {
+    "cali": (9, 6, 7, 6, 2, 6),
+    "pereira": (6, 7, 10, 6, 1, 6),
+    "manizales": (11, 6, 6, 6, 1, 6),
+}
+DESTINADO = {"cali": 150000000, "pereira": 100000000, "manizales": 60000000}
+
+
 def cargar_ejemplos(con: sqlite3.Connection) -> None:
     """Siembra personas ficticias pasando por las reglas reales de la app.
 
-    Por ciudad: 6 confirmadas, 6 pendientes, 6 en disputa, 6 resueltas,
-    6 por retirar y 6 solicitudes sin decidir. En Pereira, una más con alerta.
+    Las cantidades por grupo salen de TAMANOS. En Pereira, una más con alerta.
     """
     from app import casos, entregas, solicitudes  # aquí para evitar un ciclo
 
@@ -148,10 +157,11 @@ def cargar_ejemplos(con: sqlite3.Connection) -> None:
             programa = con.execute(
                 "INSERT INTO programa (ciudad, nombre, reglas, fecha_limite, para_informales, destinado, "
                 "reserva, sin_asignar) VALUES (?, 'Apoyo a vendedores (ficticio)', 'Datos ficticios', ?, "
-                "60000000, 100000000, 10000000, 90000000)", (ciudad, limite)).lastrowid
-            for i, nombre in enumerate(NOMBRES):
+                "?, ?, ?, ?)", (ciudad, limite, DESTINADO[ciudad] * 6 // 10, DESTINADO[ciudad],
+                                DESTINADO[ciudad] // 10, DESTINADO[ciudad] * 9 // 10)).lastrowid
+            grupos = [g for g, n in enumerate(TAMANOS[ciudad]) for _ in range(n)]
+            for i, (nombre, grupo) in enumerate(zip(NOMBRES, grupos)):
                 numero += 1
-                grupo = i // 6
                 sid = registrar(ciudad, nombre, "FIC-%06d" % (500000 + numero))
                 if grupo == 5:
                     continue  # sin decidir
