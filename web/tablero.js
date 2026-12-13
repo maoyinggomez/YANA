@@ -1,453 +1,147 @@
-/* TestimonioCo - Tablero publico y reporte anonimo (sin innerHTML) */
+/* TestimonioCo: primero la respuesta, después el detalle. Los reales y la demostración nunca se mezclan. */
 (function () {
   "use strict";
+  const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones } = window.TC;
+  const API = window.API;
+  const vista = document.getElementById("vista");
+  const bDemo = document.getElementById("v-demo"), bReal = document.getElementById("v-real"), dlg = document.getElementById("dlg");
+  const SEM = [["confirmados", "Confirmó que le llegó", "c-bien"], ["pendientes", "Falta que responda", "c-pend"], ["en_disputa", "En disputa", "c-disp"], ["resueltos", "Caso cerrado", "c-res"]];
+  const DIN = [["retirado", "Entregado, según la entidad", "c-ret"], ["aprobado_sin_retirar", "Aprobado, sin retirar", "c-apr"], ["reserva", "Reserva para reclamos", "c-rsv"], ["sin_asignar", "Sin asignar", "c-sin"]];
+  let modo = location.hash === "#reales" ? "real" : "demo", reales = null, ciudad = "", texto = "", cuantos = 10, huella = "";
 
-  var el = window.TC.el;
-  var limpiar = window.TC.limpiar;
-
-  var mensajesTablero = document.getElementById("mensajes-tablero");
-  var tabReales = document.getElementById("tab-reales");
-  var tabDemo = document.getElementById("tab-demo");
-  var panelReales = document.getElementById("panel-reales");
-  var panelDemo = document.getElementById("panel-demo");
-
-  var realesFuente = document.getElementById("reales-fuente");
-  var realesFecha = document.getElementById("reales-fecha");
-  var realesResumen = document.getElementById("reales-resumen");
-  var filtroCiudadReales = document.getElementById("filtro-ciudad-reales");
-  var tablaRealesCont = document.getElementById("tabla-reales-contenedor");
-
-  var demoFecha = document.getElementById("demo-fecha");
-  var filtroCiudadDemo = document.getElementById("filtro-ciudad-demo");
-  var btnRefrescarDemo = document.getElementById("btn-refrescar-demo");
-  var btnDescargarCsv = document.getElementById("btn-descargar-csv");
-  var demoCiudades = document.getElementById("demo-ciudades");
-  var tablaDemoCont = document.getElementById("tabla-demo-contenedor");
-
-  var mensajesReporte = document.getElementById("mensajes-reporte");
-  var formReporte = document.getElementById("form-reporte");
-  var repCiudad = document.getElementById("rep-ciudad");
-  var repTipo = document.getElementById("rep-tipo");
-  var repDesc = document.getElementById("rep-desc");
-  var btnEnviarReporte = document.getElementById("btn-enviar-reporte");
-  var salidaReporte = document.getElementById("salida-reporte");
-
-  var formConsultarReporte = document.getElementById("form-consultar-reporte");
-  var repCodigo = document.getElementById("rep-codigo");
-  var btnConsultarReporte = document.getElementById("btn-consultar-reporte");
-  var salidaConsultaReporte = document.getElementById("salida-consulta-reporte");
-
-  var datosRealesCache = null;
-  var datosDemoCache = null;
-  var contratosVisibles = 20;
-
-  function mostrarMensaje(contenedor, tipo, texto) {
-    limpiar(contenedor);
-    if (!texto) return;
-    var clase = tipo === "exito" ? "mensaje-exito" : "mensaje-error";
-    contenedor.appendChild(el("div", { className: clase, role: "alert" }, texto));
+  function boton(t, f, clase) { const b = el("button", { type: "button", className: "b " + (clase || "") }, t); b.addEventListener("click", f); return b; }
+  function tira(partes, etiqueta) {
+    const nums = partes.map((p) => (typeof p[0] === "number" ? p[0] : 0));
+    return el("div", { className: "tira", role: "img", "aria-label": etiqueta }, partes.map((p, i) => (nums[i] ? el("span", { className: p[1], style: "flex:" + nums[i] + " 1 0" }) : null)));
   }
+  const leyenda = (filas) => el("ul", { className: "ley" }, filas.map((f) => el("li", {}, [el("i", { className: f[2] }), f[0], el("b", { className: "num" }, f[1])])));
 
-  function cambiarPestana(cual) {
-    var esReales = cual === "reales";
-    tabReales.setAttribute("aria-selected", esReales ? "true" : "false");
-    tabDemo.setAttribute("aria-selected", esReales ? "false" : "true");
-    panelReales.classList.toggle("oculto", !esReales);
-    panelDemo.classList.toggle("oculto", esReales);
+  function cambiar(m) {
+    modo = m; huella = "";
+    bDemo.setAttribute("aria-pressed", String(m === "demo")); bReal.setAttribute("aria-pressed", String(m === "real"));
+    history.replaceState(null, "", m === "real" ? "#reales" : "#demostracion");
+    limpiar(vista); vista.appendChild(el("p", { className: "vacio" }, "Cargando…"));
+    if (m === "demo") demo(); else real();
   }
+  const falla = (e, otra) => { limpiar(vista); vista.appendChild(el("div", { className: "caja" }, [el("p", {}, e.mensaje), boton("Intentar de nuevo", otra)])); };
 
-  /* ===================== DATOS REALES ===================== */
-  async function cargarDatosReales() {
-    limpiar(tablaRealesCont);
-    tablaRealesCont.appendChild(el("p", { style: "padding:1rem" }, "Cargando contratos reales..."));
-    try {
-      var data = await window.API.obtenerContratosReales();
-      datosRealesCache = data;
-      dibujarDatosReales();
-    } catch (err) {
-      limpiar(tablaRealesCont);
-      realesFuente.textContent = "Fuente: sin dato";
-      realesFecha.textContent = "Actualizado al: Sin dato";
-      mostrarMensaje(mensajesTablero, "error", err.mensaje || "No se pudieron cargar los contratos reales.");
-    }
+  /* ---------- demostración ---------- */
+  async function demo() {
+    let d;
+    try { d = await API.obtenerDemostracion(); } catch (e) { if (!huella && modo === "demo") falla(e, demo); return; }
+    if (modo !== "demo") return;
+    const h = JSON.stringify(d.ciudades);
+    if (h === huella) return;
+    huella = h;
+    const suma = (k) => d.ciudades.reduce((a, c) => a + (typeof c.semaforo[k] === "number" ? c.semaforo[k] : NaN), 0);
+    const rep = suma("reportados"), conf = suma("confirmados"), disp = suma("en_disputa");
+    const abierta = vista.querySelector("details[open]") !== null;
+    limpiar(vista);
+    vista.appendChild(el("header", { className: "titular" }, [
+      el("span", { className: "et et-ojo sello" }, "Datos ficticios, para mostrar cómo funciona"),
+      el("h1", {}, isNaN(rep) || isNaN(conf) ? "¿Llegó la ayuda?" : "De " + rep + " entregas reportadas, " + conf + " personas confirman que les llegó."),
+      el("p", { className: "suave" }, (isNaN(disp) ? "" : disp + " están en disputa. ") + "Actualizado: " + formatoFecha(d.actualizado_al))]));
+    vista.appendChild(el("div", { className: "cajas" }, d.ciudades.map((c) => el("article", { className: "caja", "data-ciudad": c.ciudad }, [
+      el("div", { className: "cab" }, [el("h2", {}, etiquetaCiudad(c.ciudad)), el("span", { className: "suave" }, c.semaforo.reportados === null ? "Total oculto" : c.semaforo.reportados + " entregas")]),
+      tira(SEM.map((s) => [c.semaforo[s[0]], s[2]]), "Respuestas en " + etiquetaCiudad(c.ciudad)),
+      leyenda(SEM.map((s) => [s[1], formatoCifraPublica(c.semaforo[s[0]]), s[2]])),
+      el("h3", { style: "margin-top:6px" }, "Dinero: " + millones(c.dinero.destinado)),
+      tira(DIN.map((s) => [c.dinero[s[0]], s[2]]), "Dinero en " + etiquetaCiudad(c.ciudad)),
+      leyenda(DIN.map((s) => [s[1], millones(c.dinero[s[0]]), s[2]])),
+      el("p", { className: "suave chico" }, millones(c.para_informales) + " separados para informales.")]))));
+    const cols = [["Reportados", (c) => formatoCifraPublica(c.semaforo.reportados)]].concat(SEM.map((s) => [s[1], (c) => formatoCifraPublica(c.semaforo[s[0]])]), [["Destinado", (c) => formatoPesos(c.dinero.destinado)]], DIN.map((s) => [s[1], (c) => formatoPesos(c.dinero[s[0]])]));
+    const tabla = el("details", { className: "caja" }, [el("summary", {}, "Ver todo en una tabla"), el("div", { className: "tabla", tabindex: "0", role: "region", "aria-label": "Tabla de cifras" }, el("table", {}, [el("thead", {}, el("tr", {}, [el("th", { scope: "col" }, "Dato")].concat(d.ciudades.map((c) => el("th", { scope: "col" }, etiquetaCiudad(c.ciudad)))))), el("tbody", {}, cols.map((x) => el("tr", {}, [el("th", { scope: "row" }, x[0])].concat(d.ciudades.map((c) => el("td", { className: "num" }, x[1](c)))))))]))]);
+    tabla.open = abierta;
+    vista.appendChild(tabla);
+    vista.appendChild(el("div", { className: "fila" }, [el("a", { className: "b", href: "/api/publico/demostracion.csv", download: "demostracion.csv" }, "Descargar CSV"), el("span", { className: "suave" }, "Los grupos de menos de 5 personas se ocultan.")]));
   }
+  setInterval(() => { if (modo === "demo" && !document.hidden) demo(); }, 5000);
 
-  function dibujarDatosReales() {
-    if (!datosRealesCache) return;
-    var data = datosRealesCache;
-    var contratos = Array.isArray(data) ? data : (data.contratos || data.items || []);
-
-    realesFuente.textContent = "Fuente: " + (data.fuente || "datos.gov.co (SECOP II)");
-    realesFecha.textContent = "Actualizado al: " + window.TC.formatoFecha(data.actualizado_al || data.fecha_consulta);
-
-    /* Resumen por ciudad */
-    limpiar(realesResumen);
-    var resumen = Array.isArray(data.resumen)
-      ? data.resumen
-      : (Array.isArray(data.resumen_ciudades) ? data.resumen_ciudades : calcularResumenReales(contratos));
-    for (var i = 0; i < resumen.length; i++) {
-      var r = resumen[i];
-      var valorResumen = r.valor !== undefined ? r.valor : r.valor_total;
-      realesResumen.appendChild(el("article", { className: "tarjeta" }, [
-        el("h3", {}, window.TC.etiquetaCiudad(r.ciudad)),
-        el("p", { style: "margin-bottom:0.25rem" }, [
-          el("strong", {}, "Contratos: "),
-          window.TC.formatoCifraPublica(r.contratos)
-        ]),
-        el("p", { style: "margin-bottom:0" }, [
-          el("strong", {}, "Valor registrado: "),
-          window.TC.formatoPesos(valorResumen)
-        ])
-      ]));
-    }
-
-    /* Tabla filtrada */
-    var filtro = filtroCiudadReales.value;
-    var filtrados = [];
-    for (var j = 0; j < contratos.length; j++) {
-      var c = contratos[j];
-      var ciu = String(c.ciudad || "").toLowerCase();
-      if (filtro === "todas" || ciu.indexOf(filtro) !== -1) {
-        filtrados.push(c);
-      }
-    }
-
-    limpiar(tablaRealesCont);
-    if (filtrados.length === 0) {
-      tablaRealesCont.appendChild(el("p", { style: "padding:1rem" }, "No hay contratos para este filtro."));
-      return;
-    }
-
-    var tbody = el("tbody");
-    var limite = Math.min(filtrados.length, contratosVisibles);
-    for (var k = 0; k < limite; k++) {
-      var item = filtrados[k];
-      var valorItem = item.valor !== undefined ? item.valor : item.valor_del_contrato;
-      tbody.appendChild(el("tr", {}, [
-        el("td", {}, item.id_contrato || "Sin dato"),
-        el("td", {}, item.entidad || item.nombre_entidad || "Sin dato"),
-        el("td", {}, window.TC.etiquetaCiudad(item.ciudad)),
-        el("td", {}, window.TC.formatoFecha(item.fecha_firma || item.fecha_de_firma)),
-        el("td", {}, window.TC.formatoPesos(valorItem)),
-        el("td", {}, item.estado || item.estado_contrato || "Sin dato"),
-        el("td", {}, celdaObjeto(item.objeto || item.objeto_del_contrato))
-      ]));
-    }
-
-    var tabla = el("table", {}, [
-      el("caption", { className: "solo-lector" }, "Contratos públicos reales por ciudad"),
-      el("thead", {}, el("tr", {}, [
-        el("th", { scope: "col" }, "Contrato"),
-        el("th", { scope: "col" }, "Entidad"),
-        el("th", { scope: "col" }, "Ciudad"),
-        el("th", { scope: "col" }, "Fecha"),
-        el("th", { scope: "col" }, "Valor"),
-        el("th", { scope: "col" }, "Estado"),
-        el("th", { scope: "col" }, "Objeto")
-      ])),
-      tbody
-    ]);
-    tablaRealesCont.appendChild(tabla);
-
-    if (filtrados.length > limite) {
-      tablaRealesCont.appendChild(el("p", { className: "ayuda", style: "padding:0.75rem" }, [
-        "Mostrando " + limite + " de " + filtrados.length + " contratos. ",
-        el("button", {
-          type: "button",
-          className: "btn btn-secundario",
-          onClick: function () { contratosVisibles += 20; dibujarDatosReales(); }
-        }, "Ver 20 más")
-      ]));
-    }
-  }
-
-  /* Texto corto; el objeto completo se abre al tocarlo */
-  function celdaObjeto(texto) {
-    var limpio = String(texto || "Sin dato").replace(/\s+/g, " ").trim();
-    if (limpio.length <= 110) return limpio;
-    return el("details", {}, [
-      el("summary", {}, limpio.slice(0, 100) + "…"),
-      el("p", {}, limpio)
-    ]);
-  }
-
-  function calcularResumenReales(contratos) {
-    var mapa = {};
-    for (var i = 0; i < contratos.length; i++) {
-      var c = contratos[i];
-      var ciu = String(c.ciudad || "otra").toLowerCase();
-      if (!mapa[ciu]) mapa[ciu] = { ciudad: ciu, contratos: 0, valor: 0, tieneValor: false };
-      mapa[ciu].contratos += 1;
-      var raw = c.valor !== undefined ? c.valor : c.valor_del_contrato;
-      if (raw !== null && raw !== undefined && raw !== "") {
-        var v = Number(raw);
-        if (!isNaN(v)) {
-          mapa[ciu].valor += v;
-          mapa[ciu].tieneValor = true;
-        }
-      }
-    }
-    var salida = [];
-    var claves = Object.keys(mapa);
-    for (var j = 0; j < claves.length; j++) {
-      var item = mapa[claves[j]];
-      salida.push({
-        ciudad: item.ciudad,
-        contratos: item.contratos,
-        valor: item.tieneValor ? item.valor : null
+  /* ---------- datos reales ---------- */
+  async function real() {
+    if (!reales) { try { reales = await API.obtenerContratosReales(); } catch (e) { if (modo === "real") falla(e, real); return; } }
+    if (modo !== "real") return;
+    limpiar(vista);
+    const todos = reales.contratos, plano = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (!todos.length) { vista.appendChild(el("p", { className: "vacio" }, "Aún no hay una copia de los contratos.")); return; }
+    const monto = (c) => (c.valor_del_contrato == null ? null : Number(c.valor_del_contrato));
+    const total = reales.resumen.reduce((a, r) => a + r.valor, 0), max = Math.max(...reales.resumen.map((r) => r.valor));
+    const informales = todos.filter((c) => /vendedor\w* informal/.test(plano(c.objeto_del_contrato).replace(/\s+/g, " ")));
+    vista.appendChild(el("header", { className: "titular" }, [
+      el("span", { className: "et et-bien sello" }, "Contratos reales de SECOP II"),
+      el("h1", {}, todos.length + " contratos por el sismo. " + (informales.length === 1 ? "Uno menciona" : informales.length + " mencionan") + " a los vendedores informales."),
+      el("p", { className: "suave" }, "Suman " + millones(Math.round(total / 1e6) * 1e6) + ". Incluyen escombros, taludes y alimentos. Es una cifra parcial.")]));
+    if (informales.length) vista.appendChild(el("section", { className: "destacado" }, [el("p", {}, "Ese contrato aparece en datos abiertos con un valor de"), el("p", { className: "grande num" }, formatoPesos(monto(informales[0]))), el("p", {}, "Eso no prueba que no se pagó. Con ese dato no se puede saber cuánto llegó."), el("p", { className: "suave" }, informales[0].nombre_entidad + " · " + informales[0].id_contrato)]));
+    const lista = el("div", { className: "contratos" });
+    const barras = el("div", { className: "barras" });
+    function pintarBarras() {
+      limpiar(barras);
+      reales.resumen.slice().sort((a, b) => b.valor - a.valor).forEach((r) => {
+        const b = el("button", { type: "button", "aria-pressed": String(!ciudad || ciudad === r.ciudad) }, [el("span", {}, [el("b", {}, etiquetaCiudad(r.ciudad)), el("span", { className: "num" }, r.contratos + " contratos · " + millones(Math.round(r.valor / 1e6) * 1e6))]), el("span", { className: "pista" }, el("i", { style: "width:" + (100 * r.valor / max) + "%" }))]);
+        b.addEventListener("click", () => { ciudad = ciudad === r.ciudad ? "" : r.ciudad; cuantos = 10; pintarBarras(); pintarLista(); });
+        barras.appendChild(b);
       });
     }
-    return salida;
-  }
-
-  /* ===================== DEMOSTRACION ===================== */
-  async function cargarDemostracion() {
-    limpiar(demoCiudades);
-    demoCiudades.appendChild(el("p", {}, "Cargando cifras de demostración..."));
-    try {
-      var data = await window.API.obtenerDemostracion();
-      datosDemoCache = data;
-      poblarFiltroCiudadesDemo(data.ciudades || []);
-      dibujarDemostracion();
-    } catch (err) {
-      limpiar(demoCiudades);
-      demoFecha.textContent = "Actualizado al: Sin dato";
-      mostrarMensaje(mensajesTablero, "error", err.mensaje || "No se pudieron cargar los datos de demostración.");
-    }
-  }
-
-  function poblarFiltroCiudadesDemo(ciudades) {
-    var previo = filtroCiudadDemo.value || "todas";
-    limpiar(filtroCiudadDemo);
-    filtroCiudadDemo.appendChild(el("option", { value: "todas" }, "Todas las ciudades"));
-    for (var i = 0; i < ciudades.length; i++) {
-      var c = ciudades[i].ciudad;
-      filtroCiudadDemo.appendChild(el("option", { value: c, selected: c === previo }, window.TC.etiquetaCiudad(c)));
-    }
-  }
-
-  function dibujarDemostracion() {
-    if (!datosDemoCache) return;
-    var data = datosDemoCache;
-    var ciudades = Array.isArray(data.ciudades) ? data.ciudades : [];
-
-    demoFecha.textContent = "Fuente: Demostración (datos ficticios) · Actualizado al: " + window.TC.formatoFecha(data.actualizado_al);
-
-    var filtro = filtroCiudadDemo.value;
-    var visibles = [];
-    for (var i = 0; i < ciudades.length; i++) {
-      if (filtro === "todas" || ciudades[i].ciudad === filtro) {
-        visibles.push(ciudades[i]);
-      }
-    }
-
-    limpiar(demoCiudades);
-    if (visibles.length === 0) {
-      demoCiudades.appendChild(el("div", { className: "tarjeta" }, "No hay ciudades para mostrar."));
-    } else {
-      for (var j = 0; j < visibles.length; j++) {
-        demoCiudades.appendChild(construirTarjetaCiudadDemo(visibles[j]));
-      }
-    }
-
-    dibujarTablaDemo(ciudades);
-  }
-
-  function construirTarjetaCiudadDemo(c) {
-    var din = c.dinero || {};
-    var sem = c.semaforo || {};
-    var dest = Number(din.destinado) || 0;
-
-    function pct(val) {
-      var n = Number(val) || 0;
-      if (dest <= 0 || n <= 0) return "0%";
-      return ((n / dest) * 100).toFixed(1) + "%";
-    }
-
-    var barra = el("div", { className: "barra-dinero", role: "img", "aria-label": "Reparto del dinero en " + window.TC.etiquetaCiudad(c.ciudad) }, [
-      el("div", { className: "barra-retirado", style: "width:" + pct(din.retirado), title: "Retirado" }),
-      el("div", { className: "barra-aprobado", style: "width:" + pct(din.aprobado_sin_retirar), title: "Aprobado sin retirar" }),
-      el("div", { className: "barra-reserva", style: "width:" + pct(din.reserva), title: "Reserva" }),
-      el("div", { className: "barra-sin-asignar", style: "width:" + pct(din.sin_asignar), title: "Sin asignar" })
-    ]);
-
-    var cajaSemaforo = el("div", { className: "cuadricula-cifras" }, [
-      cajaCifra("Reportados", window.TC.formatoCifraPublica(sem.reportados), ""),
-      cajaCifra("Confirmados", window.TC.formatoCifraPublica(sem.confirmados), "cifra-confirmada"),
-      cajaCifra("Pendientes", window.TC.formatoCifraPublica(sem.pendientes), "cifra-pendiente"),
-      cajaCifra("En disputa", window.TC.formatoCifraPublica(sem.en_disputa), "cifra-disputa"),
-      cajaCifra("Resueltos", window.TC.formatoCifraPublica(sem.resueltos), "cifra-resuelta")
-    ]);
-
-    var datosDinero = el("dl", { className: "ficha-datos" }, [
-      datoSimple("Destinado total", window.TC.formatoPesos(din.destinado)),
-      datoSimple("Separado para informales", window.TC.formatoPesos(c.para_informales)),
-      datoSimple("Retirado (reportado)", window.TC.formatoPesos(din.retirado)),
-      datoSimple("Aprobado sin retirar", window.TC.formatoPesos(din.aprobado_sin_retirar)),
-      datoSimple("Reserva para reclamos", window.TC.formatoPesos(din.reserva)),
-      datoSimple("Sin asignar", window.TC.formatoPesos(din.sin_asignar))
-    ]);
-
-    return el("article", { className: "tarjeta" }, [
-      el("h3", {}, window.TC.etiquetaCiudad(c.ciudad)),
-      el("p", { className: "ayuda", style: "margin-bottom:0.25rem" }, "Semáforo de entregas"),
-      cajaSemaforo,
-      el("p", { className: "ayuda", style: "margin-top:0.75rem;margin-bottom:0.25rem" }, "Dinero por ciudad"),
-      barra,
-      datosDinero
-    ]);
-  }
-
-  function cajaCifra(etiqueta, valor, claseExtra) {
-    return el("div", { className: "cifra-caja " + (claseExtra || "") }, [
-      el("span", { className: "cifra-etiqueta" }, etiqueta),
-      el("span", { className: "cifra-valor" }, valor)
-    ]);
-  }
-
-  function datoSimple(titulo, valor) {
-    return el("div", { className: "ficha-dato" }, [
-      el("dt", {}, titulo),
-      el("dd", {}, valor)
-    ]);
-  }
-
-  function dibujarTablaDemo(ciudades) {
-    limpiar(tablaDemoCont);
-    if (ciudades.length === 0) {
-      tablaDemoCont.appendChild(el("p", { style: "padding:1rem" }, "Sin datos para mostrar."));
-      return;
-    }
-
-    var tbody = el("tbody");
-    for (var i = 0; i < ciudades.length; i++) {
-      var c = ciudades[i];
-      var d = c.dinero || {};
-      var s = c.semaforo || {};
-      tbody.appendChild(el("tr", {}, [
-        el("td", {}, el("strong", {}, window.TC.etiquetaCiudad(c.ciudad))),
-        el("td", {}, window.TC.formatoPesos(d.destinado)),
-        el("td", {}, window.TC.formatoPesos(c.para_informales)),
-        el("td", {}, window.TC.formatoPesos(d.retirado)),
-        el("td", {}, window.TC.formatoPesos(d.aprobado_sin_retirar)),
-        el("td", {}, window.TC.formatoPesos(d.reserva)),
-        el("td", {}, window.TC.formatoPesos(d.sin_asignar)),
-        el("td", {}, window.TC.formatoCifraPublica(s.reportados)),
-        el("td", {}, window.TC.formatoCifraPublica(s.confirmados)),
-        el("td", {}, window.TC.formatoCifraPublica(s.pendientes)),
-        el("td", { className: "celda-disputa" }, window.TC.formatoCifraPublica(s.en_disputa)),
-        el("td", {}, window.TC.formatoCifraPublica(s.resueltos))
-      ]));
-    }
-
-    tablaDemoCont.appendChild(el("table", {}, [
-      el("caption", { className: "solo-lector" }, "Totales de dinero y semáforo por ciudad en demostración"),
-      el("thead", {}, el("tr", {}, [
-        el("th", { scope: "col" }, "Ciudad"),
-        el("th", { scope: "col" }, "Destinado"),
-        el("th", { scope: "col" }, "Para informales"),
-        el("th", { scope: "col" }, "Retirado"),
-        el("th", { scope: "col" }, "Sin retirar"),
-        el("th", { scope: "col" }, "Reserva"),
-        el("th", { scope: "col" }, "Sin asignar"),
-        el("th", { scope: "col" }, "Reportados"),
-        el("th", { scope: "col" }, "Confirmados"),
-        el("th", { scope: "col" }, "Pendientes"),
-        el("th", { scope: "col" }, "En disputa"),
-        el("th", { scope: "col" }, "Resueltos")
-      ])),
-      tbody
-    ]));
-  }
-
-  async function descargarCsv() {
-    btnDescargarCsv.disabled = true;
-    limpiar(mensajesTablero);
-    try {
-      var csv = await window.API.obtenerCsvDemostracion();
-      var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      var url = URL.createObjectURL(blob);
-      var enlace = document.createElement("a");
-      enlace.href = url;
-      enlace.download = "testimonioco-demostracion.csv";
-      document.body.appendChild(enlace);
-      enlace.click();
-      document.body.removeChild(enlace);
-      URL.revokeObjectURL(url);
-      mostrarMensaje(mensajesTablero, "exito", "Descarga de CSV iniciada.");
-    } catch (err) {
-      mostrarMensaje(mensajesTablero, "error", err.mensaje || "No se pudo descargar el CSV.");
-    } finally {
-      btnDescargarCsv.disabled = false;
-    }
-  }
-
-  /* ===================== REPORTE ANONIMO ===================== */
-  formReporte.addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    var desc = repDesc.value.trim();
-    if (desc.length < 10) {
-      mostrarMensaje(mensajesReporte, "error", "Escriba una descripción más clara (mínimo 10 caracteres).");
-      return;
-    }
-    btnEnviarReporte.disabled = true;
-    limpiar(mensajesReporte);
-    limpiar(salidaReporte);
-    try {
-      var res = await window.API.crearReporteAnonimo({
-        ciudad: repCiudad.value,
-        tipo: repTipo.value,
-        descripcion: desc
+    const tit = el("h2", {});
+    function pintarLista() {
+      const q = plano(texto);
+      const f = todos.filter((c) => (!ciudad || plano(c.ciudad) === ciudad) && (!q || plano([c.objeto_del_contrato, c.nombre_entidad, c.id_contrato].join(" ")).includes(q))).sort((a, b) => (monto(b) || 0) - (monto(a) || 0));
+      tit.textContent = f.length + " contratos" + (ciudad ? " en " + etiquetaCiudad(ciudad) : "");
+      limpiar(lista);
+      f.slice(0, cuantos).forEach((c) => {
+        const o = String(c.objeto_del_contrato || "Sin descripción").replace(/\s+/g, " ").toLowerCase(), m = monto(c);
+        const bonito = o.charAt(0).toUpperCase() + o.slice(1);
+        lista.appendChild(el("article", { className: "contrato" }, [el("span", {}, [el("b", {}, c.nombre_entidad), el("b", { className: "num" }, m === null ? "Sin dato" : formatoPesos(m))]),
+          bonito.length > 130 ? el("details", {}, [el("summary", { style: "font-weight:400;color:inherit" }, bonito.slice(0, 120) + "…"), el("p", {}, bonito)]) : el("p", {}, bonito),
+          el("p", { className: "suave chico" }, [etiquetaCiudad(c.ciudad), formatoFecha(String(c.fecha_de_firma || "").slice(0, 10)), c.estado_contrato, c.id_contrato].filter(Boolean).join(" · "))]));
       });
-      repDesc.value = "";
-      repCodigo.value = res.codigo || "";
-      salidaReporte.appendChild(el("div", { className: "tarjeta tarjeta-confirmada" }, [
-        el("strong", {}, "Reporte recibido"),
-        el("div", { className: "codigo-caja" }, res.codigo || "—"),
-        el("p", { style: "margin-bottom:0" }, "Guarde este código para consultar el estado.")
-      ]));
-    } catch (err) {
-      mostrarMensaje(mensajesReporte, "error", err.mensaje || "No se pudo enviar el reporte.");
-    } finally {
-      btnEnviarReporte.disabled = false;
+      if (f.length > cuantos) lista.appendChild(boton("Ver más", () => { cuantos += 20; pintarLista(); }));
     }
-  });
+    const busca = el("input", { type: "search", id: "busca", value: texto, placeholder: "Alimentos, escombros, vendedores…" });
+    busca.addEventListener("input", () => { texto = busca.value; cuantos = 10; pintarLista(); });
+    vista.appendChild(el("section", { className: "caja" }, [el("h2", {}, "¿Dónde se contrató?"), barras, el("p", { className: "suave chico" }, "Toque una ciudad para filtrar. Es la ciudad de la entidad que contrata.")]));
+    vista.appendChild(el("section", { className: "caja" }, [tit, el("div", { className: "campo" }, [el("label", { htmlFor: "busca" }, "Buscar en los contratos"), busca]), lista]));
+    vista.appendChild(el("p", { className: "suave" }, "Fuente: " + reales.fuente + ". Actualizado: " + formatoFecha(reales.actualizado_al)));
+    pintarBarras(); pintarLista();
+  }
 
-  formConsultarReporte.addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    var codigo = repCodigo.value.trim();
-    if (!codigo) {
-      mostrarMensaje(mensajesReporte, "error", "Escriba el código de su reporte.");
-      return;
-    }
-    btnConsultarReporte.disabled = true;
-    limpiar(mensajesReporte);
-    limpiar(salidaConsultaReporte);
-    try {
-      var res = await window.API.consultarReporteAnonimo(codigo);
-      salidaConsultaReporte.appendChild(el("div", { className: "tarjeta tarjeta-primaria" }, [
-        el("span", { className: "insignia insignia-primaria" }, "Estado: " + window.TC.etiquetaEstado(res.estado)),
-        res.ciudad ? el("p", { style: "margin-top:0.5rem;margin-bottom:0.25rem" }, "Ciudad: " + window.TC.etiquetaCiudad(res.ciudad)) : null,
-        el("p", { style: "margin-top:0.5rem;margin-bottom:0" }, res.mensaje || "Su reporte está registrado para revisión humana.")
-      ]));
-    } catch (err) {
-      mostrarMensaje(mensajesReporte, "error", err.mensaje || "No encontramos un reporte con ese código.");
-    } finally {
-      btnConsultarReporte.disabled = false;
-    }
-  });
+  /* ---------- reporte anónimo ---------- */
+  function reporte() {
+    limpiar(dlg);
+    const tipos = [["cobro_indebido", "Cobraron por la ayuda"], ["entrega_incompleta", "Entregaron menos"], ["demora", "Demora sin explicación"], ["otro", "Otra cosa"]];
+    let tipo = "";
+    const ci = el("select", { id: "r-ciudad" }, ["pereira", "cali", "manizales"].map((c) => el("option", { value: c }, etiquetaCiudad(c))));
+    const que = el("textarea", { id: "r-que", maxlength: "500" });
+    const fichas = tipos.map((t) => { const b = el("button", { type: "button", className: "ficha", "aria-pressed": "false" }, t[1]); b.addEventListener("click", () => { tipo = t[0]; fichas.forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }); return b; });
+    const f = el("form", { noValidate: true }, [el("h2", { id: "dlg-t" }, "Reportar algo irregular"), el("p", {}, "Es anónimo. No escriba nombres, cédulas ni teléfonos."),
+      el("fieldset", { className: "campo", style: "border:0;padding:0;margin:0" }, [el("legend", { style: "margin-bottom:6px" }, "¿Qué pasó?"), el("div", { className: "fichas" }, fichas)]),
+      el("div", { className: "campo" }, [el("label", { htmlFor: "r-ciudad" }, "¿En qué ciudad?"), ci]), el("div", { className: "campo" }, [el("label", { htmlFor: "r-que" }, "Cuéntenos un poco más"), que]),
+      el("div", { className: "fila" }, [el("button", { type: "submit", className: "b b-si" }, "Enviar reporte"), boton("Cerrar", () => dlg.close())]), boton("Ya reporté. Quiero ver en qué va.", seguir, "b-texto")]);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!tipo || !que.value.trim()) { aviso(tipo ? "Cuéntenos un poco más." : "Elija qué pasó.", true); return; }
+      try {
+        const r = await API.crearReporteAnonimo({ ciudad: ci.value, tipo, descripcion: que.value.trim() });
+        limpiar(dlg);
+        dlg.appendChild(el("form", { method: "dialog" }, [el("h2", { id: "dlg-t" }, "Gracias. Lo recibimos."), el("p", {}, "Guarde este código para ver en qué va:"), el("p", { className: "codigo codigo-consulta" }, r.codigo), el("p", { className: "suave" }, "Nada se publica sin revisión de una persona."), el("button", { className: "b b-si" }, "Listo")]));
+      } catch (e) { aviso(e.mensaje, true); }
+    });
+    dlg.appendChild(f);
+    if (!dlg.open) dlg.showModal();
+  }
+  function seguir() {
+    limpiar(dlg);
+    const c = el("input", { id: "r-cod", type: "text", placeholder: "RP-XXXX-XXXX", autocomplete: "off" }), sale = el("div", { "aria-live": "polite" });
+    const f = el("form", { noValidate: true }, [el("h2", { id: "dlg-t" }, "Ver mi reporte"), el("div", { className: "campo" }, [el("label", { htmlFor: "r-cod" }, "Código del reporte"), c]), sale, el("div", { className: "fila" }, [el("button", { type: "submit", className: "b b-si" }, "Consultar"), boton("Cerrar", () => dlg.close())])]);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault(); limpiar(sale);
+      try { const r = await API.consultarReporteAnonimo(c.value.trim()); sale.appendChild(el("p", { className: "nota nota-bien" }, r.estado === "recibido" ? "Recibido. Una persona lo va a revisar." : r.estado)); } catch (e) { sale.appendChild(el("p", { className: "nota nota-ojo" }, e.mensaje)); }
+    });
+    dlg.appendChild(f);
+  }
 
-  /* Eventos iniciales */
-  tabReales.addEventListener("click", function () { cambiarPestana("reales"); });
-  tabDemo.addEventListener("click", function () { cambiarPestana("demo"); });
-  filtroCiudadReales.addEventListener("change", function () {
-    contratosVisibles = 20;
-    dibujarDatosReales();
-  });
-  filtroCiudadDemo.addEventListener("change", dibujarDemostracion);
-  btnRefrescarDemo.addEventListener("click", cargarDemostracion);
-  btnDescargarCsv.addEventListener("click", descargarCsv);
-
-  cargarDatosReales();
-  cargarDemostracion();
+  bDemo.addEventListener("click", () => cambiar("demo"));
+  bReal.addEventListener("click", () => cambiar("real"));
+  document.getElementById("reportar").addEventListener("click", reporte);
+  cambiar(modo);
 })();

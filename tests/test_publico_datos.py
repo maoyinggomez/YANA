@@ -112,3 +112,15 @@ def test_misma_persona_en_dos_ciudades_alerta_en_ambas(cliente, sesion):
             "clave_idempotencia": "doble-%s" % ciudad})
     lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
     assert [s["alertas"][0]["nivel"] for s in lista] == ["alta", "alta"]
+
+
+def test_rosa_no_esta_en_ningun_registro(cliente, con, sesion):
+    from app.importar import cargar_ejemplos
+    cargar_ejemplos(con)
+    cliente.post("/api/solicitudes", json={
+        "autoriza": True, "nombre": "Rosa", "documento": "FIC-000123", "telefono": "FIC-3000001",
+        "ciudad": "pereira", "tipo_negocio": "comidas", "tipo_apoyo": "capital_semilla",
+        "clave_idempotencia": "registro-rosa"})
+    lista = cliente.get("/api/gestor/solicitudes", headers=sesion("gestor")).json()
+    rosa = [s for s in lista if s["nombre"] == "Rosa"][0]
+    assert rosa["alertas"] == [] and rosa["en_censo"] is False and rosa["apta_lote"]

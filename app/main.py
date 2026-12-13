@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
@@ -29,6 +30,7 @@ async def ciclo(_: FastAPI):
 
 
 app = FastAPI(title="TestimonioCo", lifespan=ciclo)
+app.add_middleware(GZipMiddleware, minimum_size=1000)  # los contratos pesan 430 KB sin comprimir
 
 
 def _error(codigo: str, mensaje: str, estado: int) -> JSONResponse:

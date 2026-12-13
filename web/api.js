@@ -399,7 +399,28 @@
   }
 
   window.API = api;
+  /* $99.075 millones: más fácil de leer que once cifras */
+  function millones(valor) {
+    var n = Number(valor);
+    if (valor === null || valor === undefined || isNaN(n)) return "Sin dato";
+    if (n === 1000000) return "$1 millón";
+    return n >= 1000000 && n % 1000000 === 0 ? formatoPesos(n / 1000000) + " millones" : formatoPesos(n);
+  }
+
+  /* Mensaje breve abajo de la pantalla */
+  var relojAviso = null;
+  function aviso(texto, malo) {
+    var previo = document.querySelector(".aviso");
+    if (previo) previo.remove();
+    clearTimeout(relojAviso);
+    var nodo = el("div", { className: "aviso" + (malo ? " aviso-mal" : ""), role: malo ? "alert" : "status" }, texto);
+    (document.querySelector("dialog[open]") || document.body).appendChild(nodo);
+    relojAviso = setTimeout(function () { nodo.remove(); }, malo ? 7000 : 4500);
+  }
+
   window.TC = {
+    millones: millones,
+    aviso: aviso,
     el: el,
     limpiar: limpiar,
     formatoPesos: formatoPesos,
