@@ -1,5 +1,6 @@
 """Descarga explícita y lectura local de contratos públicos SECOP II."""
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List
@@ -13,6 +14,9 @@ from app.base import RAIZ, ahora, obtener_conexion, transaccion
 router = APIRouter()
 COPIA = RAIZ / "datos" / "contratos_datos_gov.json"
 FUENTE = "datos.gov.co: jbjy-vk9h"
+FUENTE_CROMA = "Croma: SECOP I y II"
+URL_CROMA = "https://api.croma.run/co/secop/contracts-search/v1"
+DEPARTAMENTOS = {"Cali": "Valle del Cauca", "Pereira": "Risaralda", "Manizales": "Caldas"}
 COLUMNAS = ("id_contrato", "nombre_entidad", "ciudad", "fecha_de_firma", "valor_del_contrato", "estado_contrato", "objeto_del_contrato")
 
 
@@ -24,6 +28,25 @@ def descargar() -> List[Dict[str, Any]]:
     with urlopen(req, timeout=20) as respuesta:
         data = json.loads(respuesta.read().decode("utf-8"))
     return [{k: fila.get(k) for k in COLUMNAS} for fila in data]
+
+
+def descargar_croma(clave: str) -> List[Dict[str, Any]]:
+    """Contratos de SECOP I y II por Croma. Son consultas de copia: 1 crédito cada una."""
+    salida: Dict[str, Dict[str, Any]] = {}
+    for departamento in DEPARTAMENTOS.values():
+        for palabra in ("sismo", "terremoto"):
+            cuerpo = {"query": palabra, "department": departamento, "from_date": "2026-08-10", "per_page": 100}
+            req = Request(URL_CROMA, data=json.dumps(cuerpo).encode("utf-8"), headers={
+                "Authorization": "Bearer " + clave, "Content-Type": "application/json", "User-Agent": "python-urllib"})
+            with urlopen(req, timeout=30) as respuesta:
+                filas = json.loads(respuesta.read().decode("utf-8")).get("data", {}).get("results", [])
+            for f in filas:
+                if f.get("entity_city") not in DEPARTAMENTOS:
+                    continue
+                salida[f["id"]] = {"id_contrato": f["id"], "nombre_entidad": f.get("entity"), "ciudad": f.get("entity_city"),
+                                   "fecha_de_firma": f.get("sign_date"), "valor_del_contrato": f.get("value"),
+                                   "estado_contrato": f.get("status"), "objeto_del_contrato": (f.get("object") or "")[:300]}
+    return list(salida.values())
 
 
 def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuente: str = FUENTE, fecha_consulta: str = None) -> int:
@@ -48,8 +71,16 @@ def guardar_contratos(con: sqlite3.Connection, filas: List[Dict[str, Any]], fuen
 
 
 def actualizar_copia(con: sqlite3.Connection) -> int:
-    filas = descargar()
-    return guardar_contratos(con, filas)
+    """Croma si hay clave; si falla o viene vacío, datos.gov.co. Nunca se mezclan."""
+    clave = os.environ.get("CROMA_API_KEY")
+    if clave:
+        try:
+            filas = descargar_croma(clave)
+            if filas:
+                return guardar_contratos(con, filas, fuente=FUENTE_CROMA)
+        except (OSError, ValueError, KeyError):
+            pass
+    return guardar_contratos(con, descargar())
 
 
 def leer_copia(con: sqlite3.Connection) -> List[Dict[str, Any]]:
@@ -66,7 +97,9 @@ def leer_copia(con: sqlite3.Connection) -> List[Dict[str, Any]]:
 
 
 def main() -> None:
+    from app import seguridad
     from app.base import conectar, crear_tablas
+    seguridad.cargar_env()
     con = conectar()
     crear_tablas(con)
     count = actualizar_copia(con)
