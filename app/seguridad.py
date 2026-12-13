@@ -56,8 +56,12 @@ def cargar_env() -> None:
     if ruta.exists():
         for linea in ruta.read_text(encoding="utf-8").splitlines():
             nombre, signo, valor = linea.strip().partition("=")
-            if signo and not nombre.startswith("#") and valor.strip():
-                os.environ.setdefault(nombre.strip(), valor.strip())
+            valor = valor.strip().strip('"').strip("'").strip()  # GOOGLE_MAPS_KEY="..." también sirve
+            nombre = nombre.strip()
+            if nombre.startswith("export "):
+                nombre = nombre[len("export "):].strip()
+            if signo and not nombre.startswith("#") and valor:
+                os.environ.setdefault(nombre, valor)
     if os.environ.get("DEMO_ABIERTA") == "1":
         # Servidor de demostración: base temporal con datos ficticios. Llaves nuevas en cada arranque;
         # las cuentas de prueba usan una contraseña pública que se muestra en la pantalla de ingreso.
