@@ -146,7 +146,9 @@
       el("h3", { style: "margin-top:6px" }, "Dinero: " + millones(c.dinero.destinado)),
       tira(DIN.map((s) => [c.dinero[s[0]], s[2]]), "Dinero en " + etiquetaCiudad(c.ciudad)),
       leyenda(DIN.map((s) => [s[1], millones(c.dinero[s[0]]), s[2]])),
-      el("p", { className: "suave chico" }, millones(c.para_informales) + " separados para informales.")]))));
+      el("p", { className: "suave chico" }, millones(c.para_informales) + " separados para informales."),
+      (c.programas || []).length ? el("dl", { className: "datos programa-origen" }, c.programas.map((p) => el("div", {}, [
+        el("dt", {}, p.programa), el("dd", {}, [el("b", {}, "Lo da: "), p.quien_da_texto, el("br"), el("b", {}, "Cómo llega: "), p.como_llega_texto])]))) : null]))));
     const cols = [["Reportados", (c) => formatoCifraPublica(c.semaforo.reportados)]].concat(SEM.map((s) => [s[1], (c) => formatoCifraPublica(c.semaforo[s[0]])]), [["Destinado", (c) => formatoPesos(c.dinero.destinado)]], DIN.map((s) => [s[1], (c) => formatoPesos(c.dinero[s[0]])]));
     const tabla = el("details", { className: "caja" }, [el("summary", {}, "Ver todo en una tabla"), el("div", { className: "tabla", tabindex: "0", role: "region", "aria-label": "Tabla de cifras" }, el("table", {}, [el("thead", {}, el("tr", {}, [el("th", { scope: "col" }, "Dato")].concat(d.ciudades.map((c) => el("th", { scope: "col" }, etiquetaCiudad(c.ciudad)))))), el("tbody", {}, cols.map((x) => el("tr", {}, [el("th", { scope: "row" }, x[0])].concat(d.ciudades.map((c) => el("td", { className: "num" }, x[1](c)))))))]))]);
     tabla.open = abierta;

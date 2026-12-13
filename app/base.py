@@ -77,6 +77,8 @@ CREATE TABLE IF NOT EXISTS programa (
   aprobado_sin_retirar INTEGER NOT NULL DEFAULT 0 CHECK (aprobado_sin_retirar >= 0),
   reserva INTEGER NOT NULL DEFAULT 0 CHECK (reserva >= 0),
   sin_asignar INTEGER NOT NULL DEFAULT 0 CHECK (sin_asignar >= 0),
+  quien_da TEXT,                     -- alcaldia, gobernacion, nacion, privado
+  como_llega TEXT,                   -- billetera, efectivo, transferencia, especie
   CHECK (destinado = retirado + aprobado_sin_retirar + reserva + sin_asignar)
 );
 
@@ -280,6 +282,13 @@ def conectar(ruta: Optional[str] = None) -> sqlite3.Connection:
     return con
 
 
+# Quién da el apoyo y cómo le llega a la persona (sin cuenta bancaria). Ejemplos: las alcaldías anunciaron estos fondos.
+QUIEN_DA = {"alcaldia": "Alcaldía", "gobernacion": "Gobernación", "nacion": "Gobierno nacional", "privado": "Empresa privada o fundación"}
+COMO_LLEGA = {"billetera": "Billetera digital en el celular (no necesita cuenta bancaria)", "efectivo": "Efectivo en un punto de entrega",
+              "transferencia": "Transferencia a una cuenta", "especie": "En especie (mercancía, herramientas o materiales)"}
+PROGRAMA_ORIGEN = {"cali": ("alcaldia", "billetera"), "pereira": ("alcaldia", "efectivo"), "manizales": ("alcaldia", "especie")}
+
+
 def crear_tablas(con: sqlite3.Connection) -> None:
     con.executescript(ESQUEMA)
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(persona)")}
@@ -308,6 +317,13 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     for nueva in ("forma_venta", "personas_hogar"):  # bases creadas antes de caracterizar el negocio
         if nueva not in columnas:
             con.execute("ALTER TABLE solicitud ADD COLUMN %s TEXT" % nueva)
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(programa)")}
+    for nueva in ("quien_da", "como_llega"):  # bases creadas antes de decir quién da el apoyo y cómo llega
+        if nueva not in columnas:
+            con.execute("ALTER TABLE programa ADD COLUMN %s TEXT" % nueva)
+    for ciudad, (quien, como) in PROGRAMA_ORIGEN.items():
+        con.execute("UPDATE programa SET quien_da = COALESCE(quien_da, ?), como_llega = COALESCE(como_llega, ?) WHERE ciudad = ?",
+                    (quien, como, ciudad))
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(entrega)")}
     if "payload_hmac" not in columnas:
         con.execute("ALTER TABLE entrega ADD COLUMN payload_hmac TEXT")

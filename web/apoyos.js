@@ -51,8 +51,10 @@
       el("div", { className: "fila tarjeta-cab" }, [el("span", { className: "sello-estado" }, a.estado_texto), el("span", { className: "suave chico" }, "Entrega #" + a.numero)]),
       el("p", { className: "tarjeta-valor num" }, a.valor ? formatoPesos(a.valor) : "Sin valor reportado"),
       el("dl", { className: "tarjeta-datos" }, [
-        ["Qué", a.que], ["Dónde", a.lugar + ", " + etiquetaCiudad(a.ciudad)], ["Cuándo", a.fecha ? new Date(a.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"], ["Prueba", a.prueba_texto], ["Fuente", a.fuente]
-      ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])])))]);
+        ["Qué", a.que], ["Dónde", a.lugar + ", " + etiquetaCiudad(a.ciudad)], ["Cuándo", a.fecha ? new Date(a.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "Sin fecha"], ["Prueba", a.prueba_texto], ["Fuente", a.fuente],
+        ["Lo da", a.quien_da || "Sin dato"], ["Cómo llega", a.como_llega || "Sin dato"]
+      ].map((x) => el("div", {}, [el("dt", {}, x[0]), el("dd", {}, x[1])]))),
+      el("a", { className: "chico", href: window.TC.whatsapp("Entrega #" + a.numero + " de YANA: " + a.que + " en " + etiquetaCiudad(a.ciudad) + ", " + a.estado_texto.toLowerCase() + ". Véala aquí: " + location.origin + "/apoyos.html?vista=entregas&q=" + a.numero), target: "_blank", rel: "noopener" }, "Compartir por WhatsApp")]);
   }
 
   /* Contratos reales de SECOP: se filtran en el navegador. */

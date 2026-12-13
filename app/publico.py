@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
-from app import seguridad
+from app import base, seguridad
 from app.base import CIUDADES, ahora, anotar, obtener_conexion, transaccion
 from app.fuentes import leer_copia
 
@@ -31,7 +31,10 @@ def _datos(con: sqlite3.Connection) -> Dict[str, Any]:
         semaforo = {g: _privado(conteo[g]) for g in GRUPOS}
         semaforo["reportados"] = None if any(0 < n < 5 for n in conteo.values()) else reportados
         dinero = {"destinado": int(programas[0]), "retirado": int(programas[1]), "aprobado_sin_retirar": int(programas[2]), "reserva": int(programas[3]), "sin_asignar": int(programas[4])}
-        ciudades.append({"ciudad": ciudad, "dinero": dinero, "para_informales": int(programas[5]), "semaforo": semaforo})
+        lista = [{"programa": f[0], "quien_da": f[1], "quien_da_texto": base.QUIEN_DA.get(f[1] or "", "Sin dato"),
+                  "como_llega": f[2], "como_llega_texto": base.COMO_LLEGA.get(f[2] or "", "Sin dato"), "destinado": int(f[3])}
+                 for f in con.execute("SELECT nombre, quien_da, como_llega, destinado FROM programa WHERE ciudad=? ORDER BY id", (ciudad,))]
+        ciudades.append({"ciudad": ciudad, "dinero": dinero, "para_informales": int(programas[5]), "semaforo": semaforo, "programas": lista})
     return {"demostracion": True, "actualizado_al": ahora(), "ciudades": ciudades, "metricas": metricas(con)}
 
 
@@ -153,13 +156,14 @@ def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", tipo: str =
     Filtros (RF-18, RF-22): ciudad, estado, tipo de apoyo, fuente (programa) y periodo (AAAA-MM).
     """
     filas = con.execute(
-        "SELECT v.entrega_id, v.ciudad, v.grupo, s.tipo_apoyo, e.valor_reportado, r.fecha, r.lugar, r.prueba, p.nombre "
+        "SELECT v.entrega_id, v.ciudad, v.grupo, s.tipo_apoyo, e.valor_reportado, r.fecha, r.lugar, r.prueba, p.nombre, p.quien_da, p.como_llega "
         "FROM semaforo_entrega v JOIN entrega e ON e.id = v.entrega_id JOIN solicitud s ON s.id = e.solicitud_id "
         "LEFT JOIN programa p ON p.id = s.programa_id "
         "LEFT JOIN retiro r ON r.entrega_id = e.id AND r.resultado = 'retirado' ORDER BY r.fecha DESC, v.entrega_id DESC").fetchall()
     todos = [{"numero": f[0], "ciudad": f[1], "estado": f[2], "estado_texto": ESTADOS_APOYO[f[2]], "tipo": f[3],
               "que": APOYOS.get(f[3], "Otro apoyo"), "valor": f[4], "fecha": f[5], "lugar": f[6] or "Sin dato",
-              "prueba": f[7] or "ninguna", "prueba_texto": PRUEBAS.get(f[7] or "ninguna"), "fuente": f[8] or "Sin fuente"} for f in filas]
+              "prueba": f[7] or "ninguna", "prueba_texto": PRUEBAS.get(f[7] or "ninguna"), "fuente": f[8] or "Sin fuente",
+              "quien_da": base.QUIEN_DA.get(f[9] or "", "Sin dato"), "como_llega": base.COMO_LLEGA.get(f[10] or "", "Sin dato")} for f in filas]
     opciones = {"tipos": [{"valor": k, "texto": v} for k, v in APOYOS.items()],
                 "fuentes": sorted({a["fuente"] for a in todos if not ciudad or a["ciudad"] == ciudad}),
                 "periodos": sorted({a["fecha"][:7] for a in todos if a["fecha"]}, reverse=True)}
@@ -187,7 +191,7 @@ def apoyos_publicos_csv(ciudad: str = "", estado: str = "", tipo: str = "", fuen
                         con: sqlite3.Connection = Depends(obtener_conexion)) -> Response:
     """Las mismas entregas públicas en CSV (Ley 1712): qué, cuánto, cuándo, dónde, fuente y prueba. Sin datos personales."""
     salida = io.StringIO()
-    campos = ["numero", "ciudad", "estado_texto", "que", "valor", "fecha", "lugar", "fuente", "prueba_texto"]
+    campos = ["numero", "ciudad", "estado_texto", "que", "valor", "fecha", "lugar", "fuente", "quien_da", "como_llega", "prueba_texto"]
     writer = csv.DictWriter(salida, fieldnames=campos, extrasaction="ignore")
     writer.writeheader()
     desde = 0
@@ -203,10 +207,14 @@ def apoyos_publicos_csv(ciudad: str = "", estado: str = "", tipo: str = "", fuen
                     headers={"Content-Disposition": "attachment; filename=apoyos_publicos.csv"})
 
 
+WHATSAPP = "573197239643"  # línea de atención de YANA (se cambia con WHATSAPP_NUMERO en .env)
+
+
 @router.get("/publico/config")
 def config_publica() -> Dict[str, Any]:
     """Solo la clave del mapa: va al navegador, por eso se restringe por dominio en Google."""
-    return {"google_maps_key": os.environ.get("GOOGLE_MAPS_KEY") or None}
+    return {"google_maps_key": os.environ.get("GOOGLE_MAPS_KEY") or None,
+            "whatsapp": os.environ.get("WHATSAPP_NUMERO") or WHATSAPP}
 
 
 @router.get("/publico/demostracion")
