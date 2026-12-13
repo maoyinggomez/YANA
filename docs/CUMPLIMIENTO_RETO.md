@@ -78,3 +78,21 @@ Cómo se verificó: 104 pruebas automáticas (Python 3.11 y 3.9), revisión de a
 - Bot real de WhatsApp: requiere la cuenta de la entidad (regla 8 del reto: no hay integraciones habilitadas).
 - Formulario Único de Afectación Económica y Tablero Unificado de Afectaciones: no están publicados; YANA los recibe como archivo.
 - La UNGRD publica su reporte solo hasta el 31-12-2025; YANA lo dice en pantalla en vez de inventar cifras de 2026.
+
+## Análisis de la historia «seguimiento de una solicitud de apoyo»
+
+| Escenario | Estado | Cómo |
+|---|---|---|
+| POS-01 a POS-03 | ✅ | Registro con código, consulta con estado y última actualización, consolidado por ciudad, fuente y fecha de corte. |
+| POS-04, NEG-05, EDGE-01 | ✅ | La coincidencia es una alerta para revisión; nunca rechaza ni une personas sola, y no se publica. |
+| POS-05, NEG-08, RN-04, RN-05 | ✅ | Solicitud, aprobación y entrega son estados distintos; el tablero solo cuenta entregas reportadas y confirmadas. |
+| POS-06, POS-07 | ✅ | Tablero con fecha y fuente; el reporte recibe código y solo lo ve el personal autorizado. |
+| POS-08, EDGE-12 | ✅ | Páginas livianas que abren sin señal; el formulario no se duplica al reenviar. |
+| NEG-01 a NEG-03 | ✅ | Mensajes de qué corregir; código inexistente con respuesta neutral; sin código no se ve ningún caso. |
+| NEG-04, EDGE-11 | ✅ | Las filas con errores no se cargan y quedan anotadas con su motivo; cargar dos veces el mismo archivo no repite registros. |
+| NEG-06 | ✅ | Un cambio sin permiso se rechaza y el intento queda en la bitácora (quién y qué ruta). |
+| NEG-07, EDGE-10 | ✅ | Grupos de menos de 5 se ocultan, también cuando un filtro del directorio deja menos de 5 entregas. |
+| NEG-09 | ✅ | Reenviar el formulario o un reporte por falla de red no crea otro: devuelve el mismo código. |
+| NEG-10 | ✅ | Sin bot de WhatsApp: web liviana y chat; el código se guarda en WhatsApp con un toque. |
+| EDGE-08 | ✅ | Un valor desconocido se muestra como «Sin valor reportado», nunca como 0. |
+| EDGE-02, 03, 07, 09, 13, 14 | 🟡 | Dependen de reglas que el reto deja por definir (unidad de elegibilidad, compatibilidad entre programas, entregas por partes, reversiones, traslados, cierre de programas). |

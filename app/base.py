@@ -177,7 +177,9 @@ CREATE TABLE IF NOT EXISTS reporte_ciudadano (
   estado TEXT NOT NULL DEFAULT 'recibido',
   creado TEXT NOT NULL,
   respuesta TEXT,
-  actualizado TEXT
+  actualizado TEXT,
+  clave_idempotencia TEXT,             -- un reenvío por falla de red no crea otro reporte
+  codigo_cifrado TEXT
 );
 
 CREATE TABLE IF NOT EXISTS bitacora (
@@ -253,7 +255,7 @@ def crear_tablas(con: sqlite3.Connection) -> None:
     if "tipo_documento" not in columnas:  # bases creadas antes de este campo
         con.execute("ALTER TABLE persona ADD COLUMN tipo_documento TEXT")
     columnas = {fila[1] for fila in con.execute("PRAGMA table_info(reporte_ciudadano)")}
-    for nueva in ("respuesta", "actualizado"):  # bases creadas antes de la gestión de reportes
+    for nueva in ("respuesta", "actualizado", "clave_idempotencia", "codigo_cifrado"):  # bases creadas antes de la gestión de reportes
         if nueva not in columnas:
             con.execute("ALTER TABLE reporte_ciudadano ADD COLUMN %s TEXT" % nueva)
 

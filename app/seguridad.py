@@ -10,7 +10,7 @@ import time
 from typing import Any, Callable, Dict, Optional
 
 from cryptography.fernet import Fernet
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel
 
 from app.base import RAIZ, obtener_conexion
@@ -141,12 +141,22 @@ def leer_token(token: str) -> Optional[Dict[str, Any]]:
 def requiere_rol(rol: str) -> Callable[..., Dict[str, Any]]:
     """Dependencia: usuario=Depends(requiere_rol('gestor')). Un rol no hereda de otro."""
 
-    def revisar(authorization: str = Header(default="")) -> Dict[str, Any]:
+    def revisar(authorization: str = Header(default=""), request: Request = None) -> Dict[str, Any]:
         tipo, _, token = authorization.partition(" ")
         usuario = leer_token(token) if tipo.lower() == "bearer" else None
         if usuario is None:
             raise ErrorApp("sin_sesion", "Inicie sesión para continuar.", 401)
         if usuario["rol"] != rol:
+            # Queda en la bitácora: quién intentó qué sin permiso (análisis NEG-06)
+            from app.base import anotar, conectar
+            con = conectar()
+            try:
+                ruta = "%s %s" % (request.method, request.url.path[:80]) if request is not None else "directo"
+                anotar(con, usuario["usuario"], "intento_sin_permiso", "ruta:" + ruta)
+            except sqlite3.Error:
+                pass  # registrar el intento nunca debe tumbar la respuesta
+            finally:
+                con.close()
             raise ErrorApp("sin_permiso", "Su rol no permite hacer esto.", 403)
         return usuario
 

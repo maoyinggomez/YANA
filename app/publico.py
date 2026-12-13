@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app import seguridad
 from app.base import CIUDADES, ahora, anotar, obtener_conexion, transaccion
@@ -99,6 +99,12 @@ def apoyos_publicos(ciudad: str = "", estado: str = "", q: str = "", tipo: str =
     conteos = {g: _privado(sum(1 for a in en_ciudad if a["estado"] == g)) for g in ESTADOS_APOYO}
     elegidos = [a for a in en_ciudad if not estado or a["estado"] == estado]
     cuantos = max(1, min(cuantos, 60))
+    # NEG-07: si un filtro deja menos de 5 entregas, no se muestran una por una (buscar por número sí, es la propia)
+    estrecho = tipo or fuente or periodo or (q and not q.isdigit())
+    if estrecho and 0 < len(elegidos) < 5:
+        return {"total": 0, "desde": 0, "conteos": conteos, "opciones": opciones, "apoyos": [], "pocos": "menos de 5",
+                "actualizado_al": ahora(), "origen": "Registros de YANA",
+                "nota": "Con esos filtros quedan menos de 5 entregas. Para proteger a las personas no se muestran una por una."}
     return {"total": len(elegidos), "desde": desde, "conteos": conteos, "opciones": opciones, "apoyos": elegidos[desde:desde + cuantos],
             "actualizado_al": ahora(), "origen": "Registros de YANA (entregas que reporta cada punto y confirmación de quien recibe)",
             "nota": "Sin nombres ni documentos. Cada fila es una entrega reportada por la entidad."}
@@ -134,6 +140,7 @@ class Reporte(BaseModel):
     ciudad: str
     tipo: str
     descripcion: str
+    clave_idempotencia: Optional[str] = Field(default=None, max_length=100)
 
     @field_validator("tipo", "descripcion")
     @classmethod
@@ -147,9 +154,18 @@ class Reporte(BaseModel):
 def crear_reporte(reporte: Reporte, con: sqlite3.Connection = Depends(obtener_conexion)) -> Dict[str, str]:
     if reporte.ciudad.lower() not in CIUDADES:
         raise seguridad.ErrorApp("ciudad_invalida", "Seleccione una ciudad disponible.")
-    codigo = seguridad.nuevo_codigo_consulta("RP")
-    con.execute("INSERT INTO reporte_ciudadano (codigo_hash,ciudad,tipo,descripcion,creado) VALUES (?,?,?,?,?)",
-                (seguridad.huella("reporte", codigo), reporte.ciudad.lower(), reporte.tipo[:80], reporte.descripcion[:2000], ahora()))
+    clave = (reporte.clave_idempotencia or "").strip() or None
+    with transaccion(con):
+        if clave:
+            previo = con.execute("SELECT codigo_cifrado FROM reporte_ciudadano WHERE clave_idempotencia = ?",
+                                 (seguridad.huella("reporte_envio", clave),)).fetchone()
+            if previo and previo["codigo_cifrado"]:
+                return {"codigo": seguridad.descifrar(previo["codigo_cifrado"]), "repetido": "si"}
+        codigo = seguridad.nuevo_codigo_consulta("RP")
+        con.execute("INSERT INTO reporte_ciudadano (codigo_hash,ciudad,tipo,descripcion,creado,clave_idempotencia,codigo_cifrado) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (seguridad.huella("reporte", codigo), reporte.ciudad.lower(), reporte.tipo[:80], reporte.descripcion[:2000], ahora(),
+                     seguridad.huella("reporte_envio", clave) if clave else None, seguridad.cifrar(codigo) if clave else None))
     return {"codigo": codigo}
 
 

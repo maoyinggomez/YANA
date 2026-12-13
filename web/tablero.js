@@ -1,7 +1,7 @@
 /* YANA: primero la respuesta, después el detalle. Datos oficiales y registros de YANA nunca se mezclan. */
 (function () {
   "use strict";
-  const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones } = window.TC;
+  const { el, limpiar, formatoPesos, formatoFecha, formatoCifraPublica, etiquetaCiudad, aviso, millones, nuevaClaveIdempotencia } = window.TC;
   const API = window.API;
   const vista = document.getElementById("vista");
   const bDemo = document.getElementById("v-demo"), bReal = document.getElementById("v-real"), dlg = document.getElementById("dlg");
@@ -321,6 +321,7 @@
     limpiar(dlg);
     const tipos = [["cobro_indebido", "Cobraron por la ayuda"], ["entrega_incompleta", "Entregaron menos"], ["demora", "Demora sin explicación"], ["otro", "Otra cosa"]];
     let tipo = "";
+    const envio = nuevaClaveIdempotencia("rep");  // si la red falla y se envía otra vez, no se duplica
     const ci = el("select", { id: "r-ciudad" }, ["pereira", "cali", "manizales"].map((c) => el("option", { value: c }, etiquetaCiudad(c))));
     const que = el("textarea", { id: "r-que", maxlength: "500" });
     const fichas = tipos.map((t) => { const b = el("button", { type: "button", className: "ficha", "aria-pressed": "false" }, t[1]); b.addEventListener("click", () => { tipo = t[0]; fichas.forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }); return b; });
@@ -332,7 +333,7 @@
       ev.preventDefault();
       if (!tipo || !que.value.trim()) { aviso(tipo ? "Cuéntenos un poco más." : "Elija qué pasó.", true); return; }
       try {
-        const r = await API.crearReporteAnonimo({ ciudad: ci.value, tipo, descripcion: que.value.trim() });
+        const r = await API.crearReporteAnonimo({ ciudad: ci.value, tipo, descripcion: que.value.trim(), clave_idempotencia: envio });
         limpiar(dlg);
         dlg.appendChild(el("form", { method: "dialog" }, [el("h2", { id: "dlg-t" }, "Gracias. Lo recibimos."), el("p", {}, "Guarde este código para ver en qué va:"), el("p", { className: "codigo codigo-consulta" }, r.codigo), el("p", { className: "suave" }, "Nada se publica sin revisión de una persona."), el("button", { className: "b b-si" }, "Listo")]));
       } catch (e) { aviso(e.mensaje, true); }
