@@ -57,6 +57,10 @@
   /* Lo que la persona ya le contó al asistente (chat.html) llega respondido. */
   try { Object.assign(borrador.datos, JSON.parse(sessionStorage.getItem("yana_borrador")) || {}); } catch (_) {}
   const guardar = () => {};
+  /* Lo que ya dio al crear la cuenta (nombre y celular) no se vuelve a pedir. */
+  const deCuenta = new Set();
+  let cuentaVista = null;
+  const visibles = (paso) => paso.campos.filter((c) => !deCuenta.has(c.k));
   const textoDe = (c, v) => { const l = c.lista || c.opciones; return l ? (l.find((x) => x[0] === v) || [v, v])[1] : v; };
 
   const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -146,12 +150,12 @@
     limpiar(raiz);
     raiz.appendChild(el("h1", {}, "Solicitud de apoyo"));
     raiz.appendChild(el("p", { className: "suave" }, "Para comerciantes informales afectados por el sismo en Cali, Pereira y Manizales. Toma unos 3 minutos."));
-    const piezas = paso.campos.map(campo);
+    const piezas = visibles(paso).map(campo);
     const titulo = el("h2", { tabindex: "-1" }, "Paso " + (i + 1) + " de " + PASOS.length + ": " + paso.titulo);
     const botones = el("div", { className: "fila botones" }, [
       i > 0 ? el("button", { type: "button", className: "b", onclick: () => { borrador.paso -= 1; guardar(); dibujar(true); } }, "Anterior") : el("a", { className: "b", href: "./chat.html" }, "Cancelar"),
       el("button", { type: "submit", className: "b b-si" }, i === PASOS.length - 1 ? "Enviar solicitud" : "Siguiente")]);
-    const f = el("form", { noValidate: true }, [titulo, paso.nota ? el("p", { className: "nota" }, paso.nota) : null, i === 0 ? demo() : null].concat(piezas.map((p) => p.nodo), [i === PASOS.length - 1 ? resumen() : null, botones]));
+    const f = el("form", { noValidate: true }, [titulo, paso.nota ? el("p", { className: "nota" }, paso.nota) : null, i === 0 && cuentaVista ? cuentaVista : null, i === 0 ? demo() : null].concat(piezas.map((p) => p.nodo), [i === PASOS.length - 1 ? resumen() : null, botones]));
     f.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const malos = piezas.map((p) => p.revisar()).filter(Boolean);
@@ -163,7 +167,7 @@
     raiz.appendChild(f);
     if (enfocar) { titulo.focus(); window.scrollTo({ top: 0 }); }
     const V = window.TC.voz;  // lector automático: dice en qué paso va y qué se le pregunta
-    if (V && V.activo()) V.decir(titulo.textContent + ". " + (paso.nota || "") + " Preguntas: " + paso.campos.map((c) => c.t.replace(/\.\s.*$/, "")).join(". ") + ".", true);
+    if (V && V.activo()) V.decir(titulo.textContent + ". " + (paso.nota || "") + " Preguntas: " + visibles(paso).map((c) => c.t.replace(/\.\s.*$/, "")).join(". ") + ".", true);
   }
 
   /* Para probar sin escribir: números que no existen (cédula que empieza en 0000, celular 300 000 …). */
@@ -171,9 +175,9 @@
     const azar = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
     const caja = el("div", { className: "fila" + (modoPrueba ? "" : " oculto") }, [
       el("button", { type: "button", className: "b b-texto", onclick: () => {
-        Object.assign(borrador.datos, { tipo_documento: "CC", documento: "0000" + azar(6), telefono: "300000" + azar(4),
+        Object.assign(borrador.datos, { tipo_documento: "CC", documento: "0000" + azar(6), telefono: deCuenta.has("telefono") ? borrador.datos.telefono : "300000" + azar(4),
           nombres: borrador.datos.nombres || "Luz Marina", apellidos: borrador.datos.apellidos || "Ospina" });
-        guardar(); dibujar(); document.getElementById("nombres").focus();
+        guardar(); dibujar(); const n = document.getElementById("nombres") || document.getElementById("documento"); if (n) n.focus();
       } }, "Llenar con datos de prueba")]);
     if (modoPrueba === null) API.estadoDemo().then((d) => { modoPrueba = Boolean(d.abierta); caja.classList.toggle("oculto", !modoPrueba); }).catch(() => { modoPrueba = false; });
     return caja;
@@ -241,11 +245,27 @@
     const V = window.TC.voz;
     if (V && V.activo()) V.decir("Para pedir el apoyo, primero entre a su cuenta o créela. Toma un minuto.", true);
   }
+  function usarCuenta(nombre) {
+    let guardados = {};
+    try { guardados = JSON.parse(sessionStorage.getItem("yana_cuenta_datos")) || {}; } catch (_) {}
+    nombre = (nombre || guardados.nombre || "").trim();
+    if (nombre.length > 1) {
+      const partes = nombre.split(/\s+/), mitad = Math.max(1, Math.floor(partes.length / 2));
+      borrador.datos.nombres = partes.slice(0, mitad).join(" ");
+      borrador.datos.apellidos = partes.slice(mitad).join(" ");
+      deCuenta.add("nombres"); deCuenta.add("apellidos");
+    }
+    const tel = String(guardados.telefono || "");
+    if (/^(3\d{9}|FIC-\d{7})$/.test(tel)) { borrador.datos.telefono = tel; deCuenta.add("telefono"); }
+    if (!deCuenta.size) return;
+    const celular = deCuenta.has("telefono") ? " · Celular terminado en " + tel.slice(-4) : "";
+    cuentaVista = el("p", { className: "nota nota-bien" }, ["✓ Con su cuenta: ", el("b", {}, nombre), celular + ". No tiene que escribirlos otra vez."]);
+  }
   async function empezar() {
     let token = null;
     try { token = sessionStorage.getItem("yana_cuenta"); } catch (_) {}
     if (token) {
-      try { await API.miCuenta(token); dibujar(); return; }
+      try { const c = await API.miCuenta(token); usarCuenta(c.nombre); dibujar(); return; }
       catch (_) { try { sessionStorage.removeItem("yana_cuenta"); } catch (_) {} }
     }
     pedirCuenta();
