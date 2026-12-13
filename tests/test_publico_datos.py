@@ -223,3 +223,29 @@ def test_directorio_filtra_por_tipo_fuente_y_periodo(cliente, con):
     assert f["total"] > 0 and all(a["fecha"].startswith(periodo) and a["tipo"] == "capital_semilla" for a in f["apoyos"])
     assert cliente.get("/api/publico/apoyos", params={"tipo": "arriendo"}).json()["total"] == 0
     assert cliente.get("/api/publico/apoyos", params={"fuente": "Otra"}).json()["total"] == 0
+
+
+def test_analisis_neg09_reenviar_un_reporte_no_lo_duplica(cliente, con):
+    cuerpo = {"ciudad": "cali", "tipo": "demora", "descripcion": "Caso ficticio", "clave_idempotencia": "rep-prueba-1"}
+    a = cliente.post("/api/publico/reportes", json=cuerpo).json()
+    b = cliente.post("/api/publico/reportes", json=cuerpo).json()
+    assert a["codigo"] == b["codigo"]
+    assert con.execute("SELECT COUNT(*) FROM reporte_ciudadano").fetchone()[0] == 1
+
+
+def test_analisis_neg06_intento_sin_permiso_queda_en_bitacora(cliente, sesion, con):
+    assert cliente.get("/api/gestor/reportes", headers=sesion("operador")).status_code == 403
+    fila = con.execute("SELECT actor, referencia FROM bitacora WHERE accion='intento_sin_permiso'").fetchone()
+    assert fila and fila[0] == "operador@demo.yana.co" and "/api/gestor/reportes" in fila[1]
+
+
+def test_analisis_neg07_filtro_con_menos_de_5_no_muestra_filas(cliente, con):
+    from app import importar
+    importar.cargar_ejemplos(con)
+    todas = cliente.get("/api/publico/apoyos", params={"ciudad": "cali", "cuantos": 60}).json()
+    dos = [a["numero"] for a in todas["apoyos"][:2]]
+    otro = con.execute("INSERT INTO programa (ciudad, nombre, fecha_limite, destinado) VALUES ('cali','Programa pequeño','2099-01-01',0)").lastrowid
+    con.execute("UPDATE solicitud SET programa_id=? WHERE id IN (SELECT solicitud_id FROM entrega WHERE id IN (?,?))", (otro, dos[0], dos[1]))
+    r = cliente.get("/api/publico/apoyos", params={"fuente": "Programa pequeño"}).json()
+    assert r["apoyos"] == [] and r["pocos"] == "menos de 5"
+    assert cliente.get("/api/publico/apoyos", params={"q": str(dos[0])}).json()["apoyos"][0]["numero"] == dos[0]  # la propia sí

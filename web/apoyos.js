@@ -162,7 +162,7 @@
     total = r.total;
     r.apoyos.forEach((a) => lista.appendChild(tarjeta(a)));
     desde += r.apoyos.length;
-    if (!total) lista.appendChild(el("p", { className: "vacio" }, "No hay apoyos con esos filtros."));
+    if (!total) lista.appendChild(el("p", { className: "vacio" }, r.pocos ? r.nota : "No hay apoyos con esos filtros."));
     cuenta.textContent = total ? "Mostrando 1–" + desde + " de " + total + " apoyos" + (f.ciudad ? " en " + etiquetaCiudad(f.ciudad) : "") : "";
     mas.classList.toggle("oculto", desde >= total);
   }
